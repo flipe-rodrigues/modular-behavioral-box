@@ -8,7 +8,7 @@
 //   node docs/tools/pack-stl.mjs <folder-with-stl-files> <output.glb> [--unit mm|cm|m|in]
 //
 // Example:
-//   node docs/tools/pack-stl.mjs C:\exports\v1 docs/models/v1/box.glb
+//   node docs/tools/pack-stl.mjs C:\exports\v2 docs/models/v2/setup.glb
 //
 // Vertices are de-duplicated and normals are dropped (the viewer shades flat),
 // which makes the GLB much smaller than the STLs it came from. No dependencies.

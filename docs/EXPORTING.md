@@ -8,13 +8,22 @@ Export **whole assemblies** where you can. The viewer reads component names from
 
 | Viewer entry | SolidWorks source | Save as |
 |---|---|---|
-| v1 · full box, walls, modules | `v1-replication/1.SLDASM` | `docs/models/v1/box.glb` |
 | v2 · full setup | `v2/Full_boxes_setup_FR.SLDASM` | `docs/models/v2/setup.glb` |
 | v2 · walls, full set | `v2/Updated_walls_full_set_FR.SLDPRT` | `docs/models/v2/walls.glb` |
 | v2 · walls, big-wall set | `v2/Updated_walls_full_set_big_wall_FR.SLDPRT` | `docs/models/v2/walls-big-wall.glb` |
 | v2 · spring-lock module | `v2/Module_scale_test_V3_SPRING_MECH_FA_FR.SLDPRT` | `docs/models/v2/spring-module.glb` |
 
 Until a file is there, the viewer marks its entry **not exported** and links back to this page.
+
+**v1 needs no SolidWorks.** Its model (`docs/models/v1/box.glb`) is rebuilt from the laser-cut drawings in `v1-original/`. To regenerate it after changing a drawing:
+
+```bash
+cd docs/tools/v1-from-drawings
+npm install
+node build.mjs
+```
+
+The script extrudes each piece to 5 mm and assembles the cube, the modules and the twist-locks. It also checks that the walls' stepped edges interlock at every corner.
 
 ## Route A: glTF Binary (`.glb`), if your SolidWorks has it
 
@@ -33,11 +42,11 @@ Newer SolidWorks releases list **glTF Binary (\*.glb)** under *File → Save As*
    - **Resolution:** Custom, with deviation ≈ 0.05 mm and angle ≈ 10°. *Coarse* also works well for flat acrylic parts.
    - ✅ **Do not translate STL output data to positive space.** This keeps every part in its assembled position.
    - ⬜ **Save all components of an assembly in a single file.** Leave this unchecked so each component gets its own STL, named after it.
-3. Save into an **empty folder**, for example `C:\exports\v1\`. SolidWorks writes one `.STL` per component.
+3. Save into an **empty folder**, for example `C:\exports\v2\`. SolidWorks writes one `.STL` per component.
 4. Pack the folder into one `.glb` from the repository root. This needs [Node.js](https://nodejs.org) 18+ and nothing else:
 
    ```bash
-   node docs/tools/pack-stl.mjs C:\exports\v1 docs/models/v1/box.glb
+   node docs/tools/pack-stl.mjs C:\exports\v2 docs/models/v2/setup.glb
    ```
 
    The script merges duplicate vertices and drops normals. Its output is usually 3–5× smaller than the STLs.
@@ -54,8 +63,8 @@ npx http-server docs -p 8080
 
 Then open <http://localhost:8080>. In the viewer:
 
-- Open **Full box**. The parts list shows the component names the filters match against.
-- If an entry such as *Wall · type 1* says **No parts matched**, edit its `filter` in [`models/manifest.json`](models/manifest.json). Filters are case-insensitive regular expressions tested against each part's name path, for example `1.SLDASM / 1-inner_1-1`. `firstInstance: true` keeps only the first copy of each part, so you see one wall instead of all of them.
+- Open the full assembly. The parts list shows the component names the filters match against.
+- If an entry says **No parts matched**, edit its `filter` in [`models/manifest.json`](models/manifest.json). Filters are case-insensitive regular expressions tested against each part's name path, for example `v1 box / wall-2 / poke module-1 / poke module inner layer`. `firstInstance: true` keeps only the first copy of each part, which is useful when an assembly repeats a part many times.
 - The **Acrylic** colours come from the `materials` rules in the manifest. Each rule is matched against part names in order, and the first match wins.
 
 ## Making files smaller
@@ -65,7 +74,7 @@ Then open <http://localhost:8080>. In the viewer:
 - Compress the GLB. The viewer can decode Meshopt and Draco, and `meshopt` compression keeps each part and its name:
 
   ```bash
-  npx @gltf-transform/cli meshopt docs/models/v1/box.glb docs/models/v1/box.glb
+  npx @gltf-transform/cli meshopt docs/models/v2/setup.glb docs/models/v2/setup.glb
   ```
 
   Avoid `gltf-transform optimize` with default settings. It joins meshes that share a material, which removes the per-part names the viewer relies on.

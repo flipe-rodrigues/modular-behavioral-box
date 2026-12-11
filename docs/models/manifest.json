@@ -2,62 +2,154 @@
   "title": "Modular behavioral box",
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
-    { "match": "screw|nut|spacer|standoff|bolt|washer|insert", "color": "#a3aab2", "metalness": 0.85, "roughness": 0.32 },
-    { "match": "spring", "color": "#b8925a", "metalness": 0.8, "roughness": 0.35 },
-    { "match": "lock|handle|feet|foot|knob", "color": "#1d1e21", "roughness": 0.45 },
-    { "match": "led|neopixel|pcb|ring", "color": "#2c6e49", "roughness": 0.5 },
-    { "match": "inner", "color": "#f2f1ec", "roughness": 0.55 },
-    { "match": "middle", "color": "#16171a", "roughness": 0.28 },
-    { "match": "outer|crystal|clear", "color": "#cfe8ef", "opacity": 0.4, "roughness": 0.06 },
-    { "match": ".*", "color": "#c9ccd1", "roughness": 0.5 }
+    {
+      "match": "lock spacer",
+      "color": "#ecebe4",
+      "roughness": 0.6
+    },
+    {
+      "match": "screw|nut|spacer|standoff|bolt|washer|insert",
+      "color": "#a3aab2",
+      "metalness": 0.85,
+      "roughness": 0.32
+    },
+    {
+      "match": "spring",
+      "color": "#b8925a",
+      "metalness": 0.8,
+      "roughness": 0.35
+    },
+    {
+      "match": "lock|handle|feet|foot|knob",
+      "color": "#1d1e21",
+      "roughness": 0.45
+    },
+    {
+      "match": "led|neopixel|pcb|ring",
+      "color": "#2c6e49",
+      "roughness": 0.5
+    },
+    {
+      "match": "inner",
+      "color": "#f2f1ec",
+      "roughness": 0.55
+    },
+    {
+      "match": "middle",
+      "color": "#16171a",
+      "roughness": 0.28
+    },
+    {
+      "match": "outer|crystal|clear",
+      "color": "#cfe8ef",
+      "opacity": 0.4,
+      "roughness": 0.06
+    },
+    {
+      "match": ".*",
+      "color": "#c9ccd1",
+      "roughness": 0.5
+    }
   ],
   "versions": [
     {
       "id": "v1",
       "label": "v1",
       "title": "v1 · original box",
-      "description": "A cube of six walls, each a 5 × 5 grid of slots that take interchangeable modules. Walls and modules are three bonded layers of 5 mm acrylic (inner, middle, outer); modules are held by twist-locks.",
+      "description": "A cube of six identical walls, each a 5 × 5 grid of slots for interchangeable modules. Walls and modules are three bonded layers of 5 mm acrylic: inner (white), middle (black) and outer (clear). Each module is held by four twist-locks. This model is rebuilt from the laser-cut drawings in v1-original/, with every piece extruded from its cut outline.",
       "source": "models/v1/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box",
           "group": "Assembly",
-          "description": "The complete v1 assembly (SolidWorks: v1-replication/1.SLDASM)."
+          "description": "All six walls, 150 modules and 600 twist-locks. The module layout is only an example: any module fits any slot. The front wall has speakers, a microphone, a camera, a DHT11 sensor, lights, nose pokes and a landmark; the top has two vents."
         },
         {
-          "id": "wall-1",
-          "label": "Wall · type 1",
+          "id": "wall",
+          "label": "Wall with modules",
           "group": "Walls",
-          "description": "Inner, middle and outer layers of one wall (parts inner_1, middle_1, outer_1).",
-          "filter": "(inner|middle|outer)_1",
-          "exclude": "module",
-          "firstInstance": true
+          "description": "One wall with 25 blank modules and their twist-locks. Six identical walls make the cube; their stepped edges interlock at the corners and are screwed together with M3 screws and nuts.",
+          "filter": "/ wall-2 /",
+          "view": "side"
         },
         {
-          "id": "wall-2",
-          "label": "Wall · type 2",
+          "id": "wall-frame",
+          "label": "Wall, layers only",
           "group": "Walls",
-          "description": "Inner, middle and outer layers of one wall (parts inner_2, middle_2, outer_2).",
-          "filter": "(inner|middle|outer)_2",
-          "exclude": "module",
-          "firstInstance": true
+          "description": "The three layers of one wall. Each layer is 5 mm smaller per side than the one outside it, which gives the stepped, mitred corner joint. Use Explode to separate the layers.",
+          "filter": "/ wall-2 / wall ",
+          "view": "side"
         },
         {
-          "id": "module-1",
-          "label": "Module 1",
+          "id": "blank",
+          "label": "Blank",
           "group": "Modules",
-          "description": "One module's three layers (parts module_1_inner, module_1_middle, module_1_outer).",
-          "filter": "module_1",
-          "firstInstance": true
+          "description": "A plain module that fills an unused slot.",
+          "filter": "/ blank module-1 /"
         },
         {
-          "id": "module-2",
-          "label": "Module 2",
+          "id": "poke",
+          "label": "Nose poke",
           "group": "Modules",
-          "description": "One module's three layers (parts module_2_inner, module_2_middle, module_2_outer).",
-          "filter": "module_2",
-          "firstInstance": true
+          "description": "Nose-poke port: a 20 mm opening in the inner layer, with mountings for its electronics in the middle and outer layers.",
+          "filter": "/ poke module-1 /"
+        },
+        {
+          "id": "light",
+          "label": "Light",
+          "group": "Modules",
+          "description": "Ring light: a ring-shaped cavity for an LED ring in the middle layer, behind the solid white inner layer.",
+          "filter": "/ light module-1 /"
+        },
+        {
+          "id": "speaker",
+          "label": "Speaker",
+          "group": "Modules",
+          "description": "Speaker mount, with a 34 mm opening in the inner layer.",
+          "filter": "/ speaker module-1 /"
+        },
+        {
+          "id": "microphone",
+          "label": "Microphone",
+          "group": "Modules",
+          "description": "Microphone mount, with a 7.5 mm port in the inner layer.",
+          "filter": "/ microphone module-1 /"
+        },
+        {
+          "id": "camera",
+          "label": "Camera",
+          "group": "Modules",
+          "description": "Camera mount, with a 44 mm opening through all three layers.",
+          "filter": "/ camera module-1 /"
+        },
+        {
+          "id": "dht11",
+          "label": "DHT11 sensor",
+          "group": "Modules",
+          "description": "Mount for a DHT11 temperature and humidity sensor, with a 16 × 12.5 mm window in the inner layer.",
+          "filter": "/ dht11 module-1 /"
+        },
+        {
+          "id": "vent",
+          "label": "Vent",
+          "group": "Modules",
+          "description": "Ventilation module, with a 3 × 3 grid of 5 mm holes in the inner layer.",
+          "filter": "/ vent module-1 /"
+        },
+        {
+          "id": "landmark",
+          "label": "Landmark",
+          "group": "Modules",
+          "description": "Visual landmark: a 10 × 37.5 mm slot in the inner layer.",
+          "filter": "/ landmark module-1 /"
+        },
+        {
+          "id": "lock",
+          "label": "Twist-lock",
+          "group": "Modules",
+          "description": "One twist-lock: a foot in the middle-layer cavity, a 20 mm M3 spacer through the outer layer, and a pointer and a knurled knob outside. Turning the knob turns the foot inside the wall. The pointer faces the module when it's locked.",
+          "filter": "/ twist-lock-1 /"
         }
       ]
     },

@@ -15,7 +15,7 @@ Most behavioral boxes are built around one task: the ports, lights and speakers 
 
 The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in the browser with nothing to install. Drag to orbit, scroll to zoom and click any part to see its name and size. Use the controls to:
 
-- **Explode** the assembly, so you can see how walls, layers and modules fit together;
+- **Explode** the assembly, so you can see how walls, layers, modules and twist-locks fit together;
 - **Section** it along X, Y or Z, to look inside the box and through the three acrylic layers;
 - switch between **Acrylic** (inner white, middle black, outer crystal), **CAD** and **Clay** colours, plus wireframe;
 - **isolate**, hide or filter individual parts, and show overall **dimensions**;
@@ -25,15 +25,15 @@ Jump straight to a model:
 
 | | Full assembly | Walls | Modules |
 |---|---|---|---|
-| **v1**, original | [Full box](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/box) | [Type 1](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall-1) · [Type 2](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall-2) | [Module 1](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/module-1) · [Module 2](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/module-2) |
+| **v1**, original | [Full box](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/box) | [With modules](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall) · [Layers only](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall-frame) | [Blank](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/blank) · [Nose poke](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/poke) · [Light](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/light) · [Speaker](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/speaker) · [Microphone](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/microphone) · [Camera](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/camera) · [DHT11](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/dht11) · [Vent](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/vent) · [Landmark](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/landmark) · [Twist-lock](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/lock) |
 | **v2**, redesign | [Full setup](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/setup) | [Full set](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/walls) · [Big-wall set](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/big-wall) | [Spring-lock module](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/spring-module) |
 
 > [!NOTE]
-> The viewer loads web exports (`.glb`) of the SolidWorks models from [`docs/models/`](docs/models/). To add or update a model, follow [docs/EXPORTING.md](docs/EXPORTING.md). The list of models, the filters that pick out single walls and modules, and the colours all live in [`docs/models/manifest.json`](docs/models/manifest.json).
+> The viewer loads `.glb` models from [`docs/models/`](docs/models/). The **v1** model is rebuilt from the laser-cut drawings in `v1-original/`: every acrylic piece is its cut outline extruded to 5 mm, and the script is in [`docs/tools/v1-from-drawings/`](docs/tools/v1-from-drawings/). **v2** exists only in SolidWorks, so it appears once it has been exported (see [docs/EXPORTING.md](docs/EXPORTING.md)). The list of models, the filters that pick out single walls and modules, and the colours all live in [`docs/models/manifest.json`](docs/models/manifest.json).
 
 ## Versions
 
-- **v1** is the original box: six walls, each a 5 × 5 grid of module slots, joined with M3 screws and nuts. The modules are held by twist-locks. The laser-cut drawings and print-ready PDFs are what the assembly steps below use. A SolidWorks model of it (the *replication*) drives the 3D viewer.
+- **v1** is the original box: six walls, each a 5 × 5 grid of module slots, joined with M3 screws and nuts. The modules are held by twist-locks. The laser-cut drawings and print-ready PDFs are what the assembly steps below use, and the 3D viewer's model is built directly from them.
 - **v2** is a redesign, modelled in SolidWorks. It has updated walls, a larger-wall variant and a spring-loaded module locking mechanism.
 
 <!--

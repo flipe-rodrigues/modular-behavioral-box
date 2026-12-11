@@ -155,7 +155,8 @@ function baseName(name) {
   return name.replace(/(\s*-\s*\d+|\s*<\d+>)$/, '').trim() || name;
 }
 
-// One "part" per mesh, except multi-material meshes (a group of sibling meshes) count once.
+// One "part" per mesh, except a mesh split by material (glTF primitives, which load as
+// sibling meshes named after their parent) counts once.
 function collectParts(root) {
   const seen = new Set();
   const parts = [];
@@ -163,7 +164,9 @@ function collectParts(root) {
     if (!o.isMesh) return;
     let obj = o;
     const par = o.parent;
-    if (par && par !== root && par.children.length > 1 && par.children.every((c) => c.isMesh)) obj = par;
+    const pn = par ? nameOf(par) : '';
+    if (par && par !== root && par.children.length > 1 &&
+        par.children.every((c) => c.isMesh && (!nameOf(c) || nameOf(c) === pn || nameOf(c).startsWith(pn + '_')))) obj = par;
     if (seen.has(obj)) return;
     seen.add(obj);
     const name = displayName(obj, root);
