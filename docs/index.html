@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modular behavioral box · 3D viewer</title>
+  <meta name="description" content="Interactive 3D viewer for the modular behavioral box: both versions of the box, its walls and its modules.">
+  <link rel="stylesheet" href="viewer.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1 id="title">Modular behavioral box</h1>
+        <p class="subtitle">Interactive 3D viewer</p>
+      </div>
+    </div>
+    <nav class="version-tabs" id="versionTabs" role="tablist" aria-label="Box version"></nav>
+    <a class="repo-link" id="repoLink" href="#" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar" aria-label="Models and parts">
+      <section class="panel">
+        <h2 class="panel-title" id="versionTitle">—</h2>
+        <p class="panel-text" id="versionDesc"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Models</h3>
+        <ul class="item-list" id="itemList"></ul>
+      </section>
+
+      <section class="panel" id="itemPanel">
+        <h3 class="panel-label">About this model</h3>
+        <p class="panel-text" id="itemDesc"></p>
+        <dl class="stats" id="itemStats"></dl>
+      </section>
+
+      <section class="panel grow">
+        <div class="panel-head">
+          <h3 class="panel-label">Parts</h3>
+          <button class="link-btn" id="showAllBtn" type="button">Show all</button>
+        </div>
+        <input class="search" id="partSearch" type="search" placeholder="Filter parts…" aria-label="Filter parts">
+        <ul class="part-list" id="partList"></ul>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="canvas" aria-label="3D model view"></canvas>
+
+      <div class="toolbar top-left">
+        <div class="btn-group" role="group" aria-label="Camera">
+          <button type="button" data-view="iso" title="Isometric view">Iso</button>
+          <button type="button" data-view="front" title="Front view">Front</button>
+          <button type="button" data-view="side" title="Side view">Side</button>
+          <button type="button" data-view="top" title="Top view">Top</button>
+        </div>
+        <button type="button" id="fitBtn" title="Fit model to view (F)">Fit</button>
+      </div>
+
+      <div class="toolbar top-right">
+        <div class="btn-group" role="group" aria-label="Appearance" id="lookGroup">
+          <button type="button" data-look="acrylic" title="Colour parts by acrylic layer">Acrylic</button>
+          <button type="button" data-look="original" title="Colours from the CAD export">CAD</button>
+          <button type="button" data-look="clay" title="Uniform matte">Clay</button>
+        </div>
+        <button type="button" id="wireBtn" aria-pressed="false" title="Wireframe">Wire</button>
+        <button type="button" id="dimBtn" aria-pressed="false" title="Show bounding dimensions">Dims</button>
+        <button type="button" id="spinBtn" aria-pressed="false" title="Auto-rotate">Spin</button>
+        <button type="button" id="shotBtn" title="Save a PNG of the view">PNG</button>
+      </div>
+
+      <div class="dock">
+        <label class="control">
+          <span>Explode</span>
+          <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+        </label>
+        <div class="control section-control">
+          <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>
+          <div class="btn-group small" role="group" aria-label="Section axis" id="axisGroup">
+            <button type="button" data-axis="x">X</button>
+            <button type="button" data-axis="y" class="active">Y</button>
+            <button type="button" data-axis="z">Z</button>
+          </div>
+          <input type="range" id="sectionPos" min="0" max="1" step="0.002" value="0.5" disabled aria-label="Section position">
+          <button type="button" id="flipBtn" class="small-btn" title="Flip the cut side" disabled>⇅</button>
+        </div>
+      </div>
+
+      <div class="dims-readout" id="dimsReadout" hidden></div>
+
+      <div class="inspector" id="inspector" hidden>
+        <div class="inspector-head">
+          <strong id="inspName"></strong>
+          <button type="button" class="icon-btn" id="inspClose" aria-label="Close">×</button>
+        </div>
+        <p class="inspector-path" id="inspPath"></p>
+        <dl class="stats" id="inspStats"></dl>
+        <div class="inspector-actions">
+          <button type="button" id="isolateBtn">Isolate</button>
+          <button type="button" id="hideBtn">Hide</button>
+          <button type="button" id="focusBtn">Zoom to</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="loading" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loadingText">Loading model…</p>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+
+      <div class="overlay message" id="message" hidden>
+        <h2 id="msgTitle"></h2>
+        <p id="msgBody"></p>
+        <p id="msgAction"></p>
+      </div>
+
+      <p class="hint">Drag to orbit · right-drag or two fingers to pan · scroll to zoom · click a part to inspect it</p>
+    </section>
+  </main>
+
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

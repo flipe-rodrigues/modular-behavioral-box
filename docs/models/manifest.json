@@ -1,0 +1,101 @@
+{
+  "title": "Modular behavioral box",
+  "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
+  "materials": [
+    { "match": "screw|nut|spacer|standoff|bolt|washer|insert", "color": "#a3aab2", "metalness": 0.85, "roughness": 0.32 },
+    { "match": "spring", "color": "#b8925a", "metalness": 0.8, "roughness": 0.35 },
+    { "match": "lock|handle|feet|foot|knob", "color": "#1d1e21", "roughness": 0.45 },
+    { "match": "led|neopixel|pcb|ring", "color": "#2c6e49", "roughness": 0.5 },
+    { "match": "inner", "color": "#f2f1ec", "roughness": 0.55 },
+    { "match": "middle", "color": "#16171a", "roughness": 0.28 },
+    { "match": "outer|crystal|clear", "color": "#cfe8ef", "opacity": 0.4, "roughness": 0.06 },
+    { "match": ".*", "color": "#c9ccd1", "roughness": 0.5 }
+  ],
+  "versions": [
+    {
+      "id": "v1",
+      "label": "v1",
+      "title": "v1 · original box",
+      "description": "A cube of six walls, each a 5 × 5 grid of slots that take interchangeable modules. Walls and modules are three bonded layers of 5 mm acrylic (inner, middle, outer); modules are held by twist-locks.",
+      "source": "models/v1/box.glb",
+      "items": [
+        {
+          "id": "box",
+          "label": "Full box",
+          "group": "Assembly",
+          "description": "The complete v1 assembly (SolidWorks: v1-replication/1.SLDASM)."
+        },
+        {
+          "id": "wall-1",
+          "label": "Wall · type 1",
+          "group": "Walls",
+          "description": "Inner, middle and outer layers of one wall (parts inner_1, middle_1, outer_1).",
+          "filter": "(inner|middle|outer)_1",
+          "exclude": "module",
+          "firstInstance": true
+        },
+        {
+          "id": "wall-2",
+          "label": "Wall · type 2",
+          "group": "Walls",
+          "description": "Inner, middle and outer layers of one wall (parts inner_2, middle_2, outer_2).",
+          "filter": "(inner|middle|outer)_2",
+          "exclude": "module",
+          "firstInstance": true
+        },
+        {
+          "id": "module-1",
+          "label": "Module 1",
+          "group": "Modules",
+          "description": "One module's three layers (parts module_1_inner, module_1_middle, module_1_outer).",
+          "filter": "module_1",
+          "firstInstance": true
+        },
+        {
+          "id": "module-2",
+          "label": "Module 2",
+          "group": "Modules",
+          "description": "One module's three layers (parts module_2_inner, module_2_middle, module_2_outer).",
+          "filter": "module_2",
+          "firstInstance": true
+        }
+      ]
+    },
+    {
+      "id": "v2",
+      "label": "v2",
+      "title": "v2 · redesigned box",
+      "description": "Second-generation box with updated walls, a larger wall variant and a spring-loaded module mechanism.",
+      "source": "models/v2/setup.glb",
+      "items": [
+        {
+          "id": "setup",
+          "label": "Full setup",
+          "group": "Assembly",
+          "description": "The complete v2 setup (SolidWorks: v2/Full_boxes_setup_FR.SLDASM)."
+        },
+        {
+          "id": "walls",
+          "label": "Walls · full set",
+          "group": "Walls",
+          "description": "The updated wall set (SolidWorks: v2/Updated_walls_full_set_FR.SLDPRT).",
+          "source": "models/v2/walls.glb"
+        },
+        {
+          "id": "big-wall",
+          "label": "Walls · big-wall set",
+          "group": "Walls",
+          "description": "The wall set with the large wall (SolidWorks: v2/Updated_walls_full_set_big_wall_FR.SLDPRT).",
+          "source": "models/v2/walls-big-wall.glb"
+        },
+        {
+          "id": "spring-module",
+          "label": "Spring-lock module",
+          "group": "Modules",
+          "description": "Module with the spring locking mechanism (SolidWorks: v2/Module_scale_test_V3_SPRING_MECH_FA_FR.SLDPRT).",
+          "source": "models/v2/spring-module.glb"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,40 @@
 # Modular behavioral box
 Drawings for cutting all the necessary pieces for assembling a modular behavioral box for rats and mice using 5-mm-thick acrylic.
 
-> missing a proper intro/motivation (mention wall modularity);
+<p align="center">
+  <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/">
+    <img src="https://github.com/user-attachments/assets/772f6224-1d22-4d6e-9ab9-e0341415e778" width="520" alt="A populated modular behavioral box. Click to open the interactive 3D viewer.">
+  </a>
+  <br>
+  <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/"><b>▶ Open the interactive 3D viewer</b></a>
+</p>
+
+Most behavioral boxes are built around one task: the ports, lights and speakers are fixed where the first experiment needed them. This box makes the **wall itself modular**. Each of its six walls is a grid of identical slots, and any sensor or actuator (nose poke, light, speaker, microphone, camera, vent, landmark, …) is built into a module the size of one slot. A module twist-locks into any slot on any wall, so you can rearrange a task's layout without cutting new parts. Everything is laser-cut from 5 mm acrylic and bonded in three layers (inner, middle, outer), with M3 hardware.
+
+## Explore in 3D
+
+The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in the browser with nothing to install. Drag to orbit, scroll to zoom and click any part to see its name and size. Use the controls to:
+
+- **Explode** the assembly, so you can see how walls, layers and modules fit together;
+- **Section** it along X, Y or Z, to look inside the box and through the three acrylic layers;
+- switch between **Acrylic** (inner white, middle black, outer crystal), **CAD** and **Clay** colours, plus wireframe;
+- **isolate**, hide or filter individual parts, and show overall **dimensions**;
+- save a **PNG** of the current view.
+
+Jump straight to a model:
+
+| | Full assembly | Walls | Modules |
+|---|---|---|---|
+| **v1**, original | [Full box](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/box) | [Type 1](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall-1) · [Type 2](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/wall-2) | [Module 1](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/module-1) · [Module 2](https://flipe-rodrigues.github.io/modular-behavioral-box/#v1/module-2) |
+| **v2**, redesign | [Full setup](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/setup) | [Full set](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/walls) · [Big-wall set](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/big-wall) | [Spring-lock module](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/spring-module) |
+
+> [!NOTE]
+> The viewer loads web exports (`.glb`) of the SolidWorks models from [`docs/models/`](docs/models/). To add or update a model, follow [docs/EXPORTING.md](docs/EXPORTING.md). The list of models, the filters that pick out single walls and modules, and the colours all live in [`docs/models/manifest.json`](docs/models/manifest.json).
+
+## Versions
+
+- **v1** is the original box: six walls, each a 5 × 5 grid of module slots, joined with M3 screws and nuts. The modules are held by twist-locks. The laser-cut drawings and print-ready PDFs are what the assembly steps below use. A SolidWorks model of it (the *replication*) drives the 3D viewer.
+- **v2** is a redesign, modelled in SolidWorks. It has updated walls, a larger-wall variant and a spring-loaded module locking mechanism.
 
 <!--
 ## Project structure

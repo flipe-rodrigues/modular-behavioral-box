@@ -1,0 +1,75 @@
+# Exporting the SolidWorks models for the 3D viewer
+
+The [3D viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in the browser. Browsers can't read SolidWorks `.SLDPRT` or `.SLDASM` files, so each model is exported once to a web format (`.glb`) and committed under [`docs/models/`](models/).
+
+Export **whole assemblies** where you can. The viewer reads component names from the file and uses the `filter` patterns in [`models/manifest.json`](models/manifest.json) to pull out single walls and modules. One export per version covers the box, its walls and its modules.
+
+## Files the viewer expects
+
+| Viewer entry | SolidWorks source | Save as |
+|---|---|---|
+| v1 · full box, walls, modules | `v1-replication/1.SLDASM` | `docs/models/v1/box.glb` |
+| v2 · full setup | `v2/Full_boxes_setup_FR.SLDASM` | `docs/models/v2/setup.glb` |
+| v2 · walls, full set | `v2/Updated_walls_full_set_FR.SLDPRT` | `docs/models/v2/walls.glb` |
+| v2 · walls, big-wall set | `v2/Updated_walls_full_set_big_wall_FR.SLDPRT` | `docs/models/v2/walls-big-wall.glb` |
+| v2 · spring-lock module | `v2/Module_scale_test_V3_SPRING_MECH_FA_FR.SLDPRT` | `docs/models/v2/spring-module.glb` |
+
+Until a file is there, the viewer marks its entry **not exported** and links back to this page.
+
+## Route A: glTF Binary (`.glb`), if your SolidWorks has it
+
+Newer SolidWorks releases list **glTF Binary (\*.glb)** under *File → Save As*. If yours does:
+
+1. Open the assembly or part and set the display state you want people to see. Hidden components stay hidden in the export.
+2. *File → Save As*, then choose **glTF Binary (\*.glb)** and save to the path in the table above.
+3. Check the size. Aim for under ~50 MB per file, since GitHub warns at 50 MB and refuses files over 100 MB. If it's bigger, see [Making files smaller](#making-files-smaller).
+
+## Route B: STL, then pack into `.glb` (any SolidWorks version)
+
+1. Open the assembly. *File → Save As*, then set *Save as type* to **STL (\*.stl)** and click **Options…**
+2. In the options:
+   - **Output as:** Binary
+   - **Unit:** Millimeters
+   - **Resolution:** Custom, with deviation ≈ 0.05 mm and angle ≈ 10°. *Coarse* also works well for flat acrylic parts.
+   - ✅ **Do not translate STL output data to positive space.** This keeps every part in its assembled position.
+   - ⬜ **Save all components of an assembly in a single file.** Leave this unchecked so each component gets its own STL, named after it.
+3. Save into an **empty folder**, for example `C:\exports\v1\`. SolidWorks writes one `.STL` per component.
+4. Pack the folder into one `.glb` from the repository root. This needs [Node.js](https://nodejs.org) 18+ and nothing else:
+
+   ```bash
+   node docs/tools/pack-stl.mjs C:\exports\v1 docs/models/v1/box.glb
+   ```
+
+   The script merges duplicate vertices and drops normals. Its output is usually 3–5× smaller than the STLs.
+
+For the **v2 multibody parts** (the wall sets and the spring module), a single STL works, but the viewer will treat it as one piece. To let visitors click individual bodies, first run *Insert → Features → Save Bodies…* to turn the bodies into an assembly, then export that assembly as above.
+
+## Checking the result
+
+Preview the page locally from the repository root:
+
+```bash
+npx http-server docs -p 8080
+```
+
+Then open <http://localhost:8080>. In the viewer:
+
+- Open **Full box**. The parts list shows the component names the filters match against.
+- If an entry such as *Wall · type 1* says **No parts matched**, edit its `filter` in [`models/manifest.json`](models/manifest.json). Filters are case-insensitive regular expressions tested against each part's name path, for example `1.SLDASM / 1-inner_1-1`. `firstInstance: true` keeps only the first copy of each part, so you see one wall instead of all of them.
+- The **Acrylic** colours come from the `materials` rules in the manifest. Each rule is matched against part names in order, and the first match wins.
+
+## Making files smaller
+
+- Re-export with a coarser STL resolution. Laser-cut acrylic is mostly flat, so a coarse mesh loses almost nothing.
+- Hide fasteners (screws, nuts, spacers) before exporting if you don't need them in the viewer.
+- Compress the GLB. The viewer can decode Meshopt and Draco, and `meshopt` compression keeps each part and its name:
+
+  ```bash
+  npx @gltf-transform/cli meshopt docs/models/v1/box.glb docs/models/v1/box.glb
+  ```
+
+  Avoid `gltf-transform optimize` with default settings. It joins meshes that share a material, which removes the per-part names the viewer relies on.
+
+## Turning on GitHub Pages (one time)
+
+In the repository on GitHub, go to *Settings → Pages*, choose **Deploy from a branch** with branch `main` and folder `/docs`, and save. The viewer goes live at <https://flipe-rodrigues.github.io/modular-behavioral-box/>.
