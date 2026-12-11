@@ -1,0 +1,7 @@
+# Never convert line endings in drawings and models: PDFs keep byte offsets.
+*.pdf binary
+*.ai binary
+*.glb binary
+*.stl binary
+*.STL binary
+*.dxf binary
