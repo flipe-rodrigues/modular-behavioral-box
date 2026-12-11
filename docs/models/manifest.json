@@ -61,9 +61,16 @@
       "items": [
         {
           "id": "box",
-          "label": "Full box",
+          "label": "Full box with modules",
           "group": "Assembly",
           "description": "All six walls, 150 modules and 600 twist-locks. The module layout is only an example: any module fits any slot. The front wall has speakers, a microphone, a camera, a DHT11 sensor, lights, nose pokes and a landmark; the top has two vents."
+        },
+        {
+          "id": "box-layers",
+          "label": "Full box, layers only",
+          "group": "Assembly",
+          "description": "The six walls without modules or locks: just the three acrylic layers of each, so you can see the empty slot grid and how the stepped edges interlock at the corners.",
+          "filter": "/ wall-\\d+ / wall "
         },
         {
           "id": "wall",
@@ -157,45 +164,44 @@
       "id": "v2",
       "label": "v2",
       "title": "v2 · redesigned box",
-      "description": "A 7 × 5 × 5-slot box: four long walls (7 × 5 slots) and two end walls (5 × 5). As in v1, each wall is three 5 mm acrylic layers with stepped corners, but every wall now has a removable lid over its middle slots, and modules are round and held by a spring twist-lock instead of four separate locks. This model is rebuilt from the laser-cut drawings in v2/ (the wall and module PDFs). The drawings don't show the box layout or how module pieces stack, so those are assumed (see the build script).",
+      "description": "A cube of six identical walls, each a 5 × 5 grid of slots, as in v1. Each wall is three 5 mm acrylic layers with stepped corners, but now has a removable 3 × 3 lid in the middle, and the modules are round and held by a spring twist-lock instead of four separate locks. This model is rebuilt from the laser-cut drawings in v2/ (the wall and module PDFs). The drawings don't show how a module's pieces stack, so that is assumed (see the build script).",
       "source": "models/v2/box.glb",
       "items": [
         {
           "id": "box",
-          "label": "Full box",
+          "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls with their lids and 190 modules. The 7 × 5 × 5 layout is assumed, and the module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; each end wall has a nose poke."
+          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; the two side walls have a nose poke each."
         },
         {
-          "id": "long-wall",
-          "label": "Long wall (7 × 5)",
+          "id": "box-layers",
+          "label": "Full box, layers only",
+          "group": "Assembly",
+          "description": "The six walls and their lids without modules: the three acrylic layers of each, so you can see the empty slots and how the stepped edges interlock at the corners.",
+          "filter": "/ wall-\\d+ / (wall |lid / lid )"
+        },
+        {
+          "id": "wall",
+          "label": "Wall with modules",
           "group": "Walls",
-          "description": "A long wall with its modules. The middle 5 × 3 slots are a lid that comes out as one piece; its outer layer is larger than the opening in the middle layer, so it sits on a ledge and is screwed down at the corners.",
-          "filter": "/ long wall-1 /",
+          "description": "One wall with its modules. The middle 3 × 3 slots are a lid that comes out as one piece; its outer layer is larger than the opening in the middle layer, so it sits on a ledge and is screwed down at the corners.",
+          "filter": "/ wall-1 /",
           "view": "front"
         },
         {
-          "id": "end-wall",
-          "label": "End wall (5 × 5)",
-          "group": "Walls",
-          "description": "An end wall with its modules, and a 3 × 3 lid in the middle.",
-          "filter": "/ end wall-1 /",
-          "view": "side"
-        },
-        {
           "id": "wall-layers",
-          "label": "Long wall, layers only",
+          "label": "Wall, layers only",
           "group": "Walls",
-          "description": "The three layers of a long wall, without lid or modules: round holes in the inner layer, cavities in the middle layer, and twisted openings in the outer layer for the twist-lock. Use Explode to separate the layers.",
-          "filter": "/ long wall-1 / wall ",
+          "description": "The three layers of one wall, without lid or modules: round holes in the inner layer, cavities in the middle layer, and twisted openings in the outer layer for the twist-lock. Use Explode to separate the layers.",
+          "filter": "/ wall-1 / wall ",
           "view": "front"
         },
         {
           "id": "lid",
           "label": "Lid",
           "group": "Walls",
-          "description": "The removable 5 × 3 lid of a long wall, with its modules.",
-          "filter": "/ long wall-1 / lid",
+          "description": "The removable 3 × 3 lid of a wall, with its modules.",
+          "filter": "/ wall-1 / lid",
           "view": "front"
         },
         {

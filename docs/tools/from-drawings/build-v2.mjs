@@ -5,9 +5,9 @@
 //
 // Reads v2/*.pdf and writes docs/models/v2/box.glb.
 //
-// The drawings give the three layers of a 5 × 5 wall and a 7 × 5 wall, each with a
-// removable lid, and the pieces of five module types. Two things are assumed:
-// - the box is 7 × 5 × 5 slots: long walls on four sides, 5 × 5 walls at the ends;
+// The box is a cube of six identical 5 × 5 walls, each three layers with a removable
+// 3 × 3 lid (sheets 1–3 of the wall drawing; sheets 4–6, a rectangular 7 × 5 wall, are not
+// used). One thing is assumed:
 // - a module's pieces stack in sheet order from the inside out, 5 mm each: face disc
 //   (inner layer), spring plate (middle), retaining plate (outer), then two back plates.
 //   The fit check below supports this: the spring plate turns 0–26° in the middle-layer
@@ -24,7 +24,6 @@ const MODULE_PDF = `${REPO}/v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.
 const PITCH = 75;
 const WALL_TOL = 0.12;                // outline simplification (mm); the wall sheets are traced at 0.1 mm
 const H = 197.3;                     // inner half-size across 5 slots (as v1): inner layer spans ±(H+T)
-const HL = H + PITCH;                // ... and across 7 slots
 const SLOT_HOLE = { inner: 49.8, middle: 67.8, outer: 63.8 };
 const MODULE_TYPES = ['poke', 'blank', 'light', 'perforated', 'speaker']; // sheet columns, left to right
 const PIECE_NAMES = ['inner layer', 'middle layer', 'outer layer', 'back plate 1', 'back plate 2'];
@@ -36,8 +35,8 @@ const hullArea = (f) => faceSize(f)[0] * faceSize(f)[1];
 const wallPages = PDF.loadPages(WALL_PDF);
 log(`wall drawing: ${wallPages.length} sheets`);
 
-// One sheet = one layer of one wall: the frame, its lid and the slot holes.
-function readWall(page, L, cols) {
+// One sheet = one layer of the wall: the frame, its lid and the slot holes.
+function readWall(page, L, cols = 5) {
   const r = R.rasterize(page.subs, page.bb, 0.1);
   const faces = R.label(r).slice(1).filter((f) => !f.border);
   faces.sort((a, b) => b.areaMM - a.areaMM);
@@ -65,8 +64,8 @@ function readWall(page, L, cols) {
   log(`  ${cols}×5 ${L}: frame ${fmt(frame)}, ${inFrame.length} slot holes on the ${PITCH} mm grid (±${gridErr.toFixed(2)}), lid ${fmt(lid)}${moved ? ' (drawn apart, moved in)' : ''}`);
   return out;
 }
-const WALLS = { end: {}, long: {} };
-LAYERS.forEach((L, li) => { WALLS.end[L] = readWall(wallPages[li], L, 5); WALLS.long[L] = readWall(wallPages[3 + li], L, 7); });
+const WALL = {};
+LAYERS.forEach((L, li) => { WALL[L] = readWall(wallPages[li], L); });
 
 /* ---------------------------------------------------------------- modules */
 
@@ -95,7 +94,7 @@ function readPiece(f) {
   const [x, y] = interiorPoint(mr, f);
   const id = r.lab[Math.floor((y - r.oy) / r.res) * r.W + Math.floor((x - r.ox) / r.res)];
   const c = faceCentre(f);
-  const loops = shift(traceFace(r, id, 0.05).filter((l, i) => i === 0 || Math.abs(R.signedArea(l)) > 0.3), ...c);
+  const loops = shift(traceFace(r, id, 0.06).filter((l, i) => i === 0 || Math.abs(R.signedArea(l)) > 0.3), ...c);
   const samples = []; // material points every 0.2 mm, for the fit check
   for (let j = 0; j < r.H; j += 4) for (let i = 0; i < r.W; i += 4) if (r.lab[j * r.W + i] === id) samples.push([r.ox + (i + 0.5) * r.res - c[0], r.oy + (j + 0.5) * r.res - c[1]]);
   return { size: faceSize(f), loops, samples };
@@ -119,21 +118,19 @@ function overlapAt(W, x0, y0, p) {
   return n * 0.04;
 }
 const slotList = (cols) => { const s = []; for (let r = 0; r < 5; r++) for (let c = 0; c < cols; c++) s.push({ r, c, x: (c - (cols - 1) / 2) * PITCH, y: (2 - r) * PITCH, lid: c > 0 && c < cols - 1 && r > 0 && r < 4 }); return s; };
-for (const [kind, cols] of [['end', 5], ['long', 7]]) {
+{
   const worst = {};
-  for (const type of MODULE_TYPES) for (const p of modules[type].slice(0, 3)) for (const s of slotList(cols)) {
-    const mm2 = overlapAt(WALLS[kind][p.layer], s.x, s.y, p);
+  for (const type of MODULE_TYPES) for (const p of modules[type].slice(0, 3)) for (const s of slotList(5)) {
+    const mm2 = overlapAt(WALL[p.layer], s.x, s.y, p);
     if (!worst[p.layer] || mm2 > worst[p.layer].mm2) worst[p.layer] = { mm2, type, slot: `${s.r},${s.c}${s.lid ? ' (lid)' : ''}` };
   }
-  log(`  fit in ${kind} walls, worst overlap per layer: ${LAYERS.map((L) => `${L} ${worst[L].mm2.toFixed(1)} mm² (${worst[L].type} @ ${worst[L].slot})`).join(', ')}`);
+  log(`  fit in the wall, worst overlap per layer: ${LAYERS.map((L) => `${L} ${worst[L].mm2.toFixed(1)} mm² (${worst[L].type} @ ${worst[L].slot})`).join(', ')}`);
 }
 
 /* ------------------------------------------------------------ box joints */
 
-const HALF = new THREE.Vector3(HL, H, H);              // long axis along x
-const kindOf = (fi) => (Math.abs(FACES[fi].N.x) > 0.5 ? 'end' : 'long');
-const inWall = (fi, L, u, v) => WALLS[kindOf(fi)][L].onFrame(u, v);
-const best = solveJoints(inWall, HALF, FACES.map((f, fi) => (kindOf(fi) === 'end' ? [0, 1, 2, 3] : [0, 2])));
+const inWall = (fi, L, u, v) => WALL[L].onFrame(u, v);
+const best = solveJoints(inWall, new THREE.Vector3(H, H, H), FACES.map(() => [0, 1, 2, 3]));
 for (const e of best.edges) log(`  edge ${e.edge}: ${e.bad}/${e.n} mismatches`);
 log('best orientation', JSON.stringify({ s: best.s, ks: best.ks, mirror: best.mirror }), '(as in v1, the stepped edges fit whichever way round a wall goes)');
 
@@ -147,28 +144,23 @@ const geo = (key, loops) => { if (!geoCache.has(key)) geoCache.set(key, extrude(
 
 // Example layout, as seen from outside each wall: "row,col" from the top-left slot.
 const LAYOUT = {
-  front: { '1,1': 'speaker', '1,3': 'perforated', '1,5': 'speaker', '2,1': 'light', '2,2': 'poke', '2,3': 'light', '2,4': 'poke', '2,5': 'light' },
+  front: { '1,1': 'speaker', '1,2': 'perforated', '1,3': 'speaker', '2,1': 'light', '2,2': 'poke', '2,3': 'light', '3,2': 'poke' },
   right: { '2,2': 'poke' },
   left: { '2,2': 'poke' },
 };
 const counters = {};
-const wallN = { end: 0, long: 0 };
 const root = scene.node('v2 box');
 FACES.forEach((f, fi) => {
-  const kind = kindOf(fi), cols = kind === 'end' ? 5 : 7;
   const { U, W, N } = basis(f, best.ks[fi], best.mirror);
-  const h = Math.abs(N.x) * HALF.x + Math.abs(N.y) * HALF.y + Math.abs(N.z) * HALF.z;
-  const hu = Math.abs(f.U.x) * HALF.x + Math.abs(f.U.y) * HALF.y + Math.abs(f.U.z) * HALF.z;
-  const hw = Math.abs(f.W.x) * HALF.x + Math.abs(f.W.y) * HALF.y + Math.abs(f.W.z) * HALF.z;
-  const wn = scene.add(root, `${kind} wall-${++wallN[kind]}`, Scene.faceTransform(U, W, N));
-  LAYERS.forEach((L, li) => scene.add(wn, `wall ${L} layer`, { mesh: scene.mesh(`${kind} wall ${L} layer`, geo(`${kind}|${L}`, WALLS[kind][L].loops), L), translation: [0, 0, h + T * li] }));
+  const h = H;
+  const wn = scene.add(root, `wall-${fi + 1}`, Scene.faceTransform(U, W, N));
+  LAYERS.forEach((L, li) => scene.add(wn, `wall ${L} layer`, { mesh: scene.mesh(`wall ${L} layer`, geo(`wall|${L}`, WALL[L].loops), L), translation: [0, 0, h + T * li] }));
   const lid = scene.add(wn, 'lid');
-  LAYERS.forEach((L, li) => scene.add(lid, `lid ${L} layer`, { mesh: scene.mesh(`${kind} lid ${L} layer`, geo(`${kind}|lid|${L}`, WALLS[kind][L].lidLoops), L), translation: [0, 0, h + T * li] }));
-  for (const s of slotList(cols)) {
+  LAYERS.forEach((L, li) => scene.add(lid, `lid ${L} layer`, { mesh: scene.mesh(`lid ${L} layer`, geo(`lid|${L}`, WALL[L].lidLoops), L), translation: [0, 0, h + T * li] }));
+  for (const s of slotList(5)) {
     // which slot this is as seen from outside, whatever way round the wall was fitted
     const P = U.clone().multiplyScalar(s.x).addScaledVector(W, s.y);
-    const span = (half) => (half > H + 1 ? 3 : 2) * PITCH; // centre of the outermost slot
-    const key = `${Math.round((span(hw) - P.dot(f.W)) / PITCH)},${Math.round((P.dot(f.U) + span(hu)) / PITCH)}`;
+    const key = `${Math.round((2 * PITCH - P.dot(f.W)) / PITCH)},${Math.round((P.dot(f.U) + 2 * PITCH) / PITCH)}`;
     const type = (LAYOUT[f.name] || {})[key] || 'blank';
     counters[type] = (counters[type] || 0) + 1;
     const sn = scene.add(s.lid ? lid : wn, `${type} module-${counters[type]}`, { translation: [s.x, s.y, 0] });

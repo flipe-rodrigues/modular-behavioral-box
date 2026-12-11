@@ -17,20 +17,51 @@ export const log = (...a) => console.log(...a);
 
 /* --------------------------------------------------------------- geometry */
 
+// Extrudes one piece (outline + holes) to a solid with explicit normals: flat on the two
+// faces, smooth around curved edges and split at corners sharper than SMOOTH_DEG. Without
+// normals, viewers fall back to flat shading from screen-space derivatives, which shimmers
+// on the long, thin triangles a traced outline produces.
+const SMOOTH = Math.cos((35 * Math.PI) / 180);
 export function extrude(loops, depth = T) {
-  const withArea = loops.map((l) => ({ l, a: R.signedArea(l) }));
+  const dedupe = (l) => l.filter((q, k) => { const r = l[(k + 1) % l.length]; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 1e-6; });
+  const withArea = loops.map((l) => dedupe(l)).filter((l) => l.length >= 3).map((l) => ({ l, a: R.signedArea(l) }));
   withArea.sort((p, q) => Math.abs(q.a) - Math.abs(p.a));
-  const outer = withArea[0].a > 0 ? withArea[0].l : withArea[0].l.slice().reverse();
-  const shape = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)));
-  for (const { l, a } of withArea.slice(1)) {
-    const hole = a < 0 ? l : l.slice().reverse();
-    shape.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))));
+  const outer = withArea[0].a > 0 ? withArea[0].l : withArea[0].l.slice().reverse();        // CCW
+  const holes = withArea.slice(1).map(({ l, a }) => (a < 0 ? l : l.slice().reverse()));     // CW
+  const v2 = (l) => l.map(([x, y]) => new THREE.Vector2(x, y));
+  const tris = THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
+  const pts = [outer, ...holes].flat();
+  const pos = [], nrm = [], idx = [];
+  const add = (x, y, z, nx, ny, nz) => { pos.push(x, y, z); nrm.push(nx, ny, nz); return pos.length / 3 - 1; };
+  const top = pts.map(([x, y]) => add(x, y, depth, 0, 0, 1));
+  const bot = pts.map(([x, y]) => add(x, y, 0, 0, 0, -1));
+  for (const [a, b, c] of tris) {
+    const ccw = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]) > 0;
+    if (ccw) idx.push(top[a], top[b], top[c], bot[a], bot[c], bot[b]);
+    else idx.push(top[a], top[c], top[b], bot[a], bot[b], bot[c]);
   }
-  let g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 4, steps: 1 });
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g, 1e-4);
-  return g;
+  for (const l of [outer, ...holes]) { // material is to the left of every loop, so (dy, -dx) points out
+    const n = l.length;
+    const en = l.map((a, k) => { const b = l[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); return [dy / len, -dx / len]; });
+    const at = (k, e) => { // normal at vertex k, for edge e (k - 1 or k)
+      const p = en[(k - 1 + n) % n], q = en[k];
+      if (p[0] * q[0] + p[1] * q[1] < SMOOTH) return en[e];
+      const x = p[0] + q[0], y = p[1] + q[1], len = Math.hypot(x, y);
+      return [x / len, y / len];
+    };
+    for (let k = 0; k < n; k++) {
+      const m = (k + 1) % n, [ax, ay] = l[k], [bx, by] = l[m];
+      const na = at(k, k), nb = at(m, k);
+      const a0 = add(ax, ay, 0, na[0], na[1], 0), b0 = add(bx, by, 0, nb[0], nb[1], 0);
+      const b1 = add(bx, by, depth, nb[0], nb[1], 0), a1 = add(ax, ay, depth, na[0], na[1], 0);
+      idx.push(a0, b0, b1, a0, b1, a1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return mergeVertices(g, 1e-4);
 }
 
 export function mergeAll(geoms) {
@@ -195,8 +226,13 @@ export class Scene {
       const small = p.length / 3 < 65536;
       const idx = small ? Uint16Array.from(idxSrc) : Uint32Array.from(idxSrc);
       gltf.accessors.push({ bufferView: view(p, 34962), componentType: 5126, count: p.length / 3, type: 'VEC3', min, max });
+      const attributes = { POSITION: gltf.accessors.length - 1 };
+      if (m.geo.attributes.normal) {
+        gltf.accessors.push({ bufferView: view(Float32Array.from(m.geo.attributes.normal.array), 34962), componentType: 5126, count: p.length / 3, type: 'VEC3' });
+        attributes.NORMAL = gltf.accessors.length - 1;
+      }
       gltf.accessors.push({ bufferView: view(idx, 34963), componentType: small ? 5123 : 5125, count: idx.length, type: 'SCALAR' });
-      gltf.meshes.push({ name: m.name, primitives: [{ attributes: { POSITION: gltf.accessors.length - 2 }, indices: gltf.accessors.length - 1, material: m.mat }] });
+      gltf.meshes.push({ name: m.name, primitives: [{ attributes, indices: gltf.accessors.length - 1, material: m.mat }] });
       tris += idx.length / 3;
     }
     gltf.nodes = this.nodes.map((n) => {

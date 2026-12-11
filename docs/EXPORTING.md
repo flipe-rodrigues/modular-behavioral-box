@@ -23,7 +23,7 @@ node build-v1.mjs   # or: node build-v2.mjs
 
 Each script extrudes every piece to 5 mm, assembles the box and its modules, and checks the fit: that the walls' stepped edges interlock at every corner, and (v2) that every module piece clears its slot in every wall and lid.
 
-The v2 drawings leave two things open, so `build-v2.mjs` assumes them: the box is 7 × 5 × 5 slots, and each module's pieces stack in drawing order (face disc, spring plate, outer plate, then the back plates). The spiral spring on the module sheet is left out, because the drawing doesn't show where it goes. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
+The v2 drawings don't show how a module's pieces stack, so `build-v2.mjs` stacks them in drawing order (face disc, spring plate, outer plate, then the back plates). It builds the cube from the 5 × 5 wall (sheets 1–3 of the wall drawing) and leaves out the rectangular 7 × 5 wall on sheets 4–6. The spiral spring on the module sheet is left out, because the drawing doesn't show where it goes. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
 
 ## Route A: glTF Binary (`.glb`), if your SolidWorks has it
 

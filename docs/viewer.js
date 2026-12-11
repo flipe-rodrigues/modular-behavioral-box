@@ -240,6 +240,13 @@ function applyLook() {
       }
       mat.side = THREE.DoubleSide;
       mat.flatShading = !hasNormals || mat.flatShading;
+      if (mat.transparent) {
+        // Bonded layers share a face plane. Push transparent faces back a little so the
+        // opaque layer behind always wins there, instead of z-fighting in streaks.
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = 1;
+        mat.polygonOffsetUnits = 4;
+      }
       mat.wireframe = state.wire;
       if (!mat.emissive) mat.emissive = new THREE.Color(0);
       mat.userData.baseEmissive = mat.emissive.clone();

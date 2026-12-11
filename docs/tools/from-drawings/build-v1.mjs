@@ -26,7 +26,7 @@ for (const L of LAYERS) {
   const faces = R.label(r).slice(1).filter((f) => !f.border);
   faces.sort((a, b) => b.areaMM - a.areaMM);
   const wf = faces[0];
-  wall[L] = { r, faces, wallId: wf.id, subs, loops: shift(traceFace(r, wf.id, 0.06), ...WALL_C) };
+  wall[L] = { r, faces, wallId: wf.id, subs, loops: shift(traceFace(r, wf.id, 0.12), ...WALL_C) };
   log(`wall ${L}: ${wall[L].loops.length} loops, ${wall[L].loops.reduce((n, l) => n + l.length, 0)} pts`);
 }
 const inWall = (f, L, u, v) => onFace(wall[L].r, wall[L].wallId, u + WALL_C[0], v + WALL_C[1]);
@@ -37,7 +37,7 @@ const blank = {};
 for (const L of LAYERS) {
   const { r, faces } = wall[L];
   const plate = faces.find((f) => f.areaMM > 1500 && Math.hypot(f.cxMM - REF[0], f.cyMM - REF[1]) < 5);
-  blank[L] = extrude(shift(traceFace(r, plate.id, 0.04), ...REF));
+  blank[L] = extrude(shift(traceFace(r, plate.id, 0.12), ...REF));
 }
 
 // Lock pivots: the 12.5 mm holes around the reference slot (outer layer).
@@ -64,7 +64,7 @@ function lockPiece(layer, match) {
   const [, , px, py] = sizeOf(hole);
   const loops = shift([outline.pts, hole.pts], px, py);
   const [, , ocx, ocy] = sizeOf(outline);
-  return { geo: extrude(loops.map((l) => R.simplify(l, 0.03))), dir: Math.atan2(ocy - py, ocx - px) };
+  return { geo: extrude(loops.map((l) => R.simplify(l, 0.05))), dir: Math.atan2(ocy - py, ocx - px) };
 }
 const foot = lockPiece('feet', ([w, h]) => Math.abs(w - 14.85) < 0.2 && Math.abs(h - 19.8) < 0.2);
 const knob = lockPiece('handles', ([w, h]) => Math.abs(w - 14.54) < 0.2 && Math.abs(h - 14.54) < 0.2);
@@ -99,7 +99,7 @@ function typedModule(name) {
       const p = interiorPoint(r, f);
       if (!R.pointInPoly(p, plate.pts)) continue;
       const depth = inPlate.filter((s) => R.pointInPoly(p, s.pts)).length;
-      if (depth % 2 === 1 && f.areaMM > 5) { geoms.push(extrude(shift(traceFace(r, f.id, 0.03), ...MODULE_C))); }
+      if (depth % 2 === 1 && f.areaMM > 5) { geoms.push(extrude(shift(traceFace(r, f.id, 0.06), ...MODULE_C))); }
     }
     out[L] = mergeAll(geoms);
     log(`module ${name} ${L}: ${geoms.length} piece(s)`);
