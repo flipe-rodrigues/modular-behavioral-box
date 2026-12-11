@@ -444,6 +444,7 @@ function frame(view = 'iso', animate = true, target = null) {
     front: new THREE.Vector3(0, 0, 1),
     side: new THREE.Vector3(1, 0, 0),
     top: new THREE.Vector3(0, 1, 0.0001),
+    inside: new THREE.Vector3(-1, 0.75, -1.25), // iso from behind: the inside face of a front-wall part
   };
   const dir = (dirs[view] || dirs.iso).clone().normalize();
   const fov = THREE.MathUtils.degToRad(camera.fov);

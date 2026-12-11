@@ -157,35 +157,86 @@
       "id": "v2",
       "label": "v2",
       "title": "v2 · redesigned box",
-      "description": "Second-generation box with updated walls, a larger wall variant and a spring-loaded module mechanism.",
-      "source": "models/v2/setup.glb",
+      "description": "A 7 × 5 × 5-slot box: four long walls (7 × 5 slots) and two end walls (5 × 5). As in v1, each wall is three 5 mm acrylic layers with stepped corners, but every wall now has a removable lid over its middle slots, and modules are round and held by a spring twist-lock instead of four separate locks. This model is rebuilt from the laser-cut drawings in v2/ (the wall and module PDFs). The drawings don't show the box layout or how module pieces stack, so those are assumed (see the build script).",
+      "source": "models/v2/box.glb",
       "items": [
         {
-          "id": "setup",
-          "label": "Full setup",
+          "id": "box",
+          "label": "Full box",
           "group": "Assembly",
-          "description": "The complete v2 setup (SolidWorks: v2/Full_boxes_setup_FR.SLDASM)."
+          "description": "All six walls with their lids and 190 modules. The 7 × 5 × 5 layout is assumed, and the module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; each end wall has a nose poke."
         },
         {
-          "id": "walls",
-          "label": "Walls · full set",
+          "id": "long-wall",
+          "label": "Long wall (7 × 5)",
           "group": "Walls",
-          "description": "The updated wall set (SolidWorks: v2/Updated_walls_full_set_FR.SLDPRT).",
-          "source": "models/v2/walls.glb"
+          "description": "A long wall with its modules. The middle 5 × 3 slots are a lid that comes out as one piece; its outer layer is larger than the opening in the middle layer, so it sits on a ledge and is screwed down at the corners.",
+          "filter": "/ long wall-1 /",
+          "view": "front"
         },
         {
-          "id": "big-wall",
-          "label": "Walls · big-wall set",
+          "id": "end-wall",
+          "label": "End wall (5 × 5)",
           "group": "Walls",
-          "description": "The wall set with the large wall (SolidWorks: v2/Updated_walls_full_set_big_wall_FR.SLDPRT).",
-          "source": "models/v2/walls-big-wall.glb"
+          "description": "An end wall with its modules, and a 3 × 3 lid in the middle.",
+          "filter": "/ end wall-1 /",
+          "view": "side"
         },
         {
-          "id": "spring-module",
-          "label": "Spring-lock module",
+          "id": "wall-layers",
+          "label": "Long wall, layers only",
+          "group": "Walls",
+          "description": "The three layers of a long wall, without lid or modules: round holes in the inner layer, cavities in the middle layer, and twisted openings in the outer layer for the twist-lock. Use Explode to separate the layers.",
+          "filter": "/ long wall-1 / wall ",
+          "view": "front"
+        },
+        {
+          "id": "lid",
+          "label": "Lid",
+          "group": "Walls",
+          "description": "The removable 5 × 3 lid of a long wall, with its modules.",
+          "filter": "/ long wall-1 / lid",
+          "view": "front"
+        },
+        {
+          "id": "poke",
+          "label": "Nose poke",
           "group": "Modules",
-          "description": "Module with the spring locking mechanism (SolidWorks: v2/Module_scale_test_V3_SPRING_MECH_FA_FR.SLDPRT).",
-          "source": "models/v2/spring-module.glb"
+          "description": "Face disc with a round opening. Behind it: the spring plate, then plates with rectangular cut-outs and a solid back. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "filter": "/ poke module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "blank",
+          "label": "Blank",
+          "group": "Modules",
+          "description": "Solid face disc. The plates behind it match the nose poke's.",
+          "filter": "/ blank module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "light",
+          "label": "Light",
+          "group": "Modules",
+          "description": "Face ring with a 36 mm window, and open plates behind it.",
+          "filter": "/ light module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "perforated",
+          "label": "Perforated",
+          "group": "Modules",
+          "description": "Face disc with five small holes; the spring plate has a star-shaped cut-out. What it houses isn't named in the drawing.",
+          "filter": "/ perforated module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "speaker",
+          "label": "Speaker",
+          "group": "Modules",
+          "description": "Slotted grille face; the outer plate has a large square opening.",
+          "filter": "/ speaker module-1 /",
+          "view": "inside"
         }
       ]
     }

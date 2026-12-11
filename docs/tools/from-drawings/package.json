@@ -1,0 +1,14 @@
+{
+  "name": "from-drawings",
+  "private": true,
+  "description": "Rebuilds the v1 and v2 boxes in 3D (GLB) from their laser-cut drawings",
+  "type": "module",
+  "scripts": {
+    "build": "node build-v1.mjs && node build-v2.mjs",
+    "build:v1": "node build-v1.mjs",
+    "build:v2": "node build-v2.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}

@@ -129,7 +129,30 @@ function load(file) {
   return { mediaBox: mb.map((v) => v * k), paths, ocgNames, catalogOn: on };
 }
 
-module.exports = { load };
+// Every page of a multi-page PDF (SolidWorks exports), in page order: [{ subs, bb }] in mm.
+function loadPages(file) {
+  const objs = readObjects(fs.readFileSync(file));
+  const k = 25.4 / 72;
+  const root = [...objs.values()].find((o) => /\/Type\s*\/Pages\b/.test(o.body) && !/\/Parent/.test(o.body));
+  const order = [];
+  const walk = (o) => {
+    if (/\/Type\s*\/Page\b/.test(o.body)) { order.push(o); return; }
+    const kids = o.body.match(/\/Kids\s*\[([^\]]*)\]/)[1].match(/\d+(?=\s+0\s+R)/g).map(Number);
+    for (const id of kids) walk(objs.get(id));
+  };
+  walk(root);
+  return order.map((page) => {
+    const ids = (page.body.match(/\/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)/)[1].match(/\d+(?=\s+0\s+R)/g) || []).map(Number);
+    const subs = interpret(ids.map((id) => objs.get(id).stream.toString('latin1')).join('\n'), {})
+      .flatMap((q) => q.subs).map((sp) => ({ closed: sp.closed, pts: sp.pts.map(([x, y]) => [x * k, y * k]) }));
+    const xs = subs.flatMap((sp) => sp.pts.map((q) => q[0])), ys = subs.flatMap((sp) => sp.pts.map((q) => q[1]));
+    let bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < xs.length; i++) bb = [Math.min(bb[0], xs[i]), Math.min(bb[1], ys[i]), Math.max(bb[2], xs[i]), Math.max(bb[3], ys[i])];
+    return { subs, bb };
+  });
+}
+
+module.exports = { load, loadPages };
 
 if (require.main === module) {
   const r = load(process.argv[2]);

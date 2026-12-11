@@ -4,26 +4,26 @@ The [3D viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs 
 
 Export **whole assemblies** where you can. The viewer reads component names from the file and uses the `filter` patterns in [`models/manifest.json`](models/manifest.json) to pull out single walls and modules. One export per version covers the box, its walls and its modules.
 
-## Files the viewer expects
+## You may not need SolidWorks
 
-| Viewer entry | SolidWorks source | Save as |
-|---|---|---|
-| v2 · full setup | `v2/Full_boxes_setup_FR.SLDASM` | `docs/models/v2/setup.glb` |
-| v2 · walls, full set | `v2/Updated_walls_full_set_FR.SLDPRT` | `docs/models/v2/walls.glb` |
-| v2 · walls, big-wall set | `v2/Updated_walls_full_set_big_wall_FR.SLDPRT` | `docs/models/v2/walls-big-wall.glb` |
-| v2 · spring-lock module | `v2/Module_scale_test_V3_SPRING_MECH_FA_FR.SLDPRT` | `docs/models/v2/spring-module.glb` |
+Both models in the viewer are rebuilt from the laser-cut drawings, with no CAD needed:
 
-Until a file is there, the viewer marks its entry **not exported** and links back to this page.
+| Model | Built from | Script | Writes |
+|---|---|---|---|
+| v1 | `v1-original/print/` and `v1-original/drawings/modules/` | `build-v1.mjs` | `docs/models/v1/box.glb` |
+| v2 | `v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf` and `v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf` | `build-v2.mjs` | `docs/models/v2/box.glb` |
 
-**v1 needs no SolidWorks.** Its model (`docs/models/v1/box.glb`) is rebuilt from the laser-cut drawings in `v1-original/`. To regenerate it after changing a drawing:
+To regenerate one after changing a drawing:
 
 ```bash
-cd docs/tools/v1-from-drawings
+cd docs/tools/from-drawings
 npm install
-node build.mjs
+node build-v1.mjs   # or: node build-v2.mjs
 ```
 
-The script extrudes each piece to 5 mm and assembles the cube, the modules and the twist-locks. It also checks that the walls' stepped edges interlock at every corner.
+Each script extrudes every piece to 5 mm, assembles the box and its modules, and checks the fit: that the walls' stepped edges interlock at every corner, and (v2) that every module piece clears its slot in every wall and lid.
+
+The v2 drawings leave two things open, so `build-v2.mjs` assumes them: the box is 7 × 5 × 5 slots, and each module's pieces stack in drawing order (face disc, spring plate, outer plate, then the back plates). The spiral spring on the module sheet is left out, because the drawing doesn't show where it goes. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
 
 ## Route A: glTF Binary (`.glb`), if your SolidWorks has it
 
@@ -46,7 +46,7 @@ Newer SolidWorks releases list **glTF Binary (\*.glb)** under *File → Save As*
 4. Pack the folder into one `.glb` from the repository root. This needs [Node.js](https://nodejs.org) 18+ and nothing else:
 
    ```bash
-   node docs/tools/pack-stl.mjs C:\exports\v2 docs/models/v2/setup.glb
+   node docs/tools/pack-stl.mjs C:\exports\v2 docs/models/v2/box.glb
    ```
 
    The script merges duplicate vertices and drops normals. Its output is usually 3–5× smaller than the STLs.
@@ -74,7 +74,7 @@ Then open <http://localhost:8080>. In the viewer:
 - Compress the GLB. The viewer can decode Meshopt and Draco, and `meshopt` compression keeps each part and its name:
 
   ```bash
-  npx @gltf-transform/cli meshopt docs/models/v2/setup.glb docs/models/v2/setup.glb
+  npx @gltf-transform/cli meshopt docs/models/v2/box.glb docs/models/v2/box.glb
   ```
 
   Avoid `gltf-transform optimize` with default settings. It joins meshes that share a material, which removes the per-part names the viewer relies on.
