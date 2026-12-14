@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { addOrientation } from './orient.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -76,9 +77,11 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage);
 
+const orient = addOrientation(stage, camera, controls);
 renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
+  orient.update();
 });
 
 /* ---------------------------------------------------------------- loaders */

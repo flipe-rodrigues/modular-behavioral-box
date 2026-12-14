@@ -30,6 +30,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
   if (problems.length) return { problems };
   const ctx = G.sheetContext(box.sheet, fasteners);
+  template = G.sizedTemplate(template, ctx);
   const T = ctx.thickness, P = template.slot.pitch;
   const size = { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...box.size };
   const fill = box.fill ?? 'blank';

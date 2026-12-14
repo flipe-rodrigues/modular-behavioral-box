@@ -1,11 +1,11 @@
 # Box and module data
 
-The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html), the cut files and the planned configurator all build from these files with one shared library in [`docs/lib/`](../lib/): `geometry.js` (pieces, walls, checks), `assembly.js` (the box as placed pieces) and `extrude.js` (pieces to 3D). The box therefore looks the same in the editor and viewer as it does on the laser.
+The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html), the [module editor](https://flipe-rodrigues.github.io/modular-behavioral-box/module.html), the cut files and the planned configurator all build from these files with one shared library in [`docs/lib/`](../lib/): `geometry.js` (pieces, walls, checks), `assembly.js` (the box as placed pieces) and `extrude.js` (pieces to 3D). The box therefore looks the same in the editor and viewer as it does on the laser.
 
 ```
 data/v2/
   template.json            what every wall and module shares; core, changed only by the maintainer
-  fasteners.json           which screw each sheet thickness uses, and every hole and nut-slot size for it
+  fasteners.json           what each sheet thickness means: its screw (every hole and nut-slot size), animal and scale
   modules/index.json       every module file by id, so the editor can find them (the build checks it)
   modules/core/*.json      the lab's modules; each file is named after its id
   modules/community/       other people's modules (planned)
@@ -14,12 +14,14 @@ data/v2/
 
 ## The sheet decides everything else
 
-A box names the acrylic it is cut from. The thickness picks the screw in [`fasteners.json`](v2/fasteners.json):
+A box names the acrylic it is cut from. The thickness picks the animal, the scale and the screw in [`fasteners.json`](v2/fasteners.json):
 
-| Sheet | Screw | Status |
-|---|---|---|
-| 5 mm | M3, square nuts | measured from the v2 drawings, built and used |
-| 3 mm | M2, square nuts | scaled from M3 with the same play; not cut or tested yet |
+| Sheet | Animal | Scale | Screw | Status |
+|---|---|---|---|---|
+| 5 mm | rat | 1 (as drawn) | M3, square nuts | measured from the v2 drawings, built and used |
+| 3 mm | mouse | 0.6 (3/5) | M2, square nuts | screw sizes scaled from M3 with the same play; not cut or tested yet |
+
+**Scale:** the template and every module file are drawn for the rat box (5 mm). The mouse box is the same box at 3/5 the size: slot pitch 45 mm instead of 75, and every slot hole, module piece, module hole, lid corner and peek hole is scaled, positions and sizes. The screw interfaces are not scaled, because they come from the screw: screw holes (their positions are scaled, their sizes are the M2 sizes), nut slots and joint cross slots. Neither are the edge radii (`edges` in the template), which are for fingers. `sizedTemplate` and `scaleModule` in `geometry.js` do the scaling; everything that builds pieces calls them, so module files never change with the sheet.
 
 The sheet and screw together size everything that depends on them:
 - **Margins:** the inside of the box is the slot grid plus 2 thicknesses on each side. Each wall layer reaches one thickness further than the one inside it.
@@ -28,9 +30,18 @@ The sheet and screw together size everything that depends on them:
 - **Hole fits:** every screw hole by its role. `tap` means the screw cuts its own thread, `snug` holds it straight, `clearance` lets it pass freely, plus `joint` and `lid` holes.
 - **Module stacks:** one sheet thickness per piece.
 
-The slot pitch (75 mm), slot holes, module outlines and lid corners stay the same whatever the sheet. For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08 mm in every layer.
+For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08 mm in every layer.
 
-**To check with 3 mm sheet:** the joint screw hole in the outer layer sits half a thickness from the edge. With 5 mm and M3, as drawn and built, that leaves 1 mm of acrylic; with 3 mm and M2 it leaves 0.5 mm.
+**To check with 3 mm sheet:** screw holes keep their M2 size while the pieces shrink to 3/5, so the acrylic around some of them gets thin, and fit gaps shrink while the laser's kerf does not:
+
+| | 5 mm, rat | 3 mm, mouse |
+|---|---|---|
+| Joint screw hole to the outer layer's edge (set in thicknesses, not scaled) | 1.00 mm | 0.50 mm |
+| Back plate 1, clearance holes to the edge | 0.93 mm | 0.37 mm |
+| Outer plate, snug holes to the edge | 1.19 mm | 0.61 mm |
+| Spring plate cut in place: smallest gap to the cavity | 0.17 mm | 0.08 mm |
+| Outer plate cut in place: smallest gap to the opening | 0.14 mm | 0.06 mm |
+| Spring arm flex when locked | 0.06 mm | 0.03 mm |
 
 ## Conventions
 
@@ -89,6 +100,17 @@ A module lists the template pieces it uses and adds **features** (holes) to each
 | `screw` | `fit` (`tap`, `snug`, `clearance`, `joint` or `lid`), `at`: sized by the sheet's screw |
 
 A piece may also replace its template `outline` or `holes`. The core modules do this only where the drawings themselves differ from the template, and say so in a `note`. `extraPieces` holds pieces that belong to one module only, such as the poke's 30 mm piece.
+
+The [module editor](https://flipe-rodrigues.github.io/modular-behavioral-box/module.html) writes and opens these files. You pick a piece, add holes, and drag or type them into place, with the other pieces' holes shown so holes line up through the stack. A 3D preview of the module updates as you go. The drawing is always in the module file's units (the rat box); on 3 mm the 3D preview and the checks are at mouse scale.
+
+Each module that passes its checks is kept in your browser, under its id, and shows in the box editor marked ✎. Changes reach an open box editor right away, and the box editor checks these modules again for the box's sheet. They stay in that browser only: to build a box that uses one, or to share it, add its file to the repo (below).
+
+`checkModule` in [`geometry.js`](../lib/geometry.js) checks a module, in the editor and in the model build, which refuses a module that fails:
+- it has the face disc, spring plate and outer plate (these make it fit and lock);
+- every hole is a known type with sizes;
+- every hole stays inside its piece, with at least `MIN_WEB` (1 mm on the rat box, scaled with the box: 0.6 mm on the mouse box) of acrylic to the edge, to the screw holes and to other holes. The thinnest web in the core modules, all cut and tested on 5 mm, is 1.25 mm. Modules are checked as cut, on the sheet in use.
+
+Overlapping holes only get a warning: they cut as one hole.
 
 ## Box (`boxes/*.json`)
 

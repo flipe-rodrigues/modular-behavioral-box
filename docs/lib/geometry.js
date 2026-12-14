@@ -216,6 +216,8 @@ export const cornerRadius = (template) => template.edges?.minRadius ?? 1;
 // Template pieces come first, in stacking order; a module uses the ones it lists, adds its
 // features as holes, and may carry its own extra pieces.
 export function moduleParts(template, mod, ctx) {
+  template = sizedTemplate(template, ctx);
+  mod = scaleModule(mod, ctx.scale ?? 1);
   const T = ctx.thickness;
   const shape = (f) => featureShape(f, ctx);
   const parts = [];
@@ -236,11 +238,72 @@ export function moduleParts(template, mod, ctx) {
 
 /* ---------------------------------------------------------------- sheet */
 
-// The sheet a box is cut from decides its screw: { thickness, width, height, screw }.
+// The sheet a box is cut from decides its screw, its animal and its scale:
+// { thickness, width, height, screw, animal, scale }.
 export function sheetContext(sheet, fasteners) {
   const size = fasteners.bySheetThickness[String(sheet.thickness)];
   if (!size) throw new Error(`no screw size is set for ${sheet.thickness} mm sheet (fasteners.json has: ${Object.keys(fasteners.bySheetThickness).join(', ')} mm)`);
-  return { ...sheet, screw: { size, ...fasteners.screws[size] } };
+  const s = fasteners.sheets?.[String(sheet.thickness)] || {};
+  return { ...sheet, screw: { size, ...fasteners.screws[size] }, animal: s.animal ?? null, scale: s.scale ?? 1 };
+}
+
+/* ---------------------------------------------------------------- scale */
+
+// The template and the module files are drawn for the 5 mm sheet (rat). On another sheet
+// every size and position is multiplied by ctx.scale, except the screw interfaces (screw
+// holes and nut slots, sized by the sheet's screw) and the edge radii (template.edges).
+// Sizes given in sheet thicknesses (wall margin, joint depth) follow the sheet already.
+const scalePts = (pts, k) => pts.map(([x, y, ...rest]) => [x * k, y * k, ...rest]);
+export function scaleFeature(f, k) {
+  if (k === 1 || !f) return f;
+  const g = { ...f };
+  if (f.at) g.at = [f.at[0] * k, f.at[1] * k];
+  if (f.type === 'screw') return g; // sized by the screw, not the scale
+  for (const key of ['d', 'w', 'h', 'length', 'width']) if (typeof f[key] === 'number') g[key] = f[key] * k;
+  if (Array.isArray(f.points)) g.points = scalePts(f.points, k);
+  return g;
+}
+const scalePiece = (p, k) => ({
+  ...p,
+  ...(p.outline && { outline: scaleFeature(p.outline, k) }),
+  ...(p.holes && { holes: p.holes.map((f) => scaleFeature(f, k)) }),
+  ...(p.features && { features: p.features.map((f) => scaleFeature(f, k)) }),
+});
+// A module file at the sheet's scale.
+export function scaleModule(mod, k) {
+  if (k === 1 || !mod?.pieces) return mod;
+  return {
+    ...mod,
+    pieces: Object.fromEntries(Object.entries(mod.pieces).map(([id, p]) => [id, p && typeof p === 'object' ? scalePiece(p, k) : p])),
+    ...(mod.extraPieces && { extraPieces: mod.extraPieces.map((x) => scalePiece(x, k)) }),
+  };
+}
+// The template at the sheet's scale (cached).
+const sizedCache = new WeakMap();
+export function sizedTemplate(template, ctx) {
+  const k = ctx?.scale ?? 1;
+  if (k === 1 || template.scaledBy) return template;
+  if (!sizedCache.has(template)) sizedCache.set(template, new Map());
+  const memo = sizedCache.get(template);
+  if (!memo.has(k)) {
+    const W = template.wall;
+    const corners = (o) => Object.fromEntries(Object.entries(o).map(([key, v]) => [key, Array.isArray(v) ? scalePts(v, k) : v]));
+    memo.set(k, {
+      ...template,
+      scaledBy: k,
+      screws: { ...template.screws, pattern: template.screws.pattern * k },
+      slot: { ...template.slot, pitch: template.slot.pitch * k },
+      pieces: template.pieces.map((p) => scalePiece(p, k)),
+      wall: {
+        ...W,
+        edge: { ...W.edge, cornerRadius: W.edge.cornerRadius * k },
+        lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
+        slotHoles: Object.fromEntries(Object.entries(W.slotHoles).map(([L, v]) => [L, scalePts(v, k)])),
+        ...(W.peek && { peek: { ...W.peek, diameter: W.peek.diameter * k, at: scalePts(W.peek.at, k) } }),
+      },
+    });
+  }
+  return memo.get(k);
 }
 
 /* ---------------------------------------------------------------- walls */
@@ -285,6 +348,7 @@ function cornered(a, b, corner) {
 // Every wall layer, as { frame: { outline, holes }, lid: { outline, holes } } per layer, for a
 // wall of cols × rows slots. `plain` lists "row,col" slots left solid. Holes are shapes.
 export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
+  template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
   const r = Math.min(W.edge.cornerRadius, T);
   const cx = (cols * P) / 2 + W.edge.margin * T, cy = (rows * P) / 2 + W.edge.margin * T; // inside of the box
@@ -405,4 +469,94 @@ export function checkBox(box, moduleIds, fasteners) {
     }
   }
   return problems;
+}
+
+/* --------------------------------------------------------------- module check */
+
+// Polygon helpers for the module check.
+const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) c = !c; } return c; };
+const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+const crosses = (A, B) => { for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (cross(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length])) return true; return false; };
+// Distance between two polygon outlines (0 if they cross)
+const gapBetween = (A, B) => {
+  if (crosses(A, B)) return 0;
+  let d = Infinity;
+  for (const p of A) for (let j = 0; j < B.length; j++) d = Math.min(d, segD(p, B[j], B[(j + 1) % B.length]));
+  for (const p of B) for (let j = 0; j < A.length; j++) d = Math.min(d, segD(p, A[j], A[(j + 1) % A.length]));
+  return d;
+};
+const bounds = (P) => P.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+const apart = (a, b, m) => a[0] > b[2] + m || b[0] > a[2] + m || a[1] > b[3] + m || b[1] > a[3] + m;
+
+// The acrylic that must be left between a hole and the piece's edge, another hole or a
+// screw hole (mm). Thinner webs crack, and a laser may burn through them. The thinnest in the
+// core modules, all cut and tested, is 1.25 mm.
+export const MIN_WEB = 1;
+const FEATURE_FIELDS = {
+  circle: ['d'], rect: ['w', 'h'], slot: ['length', 'width'], polygon: [], screw: [],
+};
+// The pieces every module must have: they make it fit and lock.
+export const REQUIRED_PIECES = ['face', 'spring', 'outer'];
+
+// Checks a module file against the template; returns [{ level: 'error' | 'warning', piece,
+// feature (index into the piece's features, if any), text }]. Errors make the module unusable
+// (it can't be built, or would break when cut); warnings are worth a look.
+// Sizes are checked as cut, on the sheet ctx gives: the module and template at its scale, and
+// minWeb (given for the 5 mm sheet) scaled with them.
+export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
+  const k = ctx?.scale ?? 1;
+  template = sizedTemplate(template, ctx);
+  mod = scaleModule(mod, k);
+  minWeb = +(minWeb * k).toFixed(3);
+  const out = [];
+  const err = (piece, feature, text) => out.push({ level: 'error', piece, feature, text });
+  const warn = (piece, feature, text) => out.push({ level: 'warning', piece, feature, text });
+  if (!mod || typeof mod !== 'object') return [{ level: 'error', text: 'not a module file' }];
+  if (mod.schema && mod.schema !== 'mbb-module/1') err(null, null, `schema is "${mod.schema}", not mbb-module/1`);
+  if (!/^[a-z][a-z0-9-]*$/.test(mod.id || '')) err(null, null, 'id must be lower case letters, digits and dashes, starting with a letter');
+  if (!(mod.name || '').trim()) err(null, null, 'the module has no name');
+  const pieces = mod.pieces || {};
+  for (const id of REQUIRED_PIECES) if (!pieces[id]) err(id, null, `the ${template.pieces.find((p) => p.id === id)?.name || id} is missing: every module needs it to fit and lock`);
+  for (const id of Object.keys(pieces)) if (!template.pieces.some((p) => p.id === id)) err(id, null, `"${id}" is not a piece of the template`);
+  for (const tp of template.pieces) {
+    const own = pieces[tp.id];
+    if (!own) continue;
+    const feats = own.features || [];
+    let outline, fixed;
+    try {
+      outline = toPolygon(featureShape(own.outline || tp.outline, ctx), 0.02);
+      fixed = (own.holes || tp.holes || []).map((f) => toPolygon(featureShape(f, ctx), 0.02));
+    } catch (e) { err(tp.id, null, e.message); continue; }
+    const shapes = feats.map((f, i) => {
+      const need = FEATURE_FIELDS[f.type];
+      if (!need) { err(tp.id, i, `unknown hole type "${f.type}"`); return null; }
+      for (const k of need) if (!(f[k] > 0)) { err(tp.id, i, `${k} must be a size in mm`); return null; }
+      if (f.type === 'slot' && f.length < f.width) { err(tp.id, i, 'a slot must be at least as long as it is wide'); return null; }
+      if (f.type === 'polygon' && !(Array.isArray(f.points) && f.points.length >= 3)) { err(tp.id, i, 'a polygon needs at least 3 points'); return null; }
+      try { const P = toPolygon(featureShape(f, ctx), 0.02); return { P, b: bounds(P) }; } catch (e) { err(tp.id, i, e.message); return null; }
+    });
+    shapes.forEach((s, i) => {
+      if (!s) return;
+      const inside = s.P.every((p) => inPoly(p, outline)) && !crosses(s.P, outline);
+      if (!inside) return err(tp.id, i, 'goes past the edge of the piece');
+      const edge = gapBetween(s.P, outline);
+      if (edge < minWeb) err(tp.id, i, `only ${edge.toFixed(2)} mm from the edge of the piece (at least ${minWeb} mm needed)`);
+      fixed.forEach((H) => {
+        const hb = bounds(H);
+        if (apart(s.b, hb, minWeb)) return;
+        const g = gapBetween(s.P, H), into = s.P.some((p) => inPoly(p, H)) || H.some((p) => inPoly(p, s.P));
+        if (g === 0 || into) err(tp.id, i, 'cuts into a screw hole');
+        else if (g < minWeb) err(tp.id, i, `only ${g.toFixed(2)} mm from a screw hole (at least ${minWeb} mm needed)`);
+      });
+      for (let j = i + 1; j < shapes.length; j++) {
+        const t = shapes[j];
+        if (!t || apart(s.b, t.b, minWeb)) continue;
+        const g = gapBetween(s.P, t.P), into = s.P.some((p) => inPoly(p, t.P)) || t.P.some((p) => inPoly(p, s.P));
+        if (g === 0 || into) warn(tp.id, i, `overlaps hole ${j + 1}: they cut as one hole`);
+        else if (g < minWeb) err(tp.id, i, `only ${g.toFixed(2)} mm from hole ${j + 1} (at least ${minWeb} mm needed)`);
+      }
+    });
+  }
+  return out;
 }

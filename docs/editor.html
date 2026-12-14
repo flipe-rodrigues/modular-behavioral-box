@@ -28,6 +28,7 @@
     <nav class="page-links" aria-label="Pages">
       <a href="./">3D viewer</a>
       <a href="editor.html" aria-current="page">Box editor</a>
+      <a href="module.html">Module editor</a>
     </nav>
     <a class="repo-link" href="https://github.com/flipe-rodrigues/modular-behavioral-box" target="_blank" rel="noopener">GitHub ↗</a>
   </header>
@@ -69,7 +70,7 @@
 
       <section class="panel">
         <h3 class="panel-label">Modules</h3>
-        <p class="panel-text">Pick one, then click slots in the grid below or on the 3D box. <b>Default</b> resets a slot to the fill.</p>
+        <p class="panel-text">Pick one, then click slots in the grid below or on the 3D box. <b>Default</b> resets a slot to the fill. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎.</p>
         <div class="palette" id="palette" role="radiogroup" aria-label="Module to place"></div>
         <label class="field inline"><span>Fill (every slot not set)</span><select id="fillSel"></select></label>
       </section>
@@ -87,6 +88,7 @@
         <h3 class="panel-label">Summary</h3>
         <ul class="problems" id="problems" hidden></ul>
         <dl class="stats" id="summary"></dl>
+        <p class="panel-text" id="mineNote"></p>
       </section>
     </aside>
 

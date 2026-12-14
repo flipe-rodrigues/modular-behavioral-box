@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modular behavioral box · module editor</title>
+  <meta name="description" content="Design a module for the v2 modular behavioral box: add holes to its pieces, with live checks and a 3D preview.">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="editor.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Modular behavioral box</h1>
+        <p class="subtitle">Module editor · v2</p>
+      </div>
+    </div>
+    <nav class="page-links" aria-label="Pages">
+      <a href="./">3D viewer</a>
+      <a href="editor.html">Box editor</a>
+      <a href="module.html" aria-current="page">Module editor</a>
+    </nav>
+    <a class="repo-link" href="https://github.com/flipe-rodrigues/modular-behavioral-box" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+
+  <main class="layout editor-layout">
+    <aside class="sidebar" aria-label="Module settings">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Module</h2>
+          <div class="file-actions">
+            <button type="button" class="small-btn" id="newBtn" title="Start a new module from the template">New</button>
+            <button type="button" class="small-btn" id="openBtn" title="Open a module file (.json)">Open…</button>
+            <button type="button" class="small-btn" id="saveBtn" title="Download this module as a file">Save</button>
+            <button type="button" class="small-btn" id="deleteBtn" title="Remove this module from this browser">Delete</button>
+            <input type="file" id="openInput" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div class="field-row two">
+          <label class="field"><span>Name</span><input type="text" id="modName" maxlength="60"></label>
+          <label class="field"><span>Id (file name)</span><input type="text" id="modId" maxlength="40" spellcheck="false"></label>
+        </div>
+        <label class="field inline"><span>Open one of yours, or a copy of a library module</span><select id="librarySel"></select></label>
+        <label class="field inline"><span>Preview on sheet</span><select id="sheetT"></select></label>
+        <p class="panel-text" id="sheetNote"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Piece</h3>
+        <div class="btn-group piece-tabs" id="pieceTabs" role="tablist" aria-label="Piece"></div>
+        <p class="panel-text" id="pieceNote"></p>
+        <label class="check piece-use" id="pieceUseWrap"><input type="checkbox" id="pieceUse"> <span>Use this piece</span></label>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h3 class="panel-label">Holes</h3>
+          <div class="file-actions" id="addBtns" aria-label="Add a hole">
+            <button type="button" class="small-btn" data-add="circle" title="Round hole">+ Circle</button>
+            <button type="button" class="small-btn" data-add="rect" title="Rectangular hole">+ Rect</button>
+            <button type="button" class="small-btn" data-add="slot" title="Slot with round ends">+ Slot</button>
+            <button type="button" class="small-btn" data-add="screw" title="Screw hole, sized by the sheet's screw">+ Screw</button>
+          </div>
+        </div>
+        <ol class="hole-list" id="holeList"></ol>
+        <div class="hole-props" id="holeProps" hidden></div>
+      </section>
+
+      <section class="panel grow">
+        <h3 class="panel-label">Checks</h3>
+        <ul class="check-list" id="checkList"></ul>
+        <p class="panel-text">Holes must stay inside their piece, with at least <span id="minWeb"></span> mm of acrylic to the edge, to screw holes and to each other. Every corner is rounded when the module is built.</p>
+        <p class="panel-text" id="saveNote"></p>
+      </section>
+    </aside>
+
+    <section class="stage module-stage" id="stage">
+      <div class="pane pane-2d" id="pane2d">
+        <svg id="sheet2d" aria-label="The selected piece, seen from outside the box"></svg>
+        <div class="toolbar top-left">
+          <div class="btn-group" role="group" aria-label="2D view">
+            <button type="button" id="fit2dBtn" title="Fit the piece">Fit</button>
+          </div>
+          <button type="button" id="ghostBtn" aria-pressed="true" title="Show the holes of the other pieces, to line them up">Other pieces</button>
+          <button type="button" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
+        </div>
+        <div class="coord-readout" id="coords"></div>
+        <p class="hint">Seen from outside, module locked · drag a hole to move it (snaps to 0.5 mm; Alt for free) · arrows nudge · Delete removes · drag the background to pan · scroll to zoom</p>
+      </div>
+      <div class="pane pane-3d" id="pane3d">
+        <canvas id="canvas" aria-label="3D preview of the module"></canvas>
+        <div class="toolbar top-left">
+          <div class="btn-group" role="group" aria-label="Camera">
+            <button type="button" id="isoBtn" title="Isometric view">Iso</button>
+            <button type="button" id="outBtn" title="From outside the box">Outside</button>
+            <button type="button" id="inBtn" title="From inside the box">Inside</button>
+          </div>
+        </div>
+        <div class="dock">
+          <label class="control">
+            <span>Explode</span>
+            <input type="range" id="explode" min="0" max="1" step="0.01" value="0.5">
+          </label>
+          <div class="control section-control">
+            <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>
+            <div class="btn-group small" role="group" aria-label="Section axis" id="axisGroup">
+              <button type="button" data-axis="x" class="active">X</button>
+              <button type="button" data-axis="y">Y</button>
+              <button type="button" data-axis="z">Z</button>
+            </div>
+            <input type="range" id="sectionPos" min="0" max="1" step="0.002" value="0.5" disabled aria-label="Section position">
+            <button type="button" id="flipBtn" class="small-btn" title="Flip the cut side" disabled>⇅</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="module.js"></script>
+</body>
+</html>

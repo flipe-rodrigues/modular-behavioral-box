@@ -42,12 +42,23 @@ for (const dir of ['core', 'community']) {
     for (const id of files) if (readJSON(`${d}/${id}.json`).id !== id) throw new Error(`modules/${dir}/${id}.json: its id must match its file name`);
   }
 }
+// every module must pass the same check as the module editor (holes inside their piece, webs
+// at least G.MIN_WEB), for the sheet this box is cut from
+{
+  const ctx0 = G.sheetContext(BOX.sheet || { thickness: 5 }, fasteners);
+  for (const m of Object.values(modFiles)) {
+    const found = G.checkModule(template, m, ctx0);
+    const errors = found.filter((x) => x.level === 'error');
+    if (errors.length) throw new Error(`module "${m.id}":\n  ${errors.map((x) => `${x.piece ?? ''}${x.feature != null ? ` hole ${x.feature + 1}` : ''}: ${x.text}`).join('\n  ')}`);
+    for (const x of found.filter((y) => y.level === 'warning')) log(`  module ${m.id}, ${x.piece} hole ${x.feature + 1}: ${x.text}`);
+  }
+}
 const M = A.boxModel({ template, fasteners, modules: modFiles, box: BOX });
 if (M.problems.length) throw new Error(`box file:\n  ${M.problems.join('\n  ')}`);
 const { ctx, size, modules } = M;
 const T = ctx.thickness;
 const half = new THREE.Vector3(...M.half);
-log(`box: ${size.wide} wide × ${size.deep} deep × ${size.tall} tall slots, ${T} mm sheet, ${ctx.screw.size} screws; outside ${M.outside.map((v) => v.toFixed(1)).join(' × ')} mm`);
+log(`box: ${size.wide} wide × ${size.deep} deep × ${size.tall} tall slots, ${T} mm sheet (${ctx.animal}, scale ${ctx.scale}), ${ctx.screw.size} screws; outside ${M.outside.map((v) => v.toFixed(1)).join(' × ')} mm`);
 log(`modules: ${Object.entries(modules).map(([k, v]) => `${k} (${v.length} pieces)`).join(', ')}`);
 
 // Fit check: each locking piece, locked, against its layer's slot hole (sampled every 0.2 mm).
@@ -56,7 +67,7 @@ log(`modules: ${Object.entries(modules).map(([k, v]) => `${k} (${v.length} piece
 {
   const worst = {};
   for (const [type, parts] of Object.entries(modules)) for (const p of parts.filter((q) => G.LAYERS.includes(q.layer))) {
-    const [outline, ...holes] = p.loops, b = bboxOf(outline), hole = template.wall.slotHoles[p.layer];
+    const [outline, ...holes] = p.loops, b = bboxOf(outline), hole = G.sizedTemplate(template, ctx).wall.slotHoles[p.layer];
     let n = 0;
     for (let x = b[0]; x <= b[2]; x += 0.2) for (let y = b[1]; y <= b[3]; y += 0.2) {
       if (R.pointInPoly([x, y], outline) && !holes.some((h) => R.pointInPoly([x, y], h)) && !R.pointInPoly([x, y], hole)) n++;

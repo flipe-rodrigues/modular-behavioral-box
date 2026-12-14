@@ -38,8 +38,8 @@ const REPO = process.argv[2] || resolve(HERE, '../../..');
 const THICKNESS = Number(process.env.SHEET || 5);
 const OUT = process.argv[3] || resolve(REPO, `v2/test-coupon/${THICKNESS}mm`);
 const DATA = resolve(REPO, 'docs/data/v2');
-const COUPON = 100;                 // coupon side (mm)
-const BOLT_AT = 42;                 // clamp screws at the corners, this far from the centre
+const COUPON = 100;                 // coupon side (mm), on 5 mm sheet: scaled with the box
+const BOLT_AT = 42;                 // clamp screws at the corners, this far from the centre (also scaled)
 const MARGIN = 5;                   // page margin and spacing between pieces (mm)
 const DEG = Math.PI / 180;
 const log = (...a) => console.log(...a);
@@ -47,11 +47,13 @@ const log = (...a) => console.log(...a);
 /* ---------------------------------------------------------------- read */
 
 const json = (p) => JSON.parse(readFileSync(resolve(DATA, p), 'utf8'));
-const template = json('template.json');
 const ctx = G.sheetContext({ thickness: THICKNESS }, json('fasteners.json'));
+// the template at this sheet's scale: drawn for 5 mm (rat), × 3/5 on 3 mm (mouse); screw holes keep their size
+const template = G.sizedTemplate(json('template.json'), ctx);
 const blank = json('modules/core/blank.json');
-log(`${THICKNESS} mm sheet: ${ctx.screw.size} screws`);
-const BOLT = { r: ctx.screw.holes.lid / 2, at: BOLT_AT };
+const SIDE = +(COUPON * ctx.scale).toFixed(2);
+log(`${THICKNESS} mm sheet (${ctx.animal ?? 'no animal set'}): ${ctx.screw.size} screws, everything else at scale ${ctx.scale}; coupon ${SIDE} mm`);
+const BOLT = { r: ctx.screw.holes.lid / 2, at: BOLT_AT * ctx.scale };
 // Shapes as fine polygons: circles come back as true circles when written (V.asCircle).
 const loop = (s) => G.toPolygon(s, 0.002);
 const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
@@ -109,7 +111,7 @@ log(`face disc: cut in place as the slug of the ${holeCircle ? `Ø${(2 * holeCir
 // each spring arm and the plate body never passes over it) is engraved too, so the engraving
 // is one closed shape per corner. Rasterised at 0.05 mm and traced back into outlines.
 function engraving() {
-  const res = 0.05, half = COUPON / 2, W = Math.ceil(COUPON / res), H = W, ox = -half, oy = -half;
+  const res = 0.05, half = SIDE / 2, W = Math.ceil(SIDE / res), H = W, ox = -half, oy = -half;
   const mask = new Uint8Array(W * H);
   const fill = (loop, v) => {
     const ys = loop.map((p) => p[1]);
@@ -167,11 +169,11 @@ const bolts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ c: [sx *
 const shape = (l) => V.asCircle(l) || l;                        // circles become true curves
 const placed = (p, d, dx = 0) => ({ outline: V.move(V.turn(p.outline, d * DEG), dx, 0), holes: p.holes.map((h) => V.move(V.turn(h, d * DEG), dx, 0)) });
 // Inside-out cut order: module holes, module outline, wall opening, bolt holes, coupon edge.
-const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outline] : []), opening].map(shape).concat(bolts, [square(COUPON)]);
+const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outline] : []), opening].map(shape).concat(bolts, [square(SIDE)]);
 
 // nothing sharp enough to cut a finger: wall openings, module pieces and the coupon edge
 {
-  const sharp = [...G.LAYERS.map((L) => [`${L} opening`, wall[L], true]), ...stack.flatMap((p, k) => [[`module piece ${k}`, p.outline, false], ...p.holes.map((h) => [`module piece ${k} hole`, h, true])]), ['coupon edge', square(COUPON), false]]
+  const sharp = [...G.LAYERS.map((L) => [`${L} opening`, wall[L], true]), ...stack.flatMap((p, k) => [[`module piece ${k}`, p.outline, false], ...p.holes.map((h) => [`module piece ${k} hole`, h, true])]), ['coupon edge', square(SIDE), false]]
     .flatMap(([what, l, isHole]) => G.sharpCorners(l, isHole).map((c) => `${what} at ${c.at.map((v) => v.toFixed(2))} (${c.gap.toFixed(2)} mm short)`));
   if (sharp.length) throw new Error(`sharp corners, out of reach of a Ø${2 * G.SAFE_RADIUS} mm disc:\n  ${sharp.join('\n  ')}`);
   log(`edges: a Ø${2 * G.SAFE_RADIUS} mm disc reaches every corner (none sharp)`);

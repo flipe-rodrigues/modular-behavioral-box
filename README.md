@@ -9,6 +9,8 @@ Drawings for cutting all the necessary pieces for assembling a modular behaviora
   <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/"><b>▶ Open the interactive 3D viewer</b></a>
   &nbsp;·&nbsp;
   <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html"><b>Design a v2 box in the editor</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/module.html"><b>Design a module</b></a>
 </p>
 
 Most behavioral boxes are built around one task: the ports, lights and speakers are fixed where the first experiment needed them. This box makes the **wall itself modular**. Each of its six walls is a grid of identical slots, and any sensor or actuator (nose poke, light, speaker, microphone, camera, vent, landmark, …) is built into a module the size of one slot. A module twist-locks into any slot on any wall, so you can rearrange a task's layout without cutting new parts. Everything is laser-cut from 5 mm acrylic and bonded in three layers (inner, middle, outer), with M3 hardware.
@@ -36,7 +38,7 @@ Jump straight to a model:
 ## Versions
 
 - **v1** is the original box: six walls, each a 5 × 5 grid of module slots, joined with M3 screws and nuts. The modules are held by twist-locks. The laser-cut drawings and print-ready PDFs are what the assembly steps below use, and the 3D viewer's model is built directly from them.
-- **v2** is a redesign, modelled in SolidWorks. It is still a cube of six 5 × 5 walls, but every wall has a removable lid over its middle 3 × 3 slots, and replaces the four twist-locks per module with round modules that lock with a spring plate and a twist.
+- **v2** is a redesign, modelled in SolidWorks. It is still a cube of six 5 × 5 walls, but every wall has a removable lid over its middle 3 × 3 slots, and replaces the four twist-locks per module with round modules that lock with a spring plate and a twist. It comes in two sizes from the same files: for rats, from 5 mm acrylic with M3 screws; for mice, from 3 mm acrylic with M2 screws, at 3/5 the size.
 
 <!--
 ## Project structure

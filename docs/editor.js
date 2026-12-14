@@ -6,11 +6,12 @@
 // (lib/assembly.js, lib/geometry.js, lib/extrude.js), so what you see is what gets built.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { addOrientation } from './orient.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as G from './lib/geometry.js';
 import { boxModel, FACES } from './lib/assembly.js';
-import { extrudeArrays } from './lib/extrude.js';
+import { toThree, clearGeometryCache } from './preview3d.js';
+import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 
 const DATA = 'data/v2/';
@@ -28,11 +29,21 @@ const modules = {};
 for (const dir of ['core', 'community']) {
   for (const id of index[dir] || []) modules[id] = { ...(await getJSON(`modules/${dir}/${id}.json`)), origin: dir };
 }
-const P = template.slot.pitch;
+const LIBRARY = new Set(Object.keys(modules));
+// Your modules, from the module editor (kept in this browser). A library id always wins.
+function loadMine() {
+  for (const id of Object.keys(modules)) if (modules[id].origin === 'mine') delete modules[id];
+  for (const [id, m] of Object.entries(readMine())) if (!LIBRARY.has(id) && m?.pieces) modules[id] = { ...m, origin: 'mine' };
+}
+loadMine();
+// The slot pitch on the box's sheet (the template is drawn for 5 mm, rat; other sheets scale it).
+const sheetCtx = () => G.sheetContext(state.box.sheet, fasteners);
+const pitch = () => G.sizedTemplate(template, sheetCtx()).slot.pitch;
 const COLORS = ['#e9a23b', '#4d9de0', '#7bc96f', '#e15554', '#a77dc2', '#3bb9a5', '#d4b483', '#f28ab2', '#8d99ae'];
 const colorOf = (id) => (id === G.PLAIN ? 'transparent' : COLORS[Object.keys(modules).indexOf(id) % COLORS.length]);
 const nameOf = (id) => (id === G.PLAIN ? 'Plain' : modules[id]?.name || id);
 const shortOf = (id) => (id === G.PLAIN ? '' : nameOf(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
+const isMine = (id) => modules[id]?.origin === 'mine';
 
 /* ------------------------------------------------------------------ state */
 
@@ -97,8 +108,8 @@ const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeT
 
 function initSidebar() {
   $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0])
-    .map(([t, s]) => el('option', { value: t, textContent: `${t} mm (${s})` })));
-  $('#sheetT').addEventListener('change', (e) => { state.box.sheet.thickness = Number(e.target.value); changed({ refit: true }); });
+    .map(([t, s]) => el('option', { value: t, textContent: `${t} mm · ${fasteners.sheets?.[t]?.animal ?? s}`, title: `${t} mm sheet, ${s} screws` })));
+  $('#sheetT').addEventListener('change', (e) => { state.box.sheet.thickness = Number(e.target.value); changed(); }); // camera kept, so the change in size shows
   $('#sheetW').addEventListener('change', (e) => { state.box.sheet.width = Number(e.target.value) || 600; changed(); });
   $('#sheetH').addEventListener('change', (e) => { state.box.sheet.height = Number(e.target.value) || 450; changed(); });
   for (const [k, input] of Object.entries(sizeInputs)) {
@@ -112,19 +123,15 @@ function initSidebar() {
   }
   $('#boxName').addEventListener('change', (e) => { state.box.name = e.target.value.trim() || 'Untitled box'; changed(); });
 
-  const brushes = [...Object.keys(modules), G.PLAIN, 'default'];
-  $('#palette').append(...brushes.map((id) => {
-    const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
-    if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
-    if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
-    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'Solid wall: no hole, no module' : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : nameOf(id));
-    b.setAttribute('role', 'radio');
-    b.dataset.brush = id;
-    b.addEventListener('click', () => { state.brush = id; renderSidebar(); });
-    return b;
-  }));
-  $('#fillSel').append(...[...Object.keys(modules), G.PLAIN].map((id) => el('option', { value: id, textContent: nameOf(id) })));
+  renderPalette();
   $('#fillSel').addEventListener('change', (e) => { state.box.fill = e.target.value; changed(); });
+  onMineChange(() => { // your modules changed in the module editor: show them as they are now
+    loadMine();
+    clearGeometryCache();
+    renderPalette();
+    renderSidebar();
+    scheduleBuild(false);
+  });
 
   $('#wallTabs').append(...FACES.map((f, i) => {
     const b = el('button', { type: 'button' }, f.name, el('span', { className: 'n' }));
@@ -158,16 +165,35 @@ function initSidebar() {
   });
 }
 
+// The module buttons and the fill list: the library's modules, then yours (✎).
+function renderPalette() {
+  const brushes = [...Object.keys(modules), G.PLAIN, 'default'];
+  $('#palette').replaceChildren(...brushes.map((id) => {
+    const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
+    if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
+    if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
+    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'Solid wall: no hole, no module' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
+    b.setAttribute('role', 'radio');
+    b.dataset.brush = id;
+    b.addEventListener('click', () => { state.brush = id; renderSidebar(); });
+    return b;
+  }));
+  const fill = $('#fillSel');
+  fill.replaceChildren(...[...Object.keys(modules), G.PLAIN].map((id) => el('option', { value: id, textContent: `${nameOf(id)}${isMine(id) ? ' ✎' : ''}` })));
+  if (state.box) fill.value = state.box.fill;
+}
+
 function renderSidebar() {
   const b = state.box;
   $('#boxName').value = b.name;
   $('#sheetT').value = String(b.sheet.thickness);
   $('#sheetW').value = b.sheet.width;
   $('#sheetH').value = b.sheet.height;
-  const screw = fasteners.bySheetThickness[String(b.sheet.thickness)];
-  $('#sheetNote').textContent = screw ? `${screw} nylon screws and square nuts; every hole, nut slot and margin is sized for them.` : '';
+  let c = null;
+  try { c = sheetCtx(); } catch { /* reported in the summary */ }
+  $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and square nuts; every screw hole and nut slot is sized for them.` : '';
   for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
-  $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${P} mm apart.`;
+  $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${c ? +pitch().toFixed(2) : '?'} mm apart.`;
   for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
   $('#fillSel').value = b.fill;
   [...$('#wallTabs').children].forEach((btn, i) => {
@@ -214,13 +240,17 @@ function renderSummary() {
   probs.hidden = !list.length;
   const dl = $('#summary');
   dl.replaceChildren();
+  const mine = usedIds().filter(isMine);
+  $('#mineNote').textContent = mine.length
+    ? `Uses your module${mine.length > 1 ? 's' : ''} ${mine.map((id) => `\u201c${nameOf(id)}\u201d`).join(', ')}, kept only in this browser. To build this box or share it, add ${mine.length > 1 ? 'them' : 'it'} to the repo (see the module editor).`
+    : '';
   if (!M || M.problems.length) return;
   const row = (k, v, cls = '') => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v, className: cls }));
   const [x, y, z] = M.outside, [ix, iy, iz] = M.half.map((h) => 2 * h);
   row('Outside', `${x.toFixed(0)} × ${z.toFixed(0)} × ${y.toFixed(0)} mm`);
   row('Inside', `${ix.toFixed(0)} × ${iz.toFixed(0)} × ${iy.toFixed(0)} mm`);
   row('', 'wide × deep × tall', 'text');
-  row('Sheet', `${M.ctx.thickness} mm, ${M.ctx.screw.size} screws`);
+  row('Sheet', `${M.ctx.thickness} mm, ${M.ctx.animal ?? ''} box, ${M.ctx.screw.size} screws`);
   const total = Object.values(M.counts).reduce((s, n) => s + n, 0);
   row('Modules', String(total));
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
@@ -249,48 +279,6 @@ controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);
 
-// Same look as the viewer's "Acrylic" colours.
-const physical = (color, opts = {}) => {
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.2, side: THREE.DoubleSide, ...opts });
-  if (m.transparent) Object.assign(m, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
-  return m;
-};
-const MATERIALS = {
-  inner: physical('#f2f1ec', { roughness: 0.55 }),
-  middle: physical('#16171a', { roughness: 0.28 }),
-  outer: physical('#cfe8ef', { roughness: 0.06, transparent: true, opacity: 0.4 }),
-  back: physical('#c9ccd1', { roughness: 0.5 }),
-};
-
-const v2 = (l) => l.map((p) => new THREE.Vector2(p.x, p.y));
-const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
-const geoCache = new Map();
-function geometry(mesh) {
-  const k = `${mesh.depth}|${mesh.key}`;
-  if (!geoCache.has(k)) {
-    const { position, normal, index: idx } = extrudeArrays(mesh.loops, mesh.depth, triangulate);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    g.setIndex(idx);
-    geoCache.set(k, mergeVertices(g, 1e-4));
-  }
-  return geoCache.get(k);
-}
-function toThree(node) {
-  const g = new THREE.Group();
-  g.name = node.name;
-  if (node.basis) {
-    const [U, W, N] = node.basis.map((v) => new THREE.Vector3(...v));
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U, W, N));
-    g.userData.face = node.face;
-  }
-  if (node.translation) g.position.set(...node.translation);
-  if (node.mesh) { g.add(new THREE.Mesh(geometry(node.mesh), MATERIALS[node.mesh.material])); view.parts.push(g); }
-  for (const c of node.children || []) g.add(toThree(c));
-  return g;
-}
-
 let buildTimer = 0;
 function scheduleBuild(refit) {
   clearTimeout(buildTimer);
@@ -300,18 +288,32 @@ function build(refit) {
   state.error = null;
   let M;
   try { M = boxModel({ template, fasteners, modules, box: state.box }); } catch (err) { state.error = err.message; console.error(err); }
+  // your modules are checked for this box's sheet too (the module editor checks one sheet)
+  if (M && !M.problems.length) {
+    for (const id of usedIds().filter(isMine)) {
+      const errors = G.checkModule(template, modules[id], M.ctx).filter((x) => x.level === 'error');
+      for (const x of errors) M.problems.push(`${nameOf(id)} ✎, ${x.piece ?? ''}${x.feature != null ? ` hole ${x.feature + 1}` : ''} on ${M.ctx.thickness} mm sheet: ${x.text}`);
+    }
+  }
   if (M) state.model = M;
   renderSummary();
   if (!M || M.problems.length) return;
   world.clear();
   view.parts = [];
-  view.root = toThree(M.root);
+  view.root = toThree(M.root, (g) => view.parts.push(g));
   world.add(view.root);
   view.stages = prepareExplode(view.root, view.parts);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
   updateSection();
   if (refit) fit();
+}
+// The modules this box uses: its fill and every slot set.
+function usedIds() {
+  const ids = new Set([state.box.fill]);
+  for (const w of Object.values(state.box.walls)) for (const id of Object.values(w)) ids.add(id);
+  ids.delete(G.PLAIN);
+  return [...ids];
 }
 function applyLids() { world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; }); }
 
@@ -395,7 +397,7 @@ function slotAt(e) {
   const fi = FACES.findIndex((f) => f.name === wall.userData.face);
   const { cols, rows } = G.wallGrid(FACES[fi].name, state.box.size);
   const p = wall.worldToLocal(hits[0].point.clone());
-  const c = Math.round(p.x / P + (cols - 1) / 2), row = Math.round((rows - 1) / 2 - p.y / P);
+  const P = pitch(), c = Math.round(p.x / P + (cols - 1) / 2), row = Math.round((rows - 1) / 2 - p.y / P);
   if (c < 0 || c >= cols || row < 0 || row >= rows) return null;
   return { fi, key: `${row},${c}` };
 }
@@ -410,6 +412,7 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage);
 resize();
+const orient = addOrientation(stage, camera, controls);
 renderer.setAnimationLoop((now) => {
   if (flight) {
     const t = Math.min(1, (now - flight.t0) / 450), s = t * t * (3 - 2 * t);
@@ -419,6 +422,7 @@ renderer.setAnimationLoop((now) => {
   }
   controls.update();
   renderer.render(scene, camera);
+  orient.update();
 });
 
 state.box = load();
