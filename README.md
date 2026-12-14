@@ -1,5 +1,5 @@
 # Modular behavioral box
-Drawings for cutting all the necessary pieces for assembling a modular behavioral box for rats and mice using 5-mm-thick acrylic.
+Drawings for cutting all the necessary pieces for assembling a modular behavioral box for rats and mice from acrylic sheet (5 mm as built; v2 can be generated for other sheet thicknesses).
 
 <p align="center">
   <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/">
@@ -29,7 +29,7 @@ Jump straight to a model:
 | **v2**, redesign | [With modules](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/box) · [Layers only](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/box-layers) | [With modules](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/wall) · [Layers only](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/wall-layers) · [Lid](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/lid) | [Nose poke](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/poke) · [Blank](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/blank) · [Light](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/light) · [Perforated](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/perforated) · [Speaker](https://flipe-rodrigues.github.io/modular-behavioral-box/#v2/speaker) |
 
 > [!NOTE]
-> The viewer loads `.glb` models from [`docs/models/`](docs/models/). Both models are rebuilt from the laser-cut drawings (`v1-original/` and the PDFs in `v2/`): every acrylic piece is its cut outline extruded to 5 mm. The scripts are in [`docs/tools/from-drawings/`](docs/tools/from-drawings/). For v2, the drawings don't show how a module's pieces stack, so the model stacks them in drawing order. A SolidWorks export can replace it (see [docs/EXPORTING.md](docs/EXPORTING.md)). The list of models, the filters that pick out single walls and modules, and the colours all live in [`docs/models/manifest.json`](docs/models/manifest.json).
+> The viewer loads `.glb` models from [`docs/models/`](docs/models/). v1 is rebuilt from its laser-cut drawings (`v1-original/`). v2 is generated from data ([`docs/data/`](docs/data/README.md)) for any sheet thickness and box size; for 5 mm sheet it matches the PDFs in `v2/`. Every acrylic piece is extruded to the sheet thickness. The scripts are in [`docs/tools/from-drawings/`](docs/tools/from-drawings/). For v2, the drawings don't show how a module's pieces stack, so the model stacks them in drawing order. A SolidWorks export can replace it (see [docs/EXPORTING.md](docs/EXPORTING.md)). The list of models, the filters that pick out single walls and modules, and the colours all live in [`docs/models/manifest.json`](docs/models/manifest.json).
 
 ## Versions
 

@@ -164,7 +164,7 @@
       "id": "v2",
       "label": "v2",
       "title": "v2 · redesigned box",
-      "description": "A cube of six identical walls, each a 5 × 5 grid of slots, as in v1. Each wall is three 5 mm acrylic layers with stepped corners, but now has a removable 3 × 3 lid in the middle, and the modules are round and held by a spring twist-lock instead of four separate locks. This model is rebuilt from the laser-cut drawings in v2/ (the wall and module PDFs). The drawings don't show how a module's pieces stack, so that is assumed (see the build script).",
+      "description": "A cube of six identical walls, each a 5 × 5 grid of slots, as in v1. Each wall is three 5 mm acrylic layers with stepped corners, but now has a removable 3 × 3 lid in the middle, and the modules are round and held by a spring twist-lock instead of four separate locks. This model is generated from the box data in docs/data/v2 (5 mm sheet, M3 screws); for 5 mm sheet the generated walls and modules match the laser-cut drawings in v2/. The drawings don't show how a module's pieces stack, so that is assumed.",
       "source": "models/v2/box.glb",
       "items": [
         {

@@ -11,7 +11,8 @@ export const PDF = require('./pdf.cjs');
 export const R = require('./raster.cjs');
 export { THREE };
 
-export const T = 5; // acrylic thickness (mm)
+export const T = 5; // acrylic thickness (mm) of the drawn boxes (v1, and v2 as drawn)
+const THICKNESS = T;
 export const LAYERS = ['inner', 'middle', 'outer'];
 export const log = (...a) => console.log(...a);
 
@@ -134,7 +135,7 @@ export function basis(f, k, mirror) {
 // sits at depth half+T*k along its normal; where two walls meet, exactly one of them must
 // own each point of the shared corner column. `inWall(face, layer, u, v)` tests a wall.
 // `half` is the inner half-size of the box (THREE.Vector3); `allowed[f]` lists rotations.
-export function solveJoints(inWall, half, allowed) {
+export function solveJoints(inWall, half, allowed, T = THICKNESS) {
   const h = (n) => Math.abs(n.x) * half.x + Math.abs(n.y) * half.y + Math.abs(n.z) * half.z;
   const edgeCost = (i, ki, j, kj, mirror) => {
     const fa = FACES[i], fb = FACES[j];

@@ -2,7 +2,7 @@
   "schema": "mbb-module/1",
   "id": "poke",
   "name": "Nose poke",
-  "template": "v2/rat",
+  "template": "v2",
   "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
   "pieces": {
     "face": {

@@ -1,37 +1,63 @@
 # Box and module data
 
-v2 modules and box layouts are described as data. The 3D viewer, the cut files and the planned editor and configurator all build from these files with one shared library, [`docs/lib/geometry.js`](../lib/geometry.js). A module therefore looks the same in the viewer as it does on the laser.
+The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the cut files and the planned editor and configurator all build from these files with one shared library, [`docs/lib/geometry.js`](../lib/geometry.js). The box therefore looks the same in the viewer as it does on the laser.
 
 ```
 data/v2/
-  variants.json              rat (default, current) and mouse (planned)
-  rat/
-    template.json            the parts every module shares; core, changed only by the maintainer
-    modules/core/*.json      the lab's modules
-    modules/community/       other people's modules (planned)
-    boxes/*.json             box sizes and layouts
+  template.json            what every wall and module shares; core, changed only by the maintainer
+  fasteners.json           which screw each sheet thickness uses, and every hole and nut-slot size for it
+  modules/core/*.json      the lab's modules
+  modules/community/       other people's modules (planned)
+  boxes/*.json             boxes: sheet, size and layout
 ```
+
+## The sheet decides everything else
+
+A box names the acrylic it is cut from. The thickness picks the screw in [`fasteners.json`](v2/fasteners.json):
+
+| Sheet | Screw | Status |
+|---|---|---|
+| 5 mm | M3, square nuts | measured from the v2 drawings, built and used |
+| 3 mm | M2, square nuts | scaled from M3 with the same play; not cut or tested yet |
+
+The sheet and screw together size everything that depends on them:
+- **Margins:** the inside of the box is the slot grid plus 2 thicknesses on each side. Each wall layer reaches one thickness further than the one inside it.
+- **Edge joints:** each edge is half tab, half recessed by one thickness.
+- **Joint screws:** one per edge, through one wall's outer layer into a cross-shaped slot with a captive square nut in the next wall's middle layer. The slot is 2 thicknesses deep.
+- **Hole fits:** every screw hole by its role. `tap` means the screw cuts its own thread, `snug` holds it straight, `clearance` lets it pass freely, plus `joint` and `lid` holes.
+- **Module stacks:** one sheet thickness per piece.
+
+The slot pitch (75 mm), slot holes, module outlines and lid corners stay the same whatever the sheet. For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08 mm in every layer.
+
+**To check with 3 mm sheet:** the joint screw hole in the outer layer sits half a thickness from the edge. With 5 mm and M3, as drawn and built, that leaves 1 mm of acrylic; with 3 mm and M2 it leaves 0.5 mm.
 
 ## Conventions
 
 - Millimetres, y up.
 - Every shape is seen **from outside the box**, with the module **locked**. Cut files are mirrored from this view, because sheets are cut matte side up and the matte side faces into the box.
 - A module's pieces stack from the inside of the box out, one sheet thickness each, in the template's order.
-- Sheets are cut matte side up with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig; module pieces are screwed together.
+- Sheets are cut with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig. Module pieces are screwed together.
 
 ## Template (`template.json`)
 
-The parts that make a module fit and lock, which a module can't change:
+**Module pieces.** These make a module fit and lock, and a module can't change them:
 
 | Piece | Layer | Material | Outline | Shared holes |
 |---|---|---|---|---|
 | `face` face disc | inner | white | Ø50.2 circle | none |
-| `spring` spring plate | middle | black | 67.6 mm plate with spring arms | 4 × Ø2.3 (screws thread in) |
-| `outer` outer plate | outer | clear | Ø55.8 circle | 4 × Ø3.0 |
-| `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × Ø3.45 (clearance) |
-| `back2` back plate 2 | behind the wall | any | 45 mm plate | 4 × Ø3.45 |
+| `spring` spring plate | middle | black | 67.6 mm plate with spring arms | 4 × `tap` |
+| `outer` outer plate | outer | clear | Ø55.8 circle | 4 × `snug` |
+| `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × `clearance` |
+| `back2` back plate 2 | behind the wall | any | 45 mm plate | 4 × `clearance` |
 
-The four screws sit on a 35.64 mm square. The template also records the slot pitch (75 mm), the sheet thickness and the lock: the module goes in at 26° and turns clockwise, seen from outside, to 0°.
+The four module screws sit on a 35.64 mm square. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
+
+**Wall.** The template also holds:
+- the slot hole of each layer;
+- the corners of each lid and of the hole it sits in;
+- the rules above for edges, joints and lid screws.
+
+A lid covers the inner (rows − 2) × (cols − 2) slots. Its outer layer has ears at the corners, screwed into the middle frame.
 
 ## Module (`modules/*/*.json`)
 
@@ -42,7 +68,7 @@ A module lists the template pieces it uses and adds **features** (holes) to each
   "schema": "mbb-module/1",
   "id": "poke",
   "name": "Nose poke",
-  "template": "v2/rat",
+  "template": "v2",
   "pieces": {
     "face":   { "features": [{ "type": "circle", "d": 18, "at": [0, 0] }] },
     "spring": { "features": [{ "type": "circle", "d": 45, "at": [0, 0] }] },
@@ -57,6 +83,7 @@ A module lists the template pieces it uses and adds **features** (holes) to each
 | `rect` | `w`, `h`, `at`, optional `angle` (degrees) |
 | `slot` (rounded ends) | `length`, `width`, `at`, optional `angle` |
 | `polygon` | `points`, optional `at` and `angle` |
+| `screw` | `fit` (`tap`, `snug`, `clearance`, `joint` or `lid`), `at`: sized by the sheet's screw |
 
 A piece may also replace its template `outline` or `holes`. The core modules do this only where the drawings themselves differ from the template, and say so in a `note`. `extraPieces` holds pieces that belong to one module only, such as the poke's 30 mm piece.
 
@@ -65,31 +92,23 @@ A piece may also replace its template `outline` or `holes`. The core modules do 
 ```json
 {
   "schema": "mbb-box/1",
-  "variant": "rat",
+  "sheet": { "thickness": 5, "width": 600, "height": 450 },
   "size": { "wide": 5, "deep": 5, "tall": 5 },
   "fill": "blank",
-  "walls": { "front": { "2,2": "poke" } }
+  "walls": { "front": { "2,2": "poke", "0,0": "plain" } }
 }
 ```
 
-- `size` gives the number of slots across (`wide`), front to back (`deep`) and up (`tall`): whole numbers from 3 to 7, all 5 by default. Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
+- `sheet` is the acrylic: its thickness (which must be listed in `fasteners.json`) and its size, for laying out cut files.
+- `size` gives the number of slots across (`wide`), front to back (`deep`) and up (`tall`): whole numbers from 3 to 7, all 5 by default. Any combination works, not only cubes.
+  - Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
 - Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Slots not listed get `fill`.
-- **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. Use it when the setup is settled. `"fill": "plain"` makes every slot not listed plain.
-- [`geometry.js`](../lib/geometry.js) `checkBox` checks a box file (sizes, slot positions, module names), and the build refuses a box that fails it.
-- For now only 5 × 5 × 5 builds, because the walls still come from the drawing. Building walls from data comes next, and that is what makes `size` adjustable.
-
-## Variants (`variants.json`)
-
-| Variant | Sheet | Screws | Status |
-|---|---|---|---|
-| `rat` (default) | 5 mm | M3 | current: these files |
-| `mouse` | 3 mm | M2 | planned |
-
-A mouse variant gets its own template and modules (`data/v2/mouse/`). Before designing it, two questions need answers: does the slot pitch and module size shrink, or only the sheet? And does the twist-lock work in 3 mm sheet?
+- **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. `"fill": "plain"` makes every slot not listed plain.
+- `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions and module names. The build refuses a box that fails it.
 
 ## Where the files came from
 
-The template and the five core modules were imported once from `v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf` by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script checks that every piece rebuilt from data lands within 0.08 mm of the drawing (in practice 0.06 mm or better). It refuses to overwrite the files: they are the source of truth now.
+The template and the five core modules were imported once from the two v2 PDFs by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script rebuilds everything from the data for 5 mm sheet and checks it against the drawings: every module piece, and every layer of the wall and lid, lands within 0.08 mm. It refuses to overwrite the files, because they are the source of truth now.
 
 Where the drawings disagree, the core modules keep what was drawn:
 - **Spring plate:** blank and light use a 68.05 mm version; the others use 67.63 mm. They differ by up to 0.23 mm, mostly around the spring arms.

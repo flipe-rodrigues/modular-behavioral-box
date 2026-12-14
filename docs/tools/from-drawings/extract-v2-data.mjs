@@ -1,14 +1,17 @@
-// One-time import of the v2 module drawings into data: the rat template and the five core
-// modules (docs/data/v2/rat/). After this, the data files are the source of truth.
+// One-time import of the v2 drawings into data: the template (module pieces, wall slot holes,
+// lid corners, joint rules) and the five core modules (docs/data/v2/). After this, the data
+// files are the source of truth. Sizes that depend on the screw (hole fits, nut slots) are
+// taken from fasteners.json, whose M3 entry must reproduce the 5 mm drawings.
 //
 //   cd docs/tools/from-drawings && node extract-v2-data.mjs          # check only
 //   cd docs/tools/from-drawings && node extract-v2-data.mjs --write  # write (refuses to overwrite)
 //   cd docs/tools/from-drawings && node extract-v2-data.mjs --write --force
 //
-// Every piece is matched against the drawing: the module rebuilt from its data must land
-// within TOL of the drawn outline and holes, or the import fails.
+// Every piece is matched against the drawing: each module piece, and each layer of the 5 × 5
+// wall and its lid, rebuilt from the data for 5 mm sheet must land within TOL of the drawn
+// outline and holes, or the import fails.
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as V from './vector.mjs';
@@ -19,7 +22,9 @@ const R = require('./raster.cjs');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../..');
 const G = await import(pathToFileURL(resolve(REPO, 'docs/lib/geometry.js')));
-const OUT = resolve(REPO, 'docs/data/v2/rat');
+const OUT = resolve(REPO, 'docs/data/v2');
+const FASTENERS = JSON.parse(readFileSync(`${OUT}/fasteners.json`, 'utf8'));
+const CTX = G.sheetContext({ thickness: 5 }, FASTENERS);
 const WRITE = process.argv.includes('--write'), FORCE = process.argv.includes('--force');
 const MODULE_PDF = 'v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf';
 const WALL_PDF = 'v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf';
@@ -54,7 +59,9 @@ for (const p of found) {
 /* ------------------------------------------------------------ fit shapes */
 
 const hausdorff = (A, B) => Math.max(...A.map((p) => V.gap([p], B)), ...B.map((p) => V.gap([p], A)));
-const close = (f, loop, tol = FIT) => hausdorff(G.toPolygon(G.featureShape(f), 0.005), loop) <= tol;
+const close = (f, loop, tol = FIT) => hausdorff(G.toPolygon(G.featureShape(f, CTX), 0.005), loop) <= tol;
+// A screw hole of this size, by its role in fasteners.json (M3, as drawn for 5 mm sheet).
+const screwFit = (d) => Object.entries(CTX.screw.holes).find(([, v]) => Math.abs(v - d) < 0.06)?.[0];
 
 // Describe one drawn loop as the simplest feature that matches it.
 function describe(loop) {
@@ -99,17 +106,19 @@ PIECES.forEach((meta, row) => {
   // shared holes: the screw holes, present in every module at the screw positions
   const screws = have[0][1].holes.map(describe).filter((f) => f.type === 'circle' && Math.abs(Math.abs(f.at[0]) - SCREW_AT) < 0.1 && Math.abs(Math.abs(f.at[1]) - SCREW_AT) < 0.1);
   const d = r2(screws.reduce((s, f) => s + f.d, 0) / (screws.length || 1));
-  const holes = screws.length === 4 ? [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ type: 'circle', d, at: [sx * SCREW_AT, sy * SCREW_AT] })) : [];
+  const fit = screws.length === 4 ? screwFit(d) : null;
+  if (screws.length === 4 && !fit) throw new Error(`${meta.name}: screw holes Ø${d} match no M3 hole size in fasteners.json`);
+  const holes = fit ? [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ type: 'screw', fit, at: [sx * SCREW_AT, sy * SCREW_AT] })) : [];
   template.pieces.push({ ...meta, outline, holes, usedBy: have.map(([n]) => n) });
-  log(`template ${meta.name}: ${outline.type}${outline.d ? ' Ø' + outline.d : ''}, ${holes.length ? `4 screw holes Ø${d}` : 'no shared holes'}; ${groups.length > 1 ? `exceptions: ${groups.slice(1).map((g) => g.names.join('/')).join(', ')}` : 'all modules match'}`);
+  log(`template ${meta.name}: ${outline.type}${outline.d ? ' Ø' + outline.d : ''}, ${holes.length ? `4 screw holes Ø${d} ("${fit}")` : 'no shared holes'}; ${groups.length > 1 ? `exceptions: ${groups.slice(1).map((g) => g.names.join('/')).join(', ')}` : 'all modules match'}`);
 });
 
 /* --------------------------------------------------------------- modules */
 
-const isTemplateHole = (f, tp) => tp.holes.some((h) => f.type === 'circle' && Math.abs(f.d - h.d) < 0.1 && Math.hypot(f.at[0] - h.at[0], f.at[1] - h.at[1]) < 0.1);
+const isTemplateHole = (f, tp) => tp.holes.some((h) => f.type === 'circle' && Math.abs(f.d - CTX.screw.holes[h.fit]) < 0.1 && Math.hypot(f.at[0] - h.at[0], f.at[1] - h.at[1]) < 0.1);
 const modules = {};
 NAMES.forEach((name, col) => {
-  const mod = { schema: 'mbb-module/1', id: name, name: LABELS[name], template: 'v2/rat', origin: `core, imported from ${MODULE_PDF}`, pieces: {} };
+  const mod = { schema: 'mbb-module/1', id: name, name: LABELS[name], template: 'v2', origin: `core, imported from ${MODULE_PDF}`, pieces: {} };
   template.pieces.forEach((tp, row) => {
     const p = sheet[`${col},${row}`];
     if (!p) return;
@@ -133,22 +142,69 @@ NAMES.forEach((name, col) => {
   modules[name] = mod;
 });
 
+/* ----------------------------------------------------------------- walls */
+
+// The 5 × 5 wall (sheets 1–3): slot holes per layer, and the corners of each lid and of the
+// hole it sits in. Everything else about a wall (size, edge joints, screw holes and slots) is
+// rule-based (see wallLayers in geometry.js) and is checked against the drawing below.
+const PITCH = 75, N = 5;
+const wallPages = PDF.loadPages(`${REPO}/${WALL_PDF}`);
+const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
+const drawnWall = G.LAYERS.map((L, k) => {
+  const { loops: wl, open: wo } = V.chainLoops(wallPages[k].subs);
+  if (wo.length) throw new Error(`${wo.length} outlines in the ${L} wall sheet don't close`);
+  const [frame, lid] = V.pieces(wl).sort((a, b) => Math.abs(V.area(b.outline)) - Math.abs(V.area(a.outline)));
+  const fc = V.centre(frame.outline), lc = V.centre(lid.outline);
+  const mv = (l, c) => ccw(V.move(l, -c[0], -c[1]));
+  return { frame: { outline: mv(frame.outline, fc), holes: frame.holes.map((h) => mv(h, fc)) }, lid: { outline: mv(lid.outline, lc), holes: lid.holes.map((h) => mv(h, lc)) } };
+});
+const lidHalf = ((N - 2) * PITCH) / 2;
+// The top-right corner of a lid-like loop, relative to the lid's corner point, anticlockwise.
+function cornerOf(loop) {
+  const inC = (p) => p[0] > lidHalf - 25 && p[1] > lidHalf - 25;
+  let i0 = loop.findIndex((p) => !inC(p));
+  const order = [...loop.slice(i0), ...loop.slice(0, i0)];
+  const run = order.filter(inC);
+  return R.simplify(run, 0.005).map(([x, y]) => [r2(x - lidHalf), r2(y - lidHalf)]);
+}
+const onGrid = (h) => { const [x, y] = V.centre(h); return [Math.round(x / PITCH) * PITCH, Math.round(y / PITCH) * PITCH]; };
+const isSlotHole = (h) => { const [w, hh] = V.size(h); return w > 40 && w < 75 && hh > 40 && hh < 75; };
+const wallData = {
+  edge: { margin: 2, cornerRadius: 3, note: 'the inside of the box is the slot grid plus margin × sheet thickness on every side; each layer reaches one thickness further than the one inside it, and each edge is half tab, half recessed by one thickness' },
+  joint: { slotLayer: 'middle', headLayer: 'outer', depth: 2, headOffset: 1.5, note: 'one screw per edge: through the outer layer of one wall into a cross slot (screw and square nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses' },
+  lid: { screws: { frame: 'middle', lid: 'outer' }, note: 'a lid is the inner (rows − 2) × (cols − 2) slots; its outer layer has ears with screws at the lid corners into the middle frame' },
+  slotHoles: {},
+};
+G.LAYERS.forEach((L, k) => {
+  const d = drawnWall[k];
+  const holes = [...d.frame.holes.filter(isSlotHole), ...d.lid.holes.filter(isSlotHole)];
+  const shape = (h) => { const [gx, gy] = onGrid(h); return V.move(h, -gx, -gy); };
+  const ref = shape(holes[0]);
+  const spread = Math.max(...holes.map((h) => hausdorff(shape(h), ref)));
+  if (spread > TOL) throw new Error(`${L} slot holes differ from each other by ${spread.toFixed(3)} mm`);
+  wallData.slotHoles[L] = R.simplify(ref, 0.005).map(pt);
+  const lidHole = d.frame.holes.find((h) => V.size(h)[0] > 200);
+  wallData.lid[L] = { lid: cornerOf(d.lid.outline), hole: cornerOf(lidHole) };
+  log(`wall ${L}: ${holes.length} slot holes alike within ${spread.toFixed(3)} mm (${wallData.slotHoles[L].length} points); lid corner ${wallData.lid[L].lid.length} points, hole corner ${wallData.lid[L].hole.length}`);
+});
+
 /* ------------------------------------------------------------ the check */
 
 const tmpl = {
-  schema: 'mbb-template/1', id: 'v2/rat', version: 'v2', variant: 'rat',
+  schema: 'mbb-template/2', id: 'v2', version: 'v2',
   frame: 'millimetres, y up, seen from outside the box, module locked',
   source: [MODULE_PDF, WALL_PDF],
-  sheet: { thickness: 5 },
+  sheet: 'any thickness listed in fasteners.json; it sets the screw and every thickness-based size',
   assembly: { cut: 'matte side up; no kerf compensation', layers: 'a wall\'s three layers (and a lid\'s) are bonded with acrylic solvent glue, aligned in a gluing jig', matte: 'matte faces toward the inside of the box' },
-  screws: { size: 'M3', pattern: r2(2 * SCREW_AT), note: 'one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates' },
-  slot: { pitch: 75 },
+  screws: { pattern: r2(2 * SCREW_AT), note: 'one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates; sizes from fasteners.json' },
+  slot: { pitch: PITCH },
   lock: { insertAngle: 26, lockedAngle: 0, turn: 'clockwise seen from outside', note: 'from the fit of the spring plate in the drawings; see coupon-v2.mjs' },
   pieces: template.pieces,
+  wall: wallData,
 };
 let worst = 0;
 for (const name of NAMES) {
-  const parts = G.moduleParts(tmpl, modules[name]);
+  const parts = G.moduleParts(tmpl, modules[name], CTX);
   for (const part of parts) {
     const row = part.id.startsWith('extra') ? PIECES.length + Number(part.id.slice(5)) - 1 : PIECES.findIndex((p) => p.id === part.id);
     const drawn = sheet[`${NAMES.indexOf(name)},${row}`];
@@ -166,7 +222,31 @@ for (const name of NAMES) {
   const kinds = feats.reduce((a, f) => ({ ...a, [f.type]: (a[f.type] || 0) + 1 }), {});
   log(`${name}: ${parts.length} pieces, features ${JSON.stringify(kinds)}${exceptions[name] ? `, differs from template in: ${Object.keys(exceptions[name]).join(', ')}` : ''}`);
 }
-log(`check: every rebuilt piece is within ${worst.toFixed(3)} mm of the drawing (limit ${TOL})`);
+log(`check, modules: every rebuilt piece is within ${worst.toFixed(3)} mm of the drawing (limit ${TOL})`);
+
+// walls: generate the 5 × 5 wall for 5 mm sheet and compare every layer with the drawing
+const WALL_TOL = 0.1; // the drawing's slot holes and corners are polylines at 0.035 mm resolution
+const gen = G.wallLayers(tmpl, CTX, N, N);
+let wworst = 0;
+const matchHoles = (what, made, drawn) => {
+  if (made.length !== drawn.length) throw new Error(`${what}: ${made.length} holes generated, ${drawn.length} drawn`);
+  for (const h of drawn) {
+    const c = V.centre(h);
+    const best = Math.min(...made.map((s) => { const q = G.toPolygon(s, 0.005); const qc = V.centre(q); return Math.hypot(qc[0] - c[0], qc[1] - c[1]) < 1 ? hausdorff(q, h) : Infinity; }));
+    if (!(best <= WALL_TOL)) throw new Error(`${what}: a ${V.size(h).map((v) => v.toFixed(2)).join(' × ')} hole at ${c.map((v) => v.toFixed(1))} is ${best.toFixed(3)} mm off`);
+    wworst = Math.max(wworst, best);
+  }
+};
+G.LAYERS.forEach((L, k) => {
+  for (const part of ['frame', 'lid']) {
+    const made = gen.layers[L][part], drawn = drawnWall[k][part];
+    const dOut = hausdorff(G.toPolygon(made.outline, 0.005), drawn.outline);
+    if (dOut > WALL_TOL) throw new Error(`wall ${L} ${part}: generated outline is ${dOut.toFixed(3)} mm off the drawing`);
+    wworst = Math.max(wworst, dOut);
+    matchHoles(`wall ${L} ${part}`, made.holes, drawn.holes);
+  }
+});
+log(`check, walls: every layer of the 5 × 5 wall and lid, generated for 5 mm sheet, is within ${wworst.toFixed(3)} mm of the drawing (limit ${WALL_TOL})`);
 
 /* ------------------------------------------------------------- write out */
 

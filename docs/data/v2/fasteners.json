@@ -1,0 +1,38 @@
+{
+  "schema": "mbb-fasteners/1",
+  "note": "The sheet thickness picks the screw; every screw hole, nut slot and joint in the box is sized from that screw's entry here. Hole sizes are what is drawn (no kerf compensation).",
+  "bySheetThickness": { "5": "M3", "3": "M2" },
+  "screws": {
+    "M3": {
+      "source": "measured from the v2 drawings (5 mm sheet), built and used",
+      "holes": {
+        "tap": 2.3,
+        "snug": 3.0,
+        "clearance": 3.45,
+        "joint": 3.0,
+        "lid": 3.2
+      },
+      "nut": "square, DIN 562 (5.5 × 1.8 mm)",
+      "jointSlot": { "width": 2.79, "nutWidth": 6.17, "nutThickness": 2.15, "nutFromEdge": 2.65 }
+    },
+    "M2": {
+      "source": "scaled from M3 with the same play; not cut or tested yet",
+      "holes": {
+        "tap": 1.5,
+        "snug": 2.0,
+        "clearance": 2.45,
+        "joint": 2.0,
+        "lid": 2.2
+      },
+      "nut": "square, DIN 562 (4 × 1.2 mm)",
+      "jointSlot": { "width": 1.86, "nutWidth": 4.67, "nutThickness": 1.55, "nutFromEdge": 1.77 }
+    }
+  },
+  "holeRoles": {
+    "tap": "the screw cuts its own thread (module spring plate)",
+    "snug": "a close fit that holds the screw straight (module outer plate)",
+    "clearance": "the screw passes freely (module back plates)",
+    "joint": "wall edge joint: through the outer layer into the next wall's cross slot",
+    "lid": "lid screws, at the lid's corners (outer lid and middle frame)"
+  }
+}

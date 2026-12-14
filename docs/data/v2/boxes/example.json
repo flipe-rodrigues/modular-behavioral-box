@@ -1,7 +1,7 @@
 {
   "schema": "mbb-box/1",
   "name": "Example box",
-  "variant": "rat",
+  "sheet": { "thickness": 5, "width": 600, "height": 450 },
   "size": { "wide": 5, "deep": 5, "tall": 5 },
   "fill": "blank",
   "walls": {
