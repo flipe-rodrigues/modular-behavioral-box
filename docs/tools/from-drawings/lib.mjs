@@ -5,6 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { extrudeArrays } from '../../lib/extrude.js';
 
 const require = createRequire(import.meta.url);
 export const PDF = require('./pdf.cjs');
@@ -18,55 +19,16 @@ export const log = (...a) => console.log(...a);
 
 /* --------------------------------------------------------------- geometry */
 
-// Extrudes one piece (outline + holes) to a solid with explicit normals: flat on the two
-// faces, smooth around curved edges and split at corners sharper than SMOOTH_DEG. Without
-// normals, viewers fall back to flat shading from screen-space derivatives, which shimmers
-// on the long, thin triangles a traced outline produces.
-const SMOOTH = Math.cos((35 * Math.PI) / 180);
+// Extrudes one piece (outline + holes) to a solid with explicit normals (see docs/lib/extrude.js,
+// shared with the editor).
+const v2 = (l) => l.map((p) => new THREE.Vector2(p.x, p.y));
+export const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
 export function extrude(loops, depth = T) {
-  const dedupe = (l) => l.filter((q, k) => { const r = l[(k + 1) % l.length]; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 1e-6; });
-  const withArea = loops.map((l) => dedupe(l)).filter((l) => l.length >= 3).map((l) => ({ l, a: R.signedArea(l) }));
-  withArea.sort((p, q) => Math.abs(q.a) - Math.abs(p.a));
-  const outer = withArea[0].a > 0 ? withArea[0].l : withArea[0].l.slice().reverse();        // CCW
-  const holes = withArea.slice(1).map(({ l, a }) => (a < 0 ? l : l.slice().reverse()));     // CW
-  const v2 = (l) => l.map(([x, y]) => new THREE.Vector2(x, y));
-  const tris = THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
-  const pts = [outer, ...holes].flat();
-  // Crossing loops make the triangulation fill holes or leave gaps without any error: check
-  // that the triangles cover exactly the piece's area.
-  const want = withArea.reduce((s, { a }, k) => s + (k ? -Math.abs(a) : Math.abs(a)), 0);
-  const got = tris.reduce((s, [a, b, c]) => s + Math.abs((pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0])) / 2, 0);
-  if (Math.abs(got - want) > 1e-3 * want + 0.01) throw new Error(`triangulation covers ${got.toFixed(1)} mm², the piece is ${want.toFixed(1)} mm²: its outline or holes cross`);
-  const pos = [], nrm = [], idx = [];
-  const add = (x, y, z, nx, ny, nz) => { pos.push(x, y, z); nrm.push(nx, ny, nz); return pos.length / 3 - 1; };
-  const top = pts.map(([x, y]) => add(x, y, depth, 0, 0, 1));
-  const bot = pts.map(([x, y]) => add(x, y, 0, 0, 0, -1));
-  for (const [a, b, c] of tris) {
-    const ccw = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]) > 0;
-    if (ccw) idx.push(top[a], top[b], top[c], bot[a], bot[c], bot[b]);
-    else idx.push(top[a], top[c], top[b], bot[a], bot[b], bot[c]);
-  }
-  for (const l of [outer, ...holes]) { // material is to the left of every loop, so (dy, -dx) points out
-    const n = l.length;
-    const en = l.map((a, k) => { const b = l[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); return [dy / len, -dx / len]; });
-    const at = (k, e) => { // normal at vertex k, for edge e (k - 1 or k)
-      const p = en[(k - 1 + n) % n], q = en[k];
-      if (p[0] * q[0] + p[1] * q[1] < SMOOTH) return en[e];
-      const x = p[0] + q[0], y = p[1] + q[1], len = Math.hypot(x, y);
-      return [x / len, y / len];
-    };
-    for (let k = 0; k < n; k++) {
-      const m = (k + 1) % n, [ax, ay] = l[k], [bx, by] = l[m];
-      const na = at(k, k), nb = at(m, k);
-      const a0 = add(ax, ay, 0, na[0], na[1], 0), b0 = add(bx, by, 0, nb[0], nb[1], 0);
-      const b1 = add(bx, by, depth, nb[0], nb[1], 0), a1 = add(ax, ay, depth, na[0], na[1], 0);
-      idx.push(a0, b0, b1, a0, b1, a1);
-    }
-  }
+  const { position, normal, index } = extrudeArrays(loops, depth, triangulate);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setIndex(index);
   return mergeVertices(g, 1e-4);
 }
 

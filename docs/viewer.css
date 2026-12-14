@@ -74,6 +74,12 @@ h1, h2, h3, p { margin: 0; }
 .version-tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
 .repo-link { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 13px; }
 .repo-link:hover { color: var(--accent); }
+.page-link {
+  margin-left: auto; padding: 5px 12px; border-radius: 7px; background: var(--accent-soft); color: var(--accent);
+  text-decoration: none; font-weight: 600; font-size: 13px;
+}
+.page-link:hover { background: var(--accent); color: var(--accent-ink); }
+.page-link + .repo-link { margin-left: 0; }
 
 /* ---------- layout ---------- */
 .layout { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }

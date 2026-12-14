@@ -7,6 +7,8 @@ Drawings for cutting all the necessary pieces for assembling a modular behaviora
   </a>
   <br>
   <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/"><b>▶ Open the interactive 3D viewer</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html"><b>Design a v2 box in the editor</b></a>
 </p>
 
 Most behavioral boxes are built around one task: the ports, lights and speakers are fixed where the first experiment needed them. This box makes the **wall itself modular**. Each of its six walls is a grid of identical slots, and any sensor or actuator (nose poke, light, speaker, microphone, camera, vent, landmark, …) is built into a module the size of one slot. A module twist-locks into any slot on any wall, so you can rearrange a task's layout without cutting new parts. Everything is laser-cut from 5 mm acrylic and bonded in three layers (inner, middle, outer), with M3 hardware.

@@ -1,0 +1,87 @@
+// A v2 box as a tree of placed pieces, from data: the template, fasteners, modules and a box
+// file. Shared by the build script (which writes it as a GLB) and the editor (which shows it
+// with three.js), so both show exactly the same box. No dependencies.
+//
+// Node names match what the viewer expects ("v2 box / wall-N / lid / poke module-1 / ...").
+// Units are mm. A node is { name, children?, basis?, translation?, mesh? }:
+// - basis: [U, W, N], the wall's own axes on the box (columns of a rotation);
+// - translation: [x, y, z] in the parent's frame;
+// - mesh: { key, id, name, material, loops, depth }, where key names identical geometry,
+//   material is inner | middle | outer | back, and loops is the outline then its holes.
+import * as G from './geometry.js';
+
+// Outward normal N and in-plane axes U, W (U × W = N) of each wall: U to the right and W up,
+// seen from outside the box.
+export const FACES = [
+  { name: 'front', N: [0, 0, 1], U: [1, 0, 0], W: [0, 1, 0] },
+  { name: 'right', N: [1, 0, 0], U: [0, 0, -1], W: [0, 1, 0] },
+  { name: 'back', N: [0, 0, -1], U: [-1, 0, 0], W: [0, 1, 0] },
+  { name: 'left', N: [-1, 0, 0], U: [0, 0, 1], W: [0, 1, 0] },
+  { name: 'top', N: [0, 1, 0], U: [1, 0, 0], W: [0, 0, -1] },
+  { name: 'bottom', N: [0, -1, 0], U: [1, 0, 0], W: [0, 0, 1] },
+];
+
+const NAME_BY_LAYER = { inner: 'inner layer', middle: 'middle layer', outer: 'outer layer' };
+const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h) => G.toPolygon(h, 0.02))];
+
+// modules: { id: module json }. Returns { problems } if the box file is not valid, else
+// { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots }.
+export function boxModel({ template, fasteners, modules: modFiles, box }) {
+  const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
+  if (problems.length) return { problems };
+  const ctx = G.sheetContext(box.sheet, fasteners);
+  const T = ctx.thickness, P = template.slot.pitch;
+  const size = { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...box.size };
+  const fill = box.fill ?? 'blank';
+  const inside = (n) => (n * P) / 2 + template.wall.edge.margin * T; // half the inside across n slots
+  const half = [inside(size.wide), inside(size.tall), inside(size.deep)];
+  const outside = half.map((h) => 2 * (h + 3 * T));
+
+  const modules = {};
+  for (const [id, mod] of Object.entries(modFiles)) {
+    modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: NAME_BY_LAYER[p.layer] || p.name, loops: loopsOf(p.outline, p.holes) }));
+  }
+
+  const layout = box.walls || {};
+  const typeAt = (face, key) => layout[face]?.[key] ?? fill;
+  const wallCache = new Map();
+  const wallFor = (fi) => {
+    const f = FACES[fi];
+    const { cols, rows } = G.wallGrid(f.name, size);
+    const plain = new Set();
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (typeAt(f.name, `${r},${c}`) === G.PLAIN) plain.add(`${r},${c}`);
+    const key = `${cols}x${rows}|${[...plain].sort().join(';')}`;
+    if (!wallCache.has(key)) wallCache.set(key, { key, cols, rows, plain, ...G.wallLayers(template, ctx, cols, rows, plain) });
+    return wallCache.get(key);
+  };
+
+  const counts = {};
+  let plainSlots = 0;
+  const root = { name: 'v2 box', children: [] };
+  FACES.forEach((f, fi) => {
+    const h = f.N.reduce((s, n, k) => s + Math.abs(n) * half[k], 0); // distance of the inside face
+    const w = wallFor(fi);
+    const tag = w.plain.size ? ` (${w.plain.size} plain)` : '';
+    plainSlots += w.plain.size;
+    const wn = { name: `wall-${fi + 1}`, face: f.name, basis: [f.U, f.W, f.N], children: [] };
+    const layer = (part, L, li) => {
+      const { outline, holes } = w.layers[L][part];
+      const name = `${part === 'frame' ? 'wall' : 'lid'} ${L} layer`;
+      return { name, translation: [0, 0, h + T * li], mesh: { key: `${w.key}|${part}|${L}`, id: `${name}|${w.key}`, name: `${name}${tag}`, material: L, loops: loopsOf(outline, holes), depth: T } };
+    };
+    G.LAYERS.forEach((L, li) => wn.children.push(layer('frame', L, li)));
+    const lid = { name: 'lid', children: G.LAYERS.map((L, li) => layer('lid', L, li)) };
+    wn.children.push(lid);
+    for (const s of w.slots) {
+      const type = typeAt(f.name, s.key);
+      if (type === G.PLAIN) continue;
+      counts[type] = (counts[type] || 0) + 1;
+      (s.lid ? lid : wn).children.push({
+        name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
+        children: modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: p.layer, loops: p.loops, depth: T } })),
+      });
+    }
+    root.children.push(wn);
+  });
+  return { problems: [], ctx, size, half, outside, root, modules, wallFor, typeAt, counts, plainSlots };
+}

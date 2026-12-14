@@ -1,0 +1,68 @@
+/* Box editor: on top of viewer.css (same colours, top bar, layout and stage). */
+
+.page-links { display: flex; gap: 4px; padding: 3px; background: var(--chip); border-radius: 9px; }
+.page-links a {
+  padding: 6px 14px; border-radius: 7px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 13px;
+}
+.page-links a:hover { color: var(--ink); }
+.page-links a[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+
+.editor-layout { grid-template-columns: 340px 1fr; }
+
+.file-actions { display: flex; gap: 4px; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
+.field.inline { margin-top: 10px; }
+.field input, .field select {
+  width: 100%; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font-size: 13px;
+}
+.field input:focus, .field select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.field-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.field-row.sheet { grid-template-columns: 1.5fr 1fr 1fr; }
+.panel .field + .panel-text, .field-row + .panel-text { margin-top: 4px; }
+
+.palette { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.palette button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); font-size: 12.5px;
+}
+.palette button:hover { border-color: var(--accent); }
+.palette button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.dot.plain { border-radius: 2px; }
+.dot.default { background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4px); }
+
+.wall-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.wall-tabs button { flex: 1; text-transform: capitalize; padding: 4px 6px; font-size: 12px; border: 0; background: transparent; border-radius: 6px; cursor: pointer; }
+.wall-tabs button .n { color: var(--muted); font-size: 10.5px; margin-left: 2px; }
+.wall-tabs button.active .n { color: inherit; opacity: .8; }
+
+.slot-grid-wrap { display: flex; justify-content: center; margin-bottom: 6px; }
+.slot-grid {
+  display: grid; gap: 4px; padding: 8px; border-radius: 10px; background: var(--chip);
+  position: relative; width: 100%; max-width: 300px;
+}
+.slot {
+  aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 650;
+  color: rgba(0,0,0,.65); position: relative; overflow: hidden;
+}
+.slot:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+.slot.plain { border-radius: 4px; background: var(--panel) !important; color: var(--muted); border-style: solid; }
+.slot.set::after { /* marks a slot set explicitly (not the fill) */
+  content: ''; position: absolute; top: 12%; right: 12%; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--ink); opacity: .55;
+}
+.lid-frame { position: absolute; border: 1.5px dashed var(--muted); border-radius: 8px; pointer-events: none; }
+
+.problems { margin: 0 0 8px; padding: 8px 10px 8px 26px; border-radius: 8px; background: #fde8e8; color: #8a1c1c; font-size: 12.5px; }
+@media (prefers-color-scheme: dark) { .problems { background: #3a1717; color: #f3b4b4; } }
+.problems[hidden] { display: none; }
+.stats dd.text { font-family: var(--font); font-size: 12px; }
+
+.toolbar > button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+@media (max-width: 820px) {
+  .editor-layout { grid-template-columns: 1fr; grid-template-rows: auto 60vh; }
+  .page-links a { padding: 5px 9px; }
+}

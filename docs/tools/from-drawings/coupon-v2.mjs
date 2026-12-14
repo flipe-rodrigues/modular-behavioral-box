@@ -1,9 +1,11 @@
-// One-slot test coupon for the v2 wall and spring twist-lock, as laser-ready PDFs.
+// One-slot test coupon for the v2 wall and spring twist-lock, as laser-ready PDFs, for any
+// sheet thickness that fasteners.json lists.
 //
-//   cd docs/tools/from-drawings && node coupon-v2.mjs
+//   cd docs/tools/from-drawings && SHEET=3 node coupon-v2.mjs     (default 5)
 //
-// Reads the v2 drawings and writes v2/test-coupon/: one PDF per material plus a preview.
-// Geometry is exact: the drawings' own segments, chained into closed outlines.
+// Generated from the box data (docs/data/v2: template, the blank module, fasteners) and
+// written to v2/test-coupon/<thickness>mm/: one PDF per material plus a preview. For 5 mm
+// sheet the data matches the drawings to 0.08 mm (see extract-v2-data.mjs).
 //
 // Laser conventions (from the lab):
 // - cut lines are hairline strokes (0.001 mm), raster areas are filled shapes;
@@ -12,73 +14,50 @@
 //   So a cut sheet seen from above is the wall seen from inside. The sheets are mirrored
 //   if needed so that, seen from outside, a module locks by turning clockwise.
 //
-// The coupon: a 100 mm square of each wall layer around one slot, with M3 holes to clamp
-// the layers together, and one blank module cut in place in it:
-// - inner (white): Ø50 hole; the face disc is cut in place and shares the hole's line (the
-//   first coupon also cut an as-drawn Ø50.2 disc to compare: in place fitted better);
+// The coupon: a 100 mm square of each wall layer around one slot, with holes at the corners
+// for the sheet's screws to clamp the layers together, and one blank module cut in place:
+// - inner (white): slot hole; the face disc is its slug (cut in place, as the first coupon
+//   showed fits best);
 // - middle (black): cavity, and the spring plate in place at the angle with most clearance;
 // - outer (clear): twisted opening, the outer plate in place, an engraved area over the
-//   middle-layer cavity outside the opening, and peek holes over the spring arm tips (from
-//   docs/data/v2/template.json) to see whether the module is locked;
+//   middle-layer cavity outside the opening, and peek holes over the spring arm tips to see
+//   whether the module is locked;
 // - back plates (any material).
 import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as V from './vector.mjs';
+import * as G from '../../lib/geometry.js';
 
 const require = createRequire(import.meta.url);
-const PDF = require('./pdf.cjs');
 const R = require('./raster.cjs');
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = process.argv[2] || resolve(HERE, '../../..');
-const OUT = process.argv[3] || resolve(REPO, 'v2/test-coupon');
-const WALL_PDF = `${REPO}/v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf`;
-const MODULE_PDF = `${REPO}/v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf`;
-const MODULE_COLUMN = 1;            // blank module: second column of the module sheet
-const PITCH = 75;
-const SLOT = [-2, -2];              // which wall slot to copy (bottom-left corner of the frame)
+const THICKNESS = Number(process.env.SHEET || 5);
+const OUT = process.argv[3] || resolve(REPO, `v2/test-coupon/${THICKNESS}mm`);
+const DATA = resolve(REPO, 'docs/data/v2');
 const COUPON = 100;                 // coupon side (mm)
-const BOLT = { r: 1.6, at: 42 };    // M3 clearance holes at the corners
+const BOLT_AT = 42;                 // clamp screws at the corners, this far from the centre
 const MARGIN = 5;                   // page margin and spacing between pieces (mm)
 const DEG = Math.PI / 180;
 const log = (...a) => console.log(...a);
 
 /* ---------------------------------------------------------------- read */
 
-const wallPages = PDF.loadPages(WALL_PDF);
-const HOLE = { inner: 50, middle: 68, outer: 64 };
-const wall = {};
-for (const [i, L] of ['inner', 'middle', 'outer'].entries()) {
-  const { loops, open } = V.chainLoops(wallPages[i].subs);
-  if (open.length) throw new Error(`${L}: ${open.length} outlines don't close`);
-  const frame = loops.reduce((a, b) => (Math.abs(V.area(b)) > Math.abs(V.area(a)) ? b : a));
-  const fb = V.bbox(frame);
-  const slots = loops.filter((l) => { const [w, h] = V.size(l); const [x, y] = V.centre(l); return Math.abs(w - HOLE[L]) < 1 && Math.abs(h - HOLE[L]) < 1 && x > fb[0] && x < fb[2] && y > fb[1] && y < fb[3]; });
-  const c = slots.reduce((a, l) => [a[0] + V.centre(l)[0] / slots.length, a[1] + V.centre(l)[1] / slots.length], [0, 0]);
-  const at = [c[0] + SLOT[0] * PITCH, c[1] + SLOT[1] * PITCH];
-  const near = loops.filter((l) => l !== frame && Math.hypot(V.centre(l)[0] - at[0], V.centre(l)[1] - at[1]) < 2 && V.size(l)[0] < PITCH);
-  if (near.length !== 1) throw new Error(`${L}: expected one opening at the slot, found ${near.length}`);
-  wall[L] = V.move(near[0], -at[0], -at[1]);
-  log(`wall ${L}: opening ${V.size(wall[L]).map((v) => v.toFixed(2)).join(' × ')} mm`);
-}
-
-const modPage = PDF.loadPages(MODULE_PDF)[0];
-const { loops: mloops, open: mopen } = V.chainLoops(modPage.subs);
-if (mopen.length) throw new Error(`module sheet: ${mopen.length} outlines don't close`);
-const all = V.pieces(mloops).filter((p) => Math.min(...V.size(p.outline)) > 40);
-const cluster = (vals) => { const s = vals.slice().sort((a, b) => a - b); const cs = []; for (const v of s) { if (!cs.length || v - cs.at(-1).at(-1) > 25) cs.push([v]); else cs.at(-1).push(v); } return cs.map((q) => q.reduce((a, b) => a + b) / q.length); };
-const colX = cluster(all.map((p) => V.centre(p.outline)[0]));
-const nearest = (v, arr) => arr.reduce((bi, a, i) => (Math.abs(a - v) < Math.abs(arr[bi] - v) ? i : bi), 0);
-// A piece's centre: the centre of its largest round hole if it has one, else of its outline.
-const pieceCentre = (p) => {
-  const rounds = p.holes.map((h) => V.asCircle(h)).filter((c) => c && c.r > 10).sort((a, b) => b.r - a.r);
-  return rounds[0] ? rounds[0].c : (V.asCircle(p.outline)?.c || V.centre(p.outline));
-};
-const stack = all.filter((p) => nearest(V.centre(p.outline)[0], colX) === MODULE_COLUMN)
-  .sort((a, b) => V.centre(b.outline)[1] - V.centre(a.outline)[1])
-  .map((p) => { const c = pieceCentre(p); return { outline: V.move(p.outline, -c[0], -c[1]), holes: p.holes.map((h) => V.move(h, -c[0], -c[1])) }; });
+const json = (p) => JSON.parse(readFileSync(resolve(DATA, p), 'utf8'));
+const template = json('template.json');
+const ctx = G.sheetContext({ thickness: THICKNESS }, json('fasteners.json'));
+const blank = json('modules/core/blank.json');
+log(`${THICKNESS} mm sheet: ${ctx.screw.size} screws`);
+const BOLT = { r: ctx.screw.holes.lid / 2, at: BOLT_AT };
+// Shapes as fine polygons: circles come back as true circles when written (V.asCircle).
+const loop = (s) => G.toPolygon(s, 0.002);
+const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
+const wall = Object.fromEntries(G.LAYERS.map((L) => [L, ccw(template.wall.slotHoles[L])]));
+for (const L of G.LAYERS) log(`wall ${L}: opening ${V.size(wall[L]).map((v) => v.toFixed(2)).join(' × ')} mm`);
+const stack = G.moduleParts(template, blank, ctx).map((p) => ({ outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
 const [face, spring, outerPlate, ...backs] = stack;
 log(`module: ${stack.map((p) => V.size(p.outline)[0].toFixed(2)).join(', ')} mm (face, spring plate, outer plate, back plates)`);
 
@@ -119,8 +98,8 @@ best.gap = V.gap(V.turn(spring.outline, best.d * DEG), wall.middle);
 log(`spring plate cut at ${best.d.toFixed(1)}°: smallest gap to the cavity ${best.gap.toFixed(2)} mm`);
 const outerGap = V.gap(outerPlate.outline, wall.outer);
 log(`outer plate: smallest gap to the opening ${outerGap.toFixed(2)} mm`);
-const faceCircle = V.asCircle(face.outline), holeCircle = V.asCircle(wall.inner);
-log(`face disc (drawn Ø${(2 * faceCircle.r).toFixed(2)}): cut in place on the Ø${(2 * holeCircle.r).toFixed(2)} hole's line`);
+const holeCircle = V.asCircle(wall.inner);
+log(`face disc: cut in place as the slug of the ${holeCircle ? `Ø${(2 * holeCircle.r).toFixed(2)} ` : ""}inner hole`);
 
 /* ------------------------------------------------------------- engraving */
 
@@ -169,7 +148,7 @@ const engrave = engraving();
 
 // Cut through the outer layer over each spring arm's tip when locked; positions and size from
 // the template, so the coupon has the same holes as the walls.
-const PEEK = JSON.parse(readFileSync(resolve(REPO, 'docs/data/v2/template.json'), 'utf8')).wall.peek;
+const PEEK = template.wall.peek;
 const peekHoles = PEEK.at.map((c) => ({ c, r: PEEK.diameter / 2 }));
 {
   const spare = Math.min(...PEEK.at.map((c) => (V.inside(c, spring.outline) ? V.gap([c], spring.outline) : -Infinity))) - PEEK.diameter / 2;
@@ -189,13 +168,13 @@ const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outli
 
 const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p.outline)[0]; const q = placed(p, 0, x + w / 2); x += w + MARGIN; return q; }); })();
 const SHEETS = [
-  { file: 'coupon-1-inner-white.pdf', title: 'Test coupon, inner layer (white acrylic, matte side up)',
+  { file: 'coupon-1-inner-white.pdf', title: `Test coupon, ${THICKNESS} mm sheet, inner layer (white acrylic, matte side up)`,
     items: [{ cut: [...face.holes.map(shape), ...couponCuts(wall.inner, null)] }] }, // the hole's line is the disc's too
-  { file: 'coupon-2-middle-black.pdf', title: 'Test coupon, middle layer (black acrylic, matte side up)',
+  { file: 'coupon-2-middle-black.pdf', title: `Test coupon, ${THICKNESS} mm sheet, middle layer (black acrylic, matte side up)`,
     items: [{ cut: couponCuts(wall.middle, placed(spring, best.d)) }] },
-  { file: 'coupon-3-outer-clear.pdf', title: 'Test coupon, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)',
+  { file: 'coupon-3-outer-clear.pdf', title: `Test coupon, ${THICKNESS} mm sheet, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)`,
     items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
-  { file: 'coupon-4-back-plates.pdf', title: 'Test coupon, module back plates (any 5 mm acrylic)',
+  { file: 'coupon-4-back-plates.pdf', title: `Test coupon, module back plates (any ${THICKNESS} mm acrylic)`,
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] },
 ];
 

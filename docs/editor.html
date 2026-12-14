@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modular behavioral box · box editor</title>
+  <meta name="description" content="Design a v2 modular behavioral box: pick the acrylic sheet and size, then place modules on each wall, with a live 3D preview.">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="editor.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Modular behavioral box</h1>
+        <p class="subtitle">Box editor · v2</p>
+      </div>
+    </div>
+    <nav class="page-links" aria-label="Pages">
+      <a href="./">3D viewer</a>
+      <a href="editor.html" aria-current="page">Box editor</a>
+    </nav>
+    <a class="repo-link" href="https://github.com/flipe-rodrigues/modular-behavioral-box" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+
+  <main class="layout editor-layout">
+    <aside class="sidebar" aria-label="Box settings">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Box</h2>
+          <div class="file-actions">
+            <button type="button" class="small-btn" id="newBtn" title="Start again from the example box">New</button>
+            <button type="button" class="small-btn" id="openBtn" title="Open a box file (.json)">Open…</button>
+            <button type="button" class="small-btn" id="saveBtn" title="Download this box as a box file (.json)">Save</button>
+            <input type="file" id="openInput" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <label class="field"><span>Name</span><input type="text" id="boxName" spellcheck="false"></label>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Acrylic sheet</h3>
+        <div class="field-row sheet">
+          <label class="field"><span>Thickness</span><select id="sheetT"></select></label>
+          <label class="field"><span>Width</span><input type="number" id="sheetW" min="100" step="10"></label>
+          <label class="field"><span>Height</span><input type="number" id="sheetH" min="100" step="10"></label>
+        </div>
+        <p class="panel-text" id="sheetNote"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Size, in slots</h3>
+        <div class="field-row">
+          <label class="field"><span>Wide</span><input type="number" id="sizeWide"></label>
+          <label class="field"><span>Deep</span><input type="number" id="sizeDeep"></label>
+          <label class="field"><span>Tall</span><input type="number" id="sizeTall"></label>
+        </div>
+        <p class="panel-text" id="sizeNote"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Modules</h3>
+        <p class="panel-text">Pick one, then click slots in the grid below or on the 3D box. <b>Default</b> resets a slot to the fill.</p>
+        <div class="palette" id="palette" role="radiogroup" aria-label="Module to place"></div>
+        <label class="field inline"><span>Fill (every slot not set)</span><select id="fillSel"></select></label>
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-label">Wall</h3>
+        <div class="btn-group wall-tabs" id="wallTabs" role="tablist" aria-label="Wall"></div>
+        <div class="slot-grid-wrap">
+          <div class="slot-grid" id="slotGrid" aria-label="Slots of the wall, seen from outside"></div>
+        </div>
+        <p class="panel-text">Seen from outside. The dashed area is the removable lid.</p>
+      </section>
+
+      <section class="panel grow">
+        <h3 class="panel-label">Summary</h3>
+        <ul class="problems" id="problems" hidden></ul>
+        <dl class="stats" id="summary"></dl>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="canvas" aria-label="3D preview of the box"></canvas>
+      <div class="toolbar top-left">
+        <div class="btn-group" role="group" aria-label="Camera">
+          <button type="button" id="isoBtn" title="Isometric view">Iso</button>
+          <button type="button" id="faceBtn" title="Look at the selected wall from outside">Wall</button>
+        </div>
+        <button type="button" id="lidsBtn" aria-pressed="false" title="Hide lids and the modules on them">Hide lids</button>
+      </div>
+      <div class="overlay" id="busy" hidden><div class="spinner" aria-hidden="true"></div><p>Building…</p></div>
+      <p class="hint">Click a slot to place the selected module · drag to orbit · right-drag to pan · scroll to zoom</p>
+    </section>
+  </main>
+
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

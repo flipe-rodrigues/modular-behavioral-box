@@ -1,12 +1,13 @@
 # Box and module data
 
-The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the cut files and the planned editor and configurator all build from these files with one shared library, [`docs/lib/geometry.js`](../lib/geometry.js). The box therefore looks the same in the viewer as it does on the laser.
+The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html), the cut files and the planned configurator all build from these files with one shared library in [`docs/lib/`](../lib/): `geometry.js` (pieces, walls, checks), `assembly.js` (the box as placed pieces) and `extrude.js` (pieces to 3D). The box therefore looks the same in the editor and viewer as it does on the laser.
 
 ```
 data/v2/
   template.json            what every wall and module shares; core, changed only by the maintainer
   fasteners.json           which screw each sheet thickness uses, and every hole and nut-slot size for it
-  modules/core/*.json      the lab's modules
+  modules/index.json       every module file by id, so the editor can find them (the build checks it)
+  modules/core/*.json      the lab's modules; each file is named after its id
   modules/community/       other people's modules (planned)
   boxes/*.json             boxes: sheet, size and layout
 ```
@@ -89,6 +90,8 @@ A module lists the template pieces it uses and adds **features** (holes) to each
 A piece may also replace its template `outline` or `holes`. The core modules do this only where the drawings themselves differ from the template, and say so in a `note`. `extraPieces` holds pieces that belong to one module only, such as the poke's 30 mm piece.
 
 ## Box (`boxes/*.json`)
+
+The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) writes and opens these files: pick the sheet and size, then click slots to place modules or make them plain. Its 3D preview is built by the same code as the published model; `BOX=path/to/box.json node build-v2.mjs` builds the same box as a model file.
 
 ```json
 {

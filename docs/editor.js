@@ -1,0 +1,390 @@
+// Box editor for the v2 box: pick the acrylic sheet and the box size, then place modules on
+// each wall (or leave slots plain), with a live 3D preview. Saves and opens box files
+// (docs/data/v2/boxes/*.json), the same files build-v2.mjs turns into the published model.
+//
+// The preview is built in the browser by the same code as the published model
+// (lib/assembly.js, lib/geometry.js, lib/extrude.js), so what you see is what gets built.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as G from './lib/geometry.js';
+import { boxModel, FACES } from './lib/assembly.js';
+import { extrudeArrays } from './lib/extrude.js';
+
+const DATA = 'data/v2/';
+const STORE = 'mbb-editor-box-v2';
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const getJSON = async (p) => { const r = await fetch(DATA + p, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); };
+
+/* ------------------------------------------------------------------- data */
+
+const [template, fasteners, index, example] = await Promise.all([
+  getJSON('template.json'), getJSON('fasteners.json'), getJSON('modules/index.json'), getJSON('boxes/example.json'),
+]);
+const modules = {};
+for (const dir of ['core', 'community']) {
+  for (const id of index[dir] || []) modules[id] = { ...(await getJSON(`modules/${dir}/${id}.json`)), origin: dir };
+}
+const P = template.slot.pitch;
+const COLORS = ['#e9a23b', '#4d9de0', '#7bc96f', '#e15554', '#a77dc2', '#3bb9a5', '#d4b483', '#f28ab2', '#8d99ae'];
+const colorOf = (id) => (id === G.PLAIN ? 'transparent' : COLORS[Object.keys(modules).indexOf(id) % COLORS.length]);
+const nameOf = (id) => (id === G.PLAIN ? 'Plain' : modules[id]?.name || id);
+const shortOf = (id) => (id === G.PLAIN ? '' : nameOf(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
+
+/* ------------------------------------------------------------------ state */
+
+const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null };
+
+function normalise(b) {
+  return {
+    schema: 'mbb-box/1',
+    name: b.name || 'Untitled box',
+    sheet: { thickness: 5, width: 600, height: 450, ...(b.sheet || {}) },
+    size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
+    fill: b.fill ?? 'blank',
+    walls: JSON.parse(JSON.stringify(b.walls || {})),
+  };
+}
+// Box file as saved: walls and slots in a stable order, nothing empty.
+function serialise(b) {
+  const walls = {};
+  for (const f of FACES) {
+    const w = b.walls[f.name];
+    if (!w || !Object.keys(w).length) continue;
+    const keys = Object.keys(w).sort((p, q) => { const [a, c] = p.split(',').map(Number), [d, e] = q.split(',').map(Number); return a - d || c - e; });
+    walls[f.name] = Object.fromEntries(keys.map((k) => [k, w[k]]));
+  }
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, walls };
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
+function load() {
+  try { const s = localStorage.getItem(STORE); if (s) return normalise(JSON.parse(s)); } catch { /* ignore */ }
+  return normalise(example);
+}
+
+// Drop slots that fall outside their wall after a size change.
+function prune() {
+  for (const f of FACES) {
+    const w = state.box.walls[f.name];
+    if (!w) continue;
+    const { cols, rows } = G.wallGrid(f.name, state.box.size);
+    for (const k of Object.keys(w)) { const [r, c] = k.split(',').map(Number); if (r >= rows || c >= cols) delete w[k]; }
+    if (!Object.keys(w).length) delete state.box.walls[f.name];
+  }
+}
+
+function setSlot(face, key, brush) {
+  const walls = state.box.walls;
+  if (brush === 'default') {
+    if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
+  } else (walls[face] ||= {})[key] = brush;
+  changed();
+}
+
+function changed({ refit = false } = {}) {
+  save();
+  renderSidebar();
+  scheduleBuild(refit);
+}
+
+/* ---------------------------------------------------------------- sidebar */
+
+const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
+
+function initSidebar() {
+  $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0])
+    .map(([t, s]) => el('option', { value: t, textContent: `${t} mm (${s})` })));
+  $('#sheetT').addEventListener('change', (e) => { state.box.sheet.thickness = Number(e.target.value); changed({ refit: true }); });
+  $('#sheetW').addEventListener('change', (e) => { state.box.sheet.width = Number(e.target.value) || 600; changed(); });
+  $('#sheetH').addEventListener('change', (e) => { state.box.sheet.height = Number(e.target.value) || 450; changed(); });
+  for (const [k, input] of Object.entries(sizeInputs)) {
+    Object.assign(input, { min: G.BOX_SIZE.min, max: G.BOX_SIZE.max, step: 1 });
+    input.addEventListener('change', () => {
+      const v = Math.round(Number(input.value));
+      state.box.size[k] = Math.min(G.BOX_SIZE.max, Math.max(G.BOX_SIZE.min, Number.isFinite(v) ? v : G.BOX_SIZE.default));
+      prune();
+      changed({ refit: true });
+    });
+  }
+  $('#boxName').addEventListener('change', (e) => { state.box.name = e.target.value.trim() || 'Untitled box'; changed(); });
+
+  const brushes = [...Object.keys(modules), G.PLAIN, 'default'];
+  $('#palette').append(...brushes.map((id) => {
+    const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
+    if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
+    if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
+    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'Solid wall: no hole, no module' : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : nameOf(id));
+    b.setAttribute('role', 'radio');
+    b.dataset.brush = id;
+    b.addEventListener('click', () => { state.brush = id; renderSidebar(); });
+    return b;
+  }));
+  $('#fillSel').append(...[...Object.keys(modules), G.PLAIN].map((id) => el('option', { value: id, textContent: nameOf(id) })));
+  $('#fillSel').addEventListener('change', (e) => { state.box.fill = e.target.value; changed(); });
+
+  $('#wallTabs').append(...FACES.map((f, i) => {
+    const b = el('button', { type: 'button' }, f.name, el('span', { className: 'n' }));
+    b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => { state.face = i; renderSidebar(); lookAtFace(i); });
+    return b;
+  }));
+
+  $('#newBtn').addEventListener('click', () => {
+    if (!confirm('Start again from the example box? This box is lost unless you saved it.')) return;
+    state.box = normalise(example);
+    changed({ refit: true });
+  });
+  $('#saveBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(serialise(state.box), null, 2) + '\n'], { type: 'application/json' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: `${state.box.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'box'}.json` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('#openBtn').addEventListener('click', () => $('#openInput').click());
+  $('#openInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const b = JSON.parse(await file.text());
+      if (b.schema && b.schema !== 'mbb-box/1') throw new Error(`this is a "${b.schema}" file, not a box file (mbb-box/1)`);
+      state.box = normalise(b);
+      changed({ refit: true });
+    } catch (err) { alert(`Could not open ${file.name}: ${err.message}`); }
+  });
+}
+
+function renderSidebar() {
+  const b = state.box;
+  $('#boxName').value = b.name;
+  $('#sheetT').value = String(b.sheet.thickness);
+  $('#sheetW').value = b.sheet.width;
+  $('#sheetH').value = b.sheet.height;
+  const screw = fasteners.bySheetThickness[String(b.sheet.thickness)];
+  $('#sheetNote').textContent = screw ? `${screw} nylon screws and square nuts; every hole, nut slot and margin is sized for them.` : '';
+  for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
+  $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${P} mm apart.`;
+  for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
+  $('#fillSel').value = b.fill;
+  [...$('#wallTabs').children].forEach((btn, i) => {
+    const { cols, rows } = G.wallGrid(FACES[i].name, b.size);
+    btn.classList.toggle('active', i === state.face);
+    btn.setAttribute('aria-selected', String(i === state.face));
+    btn.querySelector('.n').textContent = `${cols}×${rows}`;
+  });
+  renderGrid();
+  renderSummary();
+}
+
+function renderGrid() {
+  const face = FACES[state.face].name;
+  const { cols, rows } = G.wallGrid(face, state.box.size);
+  const grid = $('#slotGrid');
+  grid.replaceChildren();
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  grid.style.maxWidth = `${Math.round(300 * Math.min(1, cols / Math.max(cols, rows)))}px`;
+  const set = state.box.walls[face] || {};
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const key = `${r},${c}`, id = set[key] ?? state.box.fill;
+    const b = el('button', { type: 'button', className: `slot${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}`, textContent: shortOf(id), title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}` });
+    if (id !== G.PLAIN) b.style.background = colorOf(id);
+    b.dataset.r = r;
+    b.dataset.c = c;
+    b.addEventListener('click', () => setSlot(face, key, state.brush));
+    grid.append(b);
+  }
+  // the lid: the inner (rows − 2) × (cols − 2) slots
+  requestAnimationFrame(() => {
+    const a = grid.querySelector('[data-r="1"][data-c="1"]'), z = grid.querySelector(`[data-r="${rows - 2}"][data-c="${cols - 2}"]`);
+    if (!a || !z) return;
+    const pad = 3;
+    grid.append(el('div', { className: 'lid-frame', style: `left:${a.offsetLeft - pad}px;top:${a.offsetTop - pad}px;width:${z.offsetLeft + z.offsetWidth - a.offsetLeft + 2 * pad}px;height:${z.offsetTop + z.offsetHeight - a.offsetTop + 2 * pad}px` }));
+  });
+}
+
+function renderSummary() {
+  const M = state.model;
+  const probs = $('#problems');
+  const list = M?.problems?.length ? M.problems : state.error ? [state.error] : [];
+  probs.replaceChildren(...list.map((p) => el('li', { textContent: p })));
+  probs.hidden = !list.length;
+  const dl = $('#summary');
+  dl.replaceChildren();
+  if (!M || M.problems.length) return;
+  const row = (k, v, cls = '') => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v, className: cls }));
+  const [x, y, z] = M.outside, [ix, iy, iz] = M.half.map((h) => 2 * h);
+  row('Outside', `${x.toFixed(0)} × ${z.toFixed(0)} × ${y.toFixed(0)} mm`);
+  row('Inside', `${ix.toFixed(0)} × ${iz.toFixed(0)} × ${iy.toFixed(0)} mm`);
+  row('', 'wide × deep × tall', 'text');
+  row('Sheet', `${M.ctx.thickness} mm, ${M.ctx.screw.size} screws`);
+  const total = Object.values(M.counts).reduce((s, n) => s + n, 0);
+  row('Modules', String(total));
+  for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
+  row('Plain slots', String(M.plainSlots));
+}
+
+/* ------------------------------------------------------------------- 3D */
+
+const stage = $('#stage');
+const canvas = $('#canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 1e5);
+scene.add(camera);
+const key = new THREE.DirectionalLight(0xffffff, 1.4);
+key.position.set(0.6, 1, 0.4);
+camera.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55));
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+const world = new THREE.Group();
+scene.add(world);
+
+// Same look as the viewer's "Acrylic" colours.
+const physical = (color, opts = {}) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.2, side: THREE.DoubleSide, ...opts });
+  if (m.transparent) Object.assign(m, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+  return m;
+};
+const MATERIALS = {
+  inner: physical('#f2f1ec', { roughness: 0.55 }),
+  middle: physical('#16171a', { roughness: 0.28 }),
+  outer: physical('#cfe8ef', { roughness: 0.06, transparent: true, opacity: 0.4 }),
+  back: physical('#c9ccd1', { roughness: 0.5 }),
+};
+
+const v2 = (l) => l.map((p) => new THREE.Vector2(p.x, p.y));
+const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
+const geoCache = new Map();
+function geometry(mesh) {
+  const k = `${mesh.depth}|${mesh.key}`;
+  if (!geoCache.has(k)) {
+    const { position, normal, index: idx } = extrudeArrays(mesh.loops, mesh.depth, triangulate);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setIndex(idx);
+    geoCache.set(k, mergeVertices(g, 1e-4));
+  }
+  return geoCache.get(k);
+}
+function toThree(node) {
+  const g = new THREE.Group();
+  g.name = node.name;
+  if (node.basis) {
+    const [U, W, N] = node.basis.map((v) => new THREE.Vector3(...v));
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U, W, N));
+    g.userData.face = node.face;
+  }
+  if (node.translation) g.position.set(...node.translation);
+  if (node.mesh) g.add(new THREE.Mesh(geometry(node.mesh), MATERIALS[node.mesh.material]));
+  for (const c of node.children || []) g.add(toThree(c));
+  return g;
+}
+
+let buildTimer = 0;
+function scheduleBuild(refit) {
+  clearTimeout(buildTimer);
+  buildTimer = setTimeout(() => build(refit), 30);
+}
+function build(refit) {
+  state.error = null;
+  let M;
+  try { M = boxModel({ template, fasteners, modules, box: state.box }); } catch (err) { state.error = err.message; console.error(err); }
+  if (M) state.model = M;
+  renderSummary();
+  if (!M || M.problems.length) return;
+  world.clear();
+  world.add(toThree(M.root));
+  applyLids();
+  if (refit) fit();
+}
+function applyLids() { world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; }); }
+
+/* ---------------------------------------------------------------- camera */
+
+function radius() { const s = state.model?.outside || [400, 400, 400]; return 0.5 * Math.hypot(...s); }
+function distance() { return (radius() / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.05; }
+let flight = null;
+function flyTo(dir) { // the camera stays upright (orbit controls need y up)
+  flight = { from: camera.position.clone(), to: dir.clone().normalize().multiplyScalar(distance()), t0: performance.now() };
+}
+function fit() { flyTo(new THREE.Vector3(1, 0.75, 1.25)); }
+function lookAtFace(i) {
+  const f = FACES[i], N = new THREE.Vector3(...f.N), W = new THREE.Vector3(...f.W), U = new THREE.Vector3(...f.U);
+  // Nearly straight on, tipped a little so the box still reads as 3D. Top and bottom are seen
+  // from a little off their wall's 'down' side, so the wall's 'up' is up on screen, as in the grid.
+  flyTo(Math.abs(f.N[1]) > 0.5 ? N.clone().addScaledVector(W, -0.35) : N.clone().addScaledVector(W, 0.18).addScaledVector(U, 0.12));
+}
+$('#isoBtn').addEventListener('click', fit);
+$('#faceBtn').addEventListener('click', () => lookAtFace(state.face));
+$('#lidsBtn').addEventListener('click', (e) => {
+  state.hideLids = !state.hideLids;
+  e.currentTarget.setAttribute('aria-pressed', String(state.hideLids));
+  applyLids();
+});
+
+/* ---------------------------------------------------- clicking on the box */
+
+const ray = new THREE.Raycaster();
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || e.button !== 0) return;
+  const hit = slotAt(e);
+  if (!hit) return;
+  state.face = hit.fi;
+  setSlot(FACES[hit.fi].name, hit.key, state.brush);
+});
+canvas.addEventListener('pointermove', (e) => { if (!e.buttons) canvas.style.cursor = slotAt(e) ? 'pointer' : ''; });
+
+// The wall slot under the pointer: the wall hit first, and the slot nearest the hit point.
+function slotAt(e) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hits = ray.intersectObject(world, true).filter((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  if (!hits.length) return null;
+  let wall = hits[0].object;
+  while (wall && !wall.userData.face) wall = wall.parent;
+  if (!wall) return null;
+  const fi = FACES.findIndex((f) => f.name === wall.userData.face);
+  const { cols, rows } = G.wallGrid(FACES[fi].name, state.box.size);
+  const p = wall.worldToLocal(hits[0].point.clone());
+  const c = Math.round(p.x / P + (cols - 1) / 2), row = Math.round((rows - 1) / 2 - p.y / P);
+  if (c < 0 || c >= cols || row < 0 || row >= rows) return null;
+  return { fi, key: `${row},${c}` };
+}
+
+/* ------------------------------------------------------------------ loop */
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = stage;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+renderer.setAnimationLoop((now) => {
+  if (flight) {
+    const t = Math.min(1, (now - flight.t0) / 450), s = t * t * (3 - 2 * t);
+    camera.position.lerpVectors(flight.from, flight.to, s);
+    controls.target.set(0, 0, 0);
+    if (t >= 1) flight = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+state.box = load();
+initSidebar();
+renderSidebar();
+camera.position.set(1, 0.75, 1.25).normalize().multiplyScalar(distance());
+build(true);
