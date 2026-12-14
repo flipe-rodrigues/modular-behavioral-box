@@ -236,14 +236,17 @@ const tmpl = {
     engraving: 'inside face of the outer layer: all of the middle-layer cavity outside the outer opening, so the spring plate turns freely; the first coupon was engraved a little shallow (lock slightly stiff)',
     layers: 'a wall\'s three layers (and a lid\'s) are bonded with acrylic solvent glue, aligned in a gluing jig', matte: 'matte faces toward the inside of the box' },
   screws: { pattern: r2(2 * SCREW_AT), note: 'one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates; sizes from fasteners.json' },
+  edges: { minRadius: 1, nutBearingRadius: 0.3, note: 'no sharp corners to cut a finger: every corner that points into the material is rounded to minRadius (mm), or as much as a narrow feature allows; the two corners a joint nut bears on get nutBearingRadius, so the nut keeps its grip (see soften in geometry.js)' },
   slot: { pitch: PITCH },
   lock: { insertAngle: 26, lockedAngle: 0, turn: 'clockwise seen from outside', note: 'from the fit of the spring plate in the drawings; see coupon-v2.mjs' },
   pieces: template.pieces,
   wall: wallData,
 };
+// the drawings have sharp corners: compare them with the generated pieces before rounding
+const asDrawn = { ...tmpl, edges: { ...tmpl.edges, minRadius: 0, nutBearingRadius: 0 } };
 let worst = 0;
 for (const name of NAMES) {
-  const parts = G.moduleParts(tmpl, modules[name], CTX);
+  const parts = G.moduleParts(asDrawn, modules[name], CTX);
   for (const part of parts) {
     const row = part.id.startsWith('extra') ? PIECES.length + Number(part.id.slice(5)) - 1 : PIECES.findIndex((p) => p.id === part.id);
     const drawn = sheet[`${NAMES.indexOf(name)},${row}`];
@@ -266,7 +269,7 @@ log(`check, modules: every rebuilt piece is within ${worst.toFixed(3)} mm of the
 
 // walls: generate the 5 × 5 wall for 5 mm sheet and compare every layer with the drawing
 const WALL_TOL = 0.1; // the drawing's slot holes and corners are polylines at 0.035 mm resolution
-const gen = G.wallLayers({ ...tmpl, wall: { ...tmpl.wall, peek: undefined } }, CTX, N, N); // the drawings have no peek holes
+const gen = G.wallLayers({ ...asDrawn, wall: { ...tmpl.wall, peek: undefined } }, CTX, N, N); // the drawings have no peek holes
 let wworst = 0;
 const matchHoles = (what, made, drawn) => {
   if (made.length !== drawn.length) throw new Error(`${what}: ${made.length} holes generated, ${drawn.length} drawn`);

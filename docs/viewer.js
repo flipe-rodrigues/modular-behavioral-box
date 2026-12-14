@@ -9,6 +9,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { prepareExplode as sharedPrepareExplode, applyExplode as sharedApplyExplode, placeSection } from './explode.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -392,136 +393,24 @@ function setupGround() {
 
 /* ---------------------------------------------------------------- explode */
 
-// Staged explode, every part moving only along its wall's normal (the wall node's local z),
-// so nothing slides sideways into its neighbours. Things nest (box > walls > lids > modules),
-// and the slider has one stage per level of nesting, outermost first, then a last one:
-//   W  walls move apart, each carrying everything on it;
-//   L  lids come out of their walls whole, with their modules;
-//   M  modules come out of their wall or lid whole;
-//   S  everything splits into layers: wall and lid layers, and each module's pieces.
-// Each "out" stage lifts a thing far enough to clear its container as it will be once split.
-// A stage with nothing to do is skipped (one wall: no W; a model without lids: no L; a module
-// on its own: only S), and the slider is shared among the rest, splitting getting the most.
-// Models without "wall-N" nodes fall back to moving parts out from the centre.
-const EXPLODE = {
-  wall: 0.25,       // W: walls move this share of the model's largest size
-  pullOut: 15,      // L, M: how far a lid or module clears the split stack below it, mm
-  layer: 3,         // S: a gap of 3 thicknesses opens between layers
-  piece: 2,         // S: extra gap between a module's pieces, in thicknesses
-  share: { W: 1, L: 1, M: 1, S: 1.5 },
-};
-const NEST = [ // outermost first; each level is a stage, after the walls
-  { key: 'L', node: /^lid(_\d+)?$/i }, // the loader numbers repeated names: lid, lid_1, …
-  { key: 'M', node: / module-\d+$/i },
-];
-const WALL_NODE = /^wall-\d+$/i;
-const ancestor = (obj, re) => { for (let o = obj; o && o !== state.model; o = o.parent) if (re.test(nameOf(o))) return o; return null; };
-
+// Staged explode and section: see explode.js (shared with the box editor).
 function prepareExplode() {
-  state.model?.updateMatrixWorld(true);
-  const box = modelBox(false);
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  const radius = size.length() / 2;
-  const centreOf = (o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-  const info = state.parts.map((part) => {
-    const obj = part.obj;
-    obj.userData.basePosition = obj.position.clone();
-    obj.userData.toLocal = new THREE.Matrix3().setFromMatrix4(obj.parent.matrixWorld).invert();
-    const wall = ancestor(obj, WALL_NODE);
-    const c = centreOf(obj);
-    if (!wall) return { part: obj, c };
-    const n = new THREE.Vector3().setFromMatrixColumn(wall.matrixWorld, 2).normalize();
-    const groups = Object.fromEntries(NEST.map((l) => [l.key, ancestor(obj, l.node)]));
-    return { part: obj, c, wall, n, p: c.dot(n), groups };
-  });
-  const walled = info.filter((i) => i.wall);
-  if (!walled.length) { // radial fallback
-    for (const i of info) {
-      const d = i.c.sub(center), len = d.length();
-      const dir = len > radius * 1e-4 ? d.multiplyScalar((len + radius * 0.3) / len) : d.set(0, 0, 0);
-      i.part.userData.explode = { dir, by: { W: 1.2 } };
-    }
-    state.explodeStages = [['W', 1]];
-    return;
-  }
-  const isModule = (i) => !!i.groups.M;
-  // per wall: where its stack starts and how far its layers span (inner to outer centre);
-  // per group (a lid, a module): where it starts
-  const base = new Map(), top = new Map();
-  const lower = (k, v) => base.set(k, Math.min(base.get(k) ?? Infinity, v));
-  for (const i of walled) {
-    lower(i.wall, i.p);
-    if (!isModule(i)) top.set(i.wall, Math.max(top.get(i.wall) ?? -Infinity, i.p));
-    for (const l of NEST) if (i.groups[l.key]) lower(i.groups[l.key], i.p);
-  }
-  const L = EXPLODE.layer;
-  const clear = (wall) => { const span = Math.max(0, (top.get(wall) ?? base.get(wall)) - base.get(wall)); return span * (1 + L) + span + EXPLODE.pullOut; };
-  // A level's stage runs only if something in it can come out of something that isn't in it.
-  const active = new Set();
-  if (new Set(walled.map((i) => i.wall)).size > 1) active.add('W');
-  NEST.forEach((l, k) => {
-    const inside = walled.filter((i) => i.groups[l.key]);
-    const outer = NEST.slice(0, k).map((o) => o.key);
-    if (inside.some((i) => walled.some((j) => j.wall === i.wall && !j.groups[l.key] && outer.every((o) => j.groups[o] === i.groups[o])))) active.add(l.key);
-  });
-  const dWall = EXPLODE.wall * Math.max(size.x, size.y, size.z);
-  for (const i of info) {
-    if (!i.wall) { i.part.userData.explode = { dir: new THREE.Vector3(), by: {} }; continue; }
-    const p0 = base.get(i.wall);
-    const by = { W: dWall };
-    for (const l of NEST) {
-      const g = i.groups[l.key];
-      if (g && active.has(l.key)) by[l.key] = clear(i.wall) - (base.get(g) - p0);
-    }
-    // S: wall and lid layers stretch from the wall's inner layer; a module's pieces spread
-    // from its first piece.
-    by.S = isModule(i) ? (L + EXPLODE.piece) * (i.p - base.get(i.groups.M)) : L * (i.p - p0);
-    i.part.userData.explode = { dir: i.n, by };
-  }
-  state.explodeStages = [...['W', ...NEST.map((l) => l.key)].filter((k) => active.has(k)), 'S'].map((k) => [k, EXPLODE.share[k]]);
-}
-
-// How far along each stage the slider is, 0–1, eased.
-function stageProgress(t) {
-  const out = {};
-  const total = (state.explodeStages || []).reduce((s, [, w]) => s + w, 0) || 1;
-  let at = 0;
-  for (const [k, w] of state.explodeStages || []) {
-    const u = Math.min(1, Math.max(0, (t * total - at) / w));
-    out[k] = u * u * (3 - 2 * u);
-    at += w;
-  }
-  return out;
+  if (state.model) state.explodeStages = sharedPrepareExplode(state.model, state.parts.map((p) => p.obj));
 }
 
 function applyExplode() {
-  const s = stageProgress(state.explode);
-  for (const part of state.parts) {
-    const { basePosition, explode, toLocal } = part.obj.userData;
-    if (!basePosition || !explode) continue;
-    const dist = Object.entries(explode.by).reduce((d, [k, v]) => d + (s[k] || 0) * v, 0);
-    const local = explode.dir.clone().multiplyScalar(dist).applyMatrix3(toLocal);
-    part.obj.position.copy(basePosition).add(local);
-  }
-  state.model?.updateMatrixWorld(true);
+  if (state.model) sharedApplyExplode(state.model, state.parts.map((p) => p.obj), state.explodeStages, state.explode);
   updateDims();
 }
 
 /* ---------------------------------------------------------------- section */
 
 function updateSection() {
-  const { on, axis, t, flip } = state.section;
+  const { on } = state.section;
   $('#sectionPos').disabled = !on;
   $('#flipBtn').disabled = !on;
   if (!on || !state.model) { renderer.clippingPlanes = []; return; }
-  const box = modelBox(false);
-  const i = { x: 0, y: 1, z: 2 }[axis];
-  const min = box.min.getComponent(i), max = box.max.getComponent(i);
-  const at = min + (max - min) * t;
-  const n = new THREE.Vector3().setComponent(i, flip ? 1 : -1);
-  sectionPlane.normal.copy(n);
-  sectionPlane.constant = flip ? -at : at;
+  placeSection(sectionPlane, modelBox(false), state.section);
   renderer.clippingPlanes = [sectionPlane];
 }
 

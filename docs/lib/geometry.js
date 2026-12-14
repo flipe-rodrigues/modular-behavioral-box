@@ -48,6 +48,168 @@ export function toPolygon(s, maxErr = 0.01) {
   return Array.from({ length: n }, (_, i) => [s.c[0] + s.r * Math.cos((TAU * i) / n), s.c[1] + s.r * Math.sin((TAU * i) / n)]);
 }
 
+/* ---------------------------------------------------------- safe edges */
+
+// Rounds every corner that points into the material (a convex corner of a piece, or a
+// reflex corner of a hole) to radius r, so no cut piece has an edge sharp enough to cut a
+// finger. Only ever removes material, so fits and clearances can only get looser. Where a
+// feature is too small for r (a narrow slot), the corner gets the largest radius that fits.
+// pts: a closed polygon; isHole: whether the material is outside it. A vertex [x, y, rmax] is
+// rounded to at most rmax.
+const ROUND_TURN = 12 * Math.PI / 180; // a vertex turning more than this is a corner…
+const SMOOTH_TOL = 0.05;                // outlines are first smoothed to within this (mm)
+const BEND = 8 * Math.PI / 180;         // a side curving less than this counts as straight
+const FINE = 8 * Math.PI / 180;         // the most a fillet turns at one vertex
+// Douglas–Peucker on a closed loop: drops vertices within tol of the line through their
+// neighbours (outlines traced from the drawings have 0.04 mm staircases in their corners).
+function simplifyLoop(l, tol) {
+  if (l.length < 8) return l;
+  let a = 0, b = 0, best = -1;
+  for (let i = 0; i < l.length; i++) { const d = (l[i][0] - l[0][0]) ** 2 + (l[i][1] - l[0][1]) ** 2; if (d > best) { best = d; b = i; } }
+  const keep = Uint8Array.from(l, (p) => (p.length > 2 ? 1 : 0)); keep[a] = keep[b] = 1;
+  const dp = (i, j) => { // i < j, possibly wrapping
+    const idx = []; for (let k = i; k !== j; k = (k + 1) % l.length) idx.push(k); idx.push(j);
+    const st = [[0, idx.length - 1]];
+    while (st.length) {
+      const [p, q] = st.pop(), A = l[idx[p]], B = l[idx[q]], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1e-12;
+      let md = 0, mi = -1;
+      for (let k = p + 1; k < q; k++) { const P = l[idx[k]], d = Math.abs((B[0] - A[0]) * (A[1] - P[1]) - (A[0] - P[0]) * (B[1] - A[1])) / L; if (d > md) { md = d; mi = k; } }
+      if (md > tol) { keep[idx[mi]] = 1; st.push([p, mi], [mi, q]); }
+    }
+  };
+  dp(a, b); dp(b, a);
+  return l.filter((_, i) => keep[i]);
+}
+export function soften(pts, isHole, r) {
+  if (!(r > 0) || pts.length < 3) return pts;
+  // A fillet meets its sides at a slight angle when a side bends near the corner; the next
+  // pass rounds that small kink too.
+  let out = simplifyLoop(pts, SMOOTH_TOL);
+  for (let pass = 0; pass < 3; pass++) out = softenOnce(out, isHole, r);
+  return out.map((p) => [p[0], p[1]]);
+}
+function softenOnce(pts, isHole, r) {
+  let a2 = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a2 += p[0] * q[1] - q[0] * p[1]; }
+  const flip = isHole ? a2 > 0 : a2 < 0;
+  let l = flip ? pts.slice().reverse() : pts.slice(); // now the material is on the left
+  const n = l.length;
+  const sub = (p, q) => [p[0] - q[0], p[1] - q[1]], len = (v) => Math.hypot(v[0], v[1]);
+  const seg = (i) => sub(l[(i + 1) % n], l[i]);
+  const turn = (i) => { const u = seg((i - 1 + n) % n), v = seg(i); return Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]); };
+  const tu = l.map((_, i) => turn(i));
+  // …unless it is a vertex of a traced or drawn curve that is already rounder than r: such a
+  // vertex sits within a few hundredths of a millimetre of the curve through its neighbours.
+  const sharp = l.map((_, i) => {
+    if (tu[i] <= ROUND_TURN) return false;
+    const leg = Math.min(len(seg((i - 1 + n) % n)), len(seg(i)));
+    const rho = leg / (2 * Math.sin(tu[i] / 2));     // radius of the curve it would be part of
+    const sag = (leg / 2) * Math.tan(tu[i] / 4);      // how far it sticks out from that curve's chord
+    return rho < r || sag > 0.05;
+  });
+  if (!sharp.some(Boolean)) return pts;
+  // runs of consecutive sharp vertices: one corner each (a traced corner may take several)
+  let s0 = sharp.findIndex((v, i) => v && !(sharp[(i - 1 + n) % n] && len(seg((i - 1 + n) % n)) < 0.6 * r));
+  if (s0 < 0) return pts; // one continuous sharp run: a tiny polygon, leave it
+  const runs = [];
+  for (let k = 0, i = s0; k < n; k++, i = (i + 1) % n) {
+    if (!sharp[i]) continue;
+    const prev = (i - 1 + n) % n; // one corner if it follows a sharp vertex closely
+    if (sharp[prev] && runs.length && len(seg(prev)) < 0.6 * r) runs.at(-1).push(i); else runs.push([i]);
+  }
+  // A run that nearly doubles back (the round end of a narrow arm turns 180°) becomes several corners
+  // of at most about 90° each, rounded one by one.
+  for (let k = 0; k < runs.length; k++) {
+    const run = runs[k], total = run.reduce((t, i) => t + tu[i], 0);
+    if (total <= 150 * Math.PI / 180 || run.length < 2) continue;
+    const parts = Math.ceil(total / (90 * Math.PI / 180)), out = [[]];
+    let acc = 0;
+    for (const i of run) { if (acc >= (total * out.length) / parts && out.length < parts) out.push([]); out.at(-1).push(i); acc += tu[i]; }
+    runs.splice(k, 1, ...out.filter((x) => x.length));
+    k += out.length - 1;
+  }
+  const used = new Set(); // vertices a fillet replaces
+  const fillets = new Map(); // first vertex of a run -> arc points
+  for (const run of runs) {
+    const i0 = run[0], i1 = run.at(-1);
+    const a = seg((i0 - 1 + n) % n), b = seg(i1), la = len(a), lb = len(b);
+    const ua = [a[0] / la, a[1] / la], ub = [b[0] / lb, b[1] / lb];
+    const T = Math.atan2(ua[0] * ub[1] - ua[1] * ub[0], ua[0] * ub[0] + ua[1] * ub[1]);
+    if (T < ROUND_TURN || T > 175 * Math.PI / 180) continue;
+    // where the incoming and outgoing edges meet
+    const A0 = l[i0], B0 = l[i1], den = ua[0] * ub[1] - ua[1] * ub[0];
+    const s = ((B0[0] - A0[0]) * ub[1] - (B0[1] - A0[1]) * ub[0]) / den;
+    const P = [A0[0] + ua[0] * s, A0[1] + ua[1] * s];
+    // room along each edge: back over nearly straight vertices, half of what is shared with the next corner
+    // (a side that bends less than BEND still counts as straight: the fillet then sits at most
+    // a few thousandths of a millimetre off it)
+    const room = (from, dir) => {
+      let d = Math.max(0, dir < 0 ? s : len(sub(B0, P))), i = from, bend = 0;
+      for (let k = 0; k < n; k++) {
+        const j = dir < 0 ? (i - 1 + n) % n : (i + 1) % n, L = len(sub(l[j], l[i]));
+        bend += Math.abs(tu[j]);
+        if (sharp[j] || bend > BEND) return { d: d + L / 2, stop: j };
+        d += L; i = j;
+      }
+      return { d, stop: i };
+    };
+    const ra = room(i0, -1), rb = room(i1, +1);
+    const cap = Math.min(r, ...run.map((i) => l[i][2] ?? r));
+    const t = Math.tan(T / 2), rr = Math.min(cap, ra.d / t, rb.d / t);
+    if (rr < 0.05) continue;
+    const d = rr * t, A = [P[0] - ua[0] * d, P[1] - ua[1] * d], B = [P[0] + ub[0] * d, P[1] + ub[1] * d];
+    const C = [A[0] - ua[1] * rr, A[1] + ua[0] * rr]; // centre: to the left of the incoming edge
+    const a0 = Math.atan2(A[1] - C[1], A[0] - C[0]);
+    // fine enough to sit within 0.01 mm of the circle, and no step turning more than 8° (so the
+    // next pass sees a curve, not corners)
+    const steps = Math.max(2, Math.ceil(T / FINE), Math.ceil(T / (2 * Math.acos(Math.max(-1, 1 - 0.01 / rr)))));
+    const arc = Array.from({ length: steps + 1 }, (_, k) => [C[0] + rr * Math.cos(a0 + (T * k) / steps), C[1] + rr * Math.sin(a0 + (T * k) / steps)]);
+    // drop the run and the straight vertices the fillet now covers
+    const covered = (q, from, u) => (q[0] - from[0]) * u[0] + (q[1] - from[1]) * u[1];
+    for (let k = 0, i = i0; k < n; k++) { i = (i - 1 + n) % n; if (i === ra.stop || covered(l[i], A, ua) <= 1e-9) break; used.add(i); }
+    for (let k = 0, i = i1; k < n; k++) { i = (i + 1) % n; if (i === rb.stop || covered(l[i], B, ub) >= -1e-9) break; used.add(i); }
+    for (const i of run) used.add(i);
+    fillets.set(i0, arc);
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (fillets.has(i)) out.push(...fillets.get(i));
+    if (!used.has(i)) out.push(l[i]);
+  }
+  const clean = out.filter((p, i) => { const q = out[(i + out.length - 1) % out.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
+  return flip ? clean.reverse() : clean;
+}
+const softShape = (s, isHole, r) => (s.kind !== 'poly' ? s : { kind: 'poly', pts: r > 0 ? soften(s.pts, isHole, r) : s.pts.map((p) => [p[0], p[1]]) });
+// The check that nothing sharp is left: a disc of SAFE_RADIUS (mm) inside the material must
+// reach every corner to within SAFE_GAP. A sharp 90° corner leaves it 0.12 mm short; a corner
+// rounded to 0.25 mm or more passes; so do corners blunter than about 130° (not sharp to touch).
+export const SAFE_RADIUS = 0.3, SAFE_GAP = 0.03;
+// The corners of a closed polygon that the disc cannot reach, as [{ at: [x, y], gap }].
+export function sharpCorners(pts, isHole, R = SAFE_RADIUS, eps = SAFE_GAP) {
+  let a2 = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a2 += p[0] * q[1] - q[0] * p[1]; }
+  const l = (isHole ? a2 > 0 : a2 < 0) ? pts.slice().reverse() : pts, n = l.length; // material on the left
+  const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  const found = [];
+  for (let i = 0; i < n; i++) {
+    const v = l[i], u = unit(l[(i - 1 + n) % n], v), w = unit(v, l[(i + 1) % n]);
+    if (u[0] * w[1] - u[1] * w[0] < Math.sin(2 * Math.PI / 180)) continue; // not a convex corner
+    let bx = -u[1] - w[1], by = u[0] + w[0]; const bl = Math.hypot(bx, by); bx /= bl; by /= bl; // into the material
+    const near = [];
+    for (let k = 0; k < n; k++) { const a = l[k], b = l[(k + 1) % n]; if (segDist(v, a, b) < 6 * R) near.push([a, b]); }
+    const fits = (t) => { const c = [v[0] + bx * t, v[1] + by * t]; return near.every(([a, b]) => segDist(c, a, b) >= R - 1e-9); };
+    if (fits(R + eps)) continue;
+    let lo = R + eps, hi = 5 * R;
+    if (!fits(hi)) { found.push({ at: [v[0], v[1]], gap: Infinity }); continue; } // thinner than the disc
+    for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    if (!found.some((c) => Math.hypot(c.at[0] - v[0], c.at[1] - v[1]) < 1)) found.push({ at: [v[0], v[1]], gap: hi - R });
+  }
+  return found;
+}
+// The smallest corner radius anywhere, from the template (edges.minRadius, mm).
+export const cornerRadius = (template) => template.edges?.minRadius ?? 1;
+
 /* --------------------------------------------------------------- pieces */
 
 // Every piece of a module: [{ id, name, layer, material, z, outline, holes }].
@@ -60,12 +222,14 @@ export function moduleParts(template, mod, ctx) {
   template.pieces.forEach((tp, k) => {
     const own = mod.pieces[tp.id];
     if (!own) return;
-    const outline = shape(own.outline || tp.outline);
-    const holes = [...(own.holes || tp.holes), ...(own.features || [])].map(shape);
+    const R = cornerRadius(template);
+    const outline = softShape(shape(own.outline || tp.outline), false, R);
+    const holes = [...(own.holes || tp.holes), ...(own.features || [])].map((f) => softShape(shape(f), true, R));
     parts.push({ id: tp.id, name: tp.name, layer: tp.layer, material: tp.material, z: T * k, outline, holes });
   });
   for (const x of mod.extraPieces || []) {
-    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: T * x.stack, outline: shape(x.outline), holes: (x.holes || []).map(shape), placementAssumed: !!x.placementAssumed });
+    const R = cornerRadius(template);
+    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: T * x.stack, outline: softShape(shape(x.outline), false, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), placementAssumed: !!x.placementAssumed });
   }
   return parts;
 }
@@ -86,7 +250,7 @@ const arc = (c, r, a0, a1, maxErr = 0.01) => {
   const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (2 * Math.acos(Math.max(-1, 1 - maxErr / r)))));
   return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; });
 };
-const turn = (pts, k) => pts.map(([x, y]) => (k % 4 === 0 ? [x, y] : k % 4 === 1 ? [-y, x] : k % 4 === 2 ? [-x, -y] : [y, -x]));
+const turn = (pts, k) => pts.map(([x, y, ...rest]) => [...(k % 4 === 0 ? [x, y] : k % 4 === 1 ? [-y, x] : k % 4 === 2 ? [-x, -y] : [y, -x]), ...rest]);
 const dedupe = (pts) => pts.filter((p, i) => { const q = pts[(i + pts.length - 1) % pts.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
 
 // Outline of one wall layer: a w × h rectangle (half sizes a, b) whose edges are half tab,
@@ -98,8 +262,11 @@ function pinwheel(a, b, T, r, slot) {
     const pts = arc([-A + T + r, -B + r], r, Math.PI, 1.5 * Math.PI);
     if (slot) {
       const x = -A / 2, w = slot.width / 2, nw = slot.nutWidth / 2, e1 = slot.nutFromEdge, e2 = e1 + slot.nutThickness, d = slot.depth;
-      pts.push([x - w, -B], [x - w, -B + e1], [x - nw, -B + e1], [x - nw, -B + e2], [x - w, -B + e2], [x - w, -B + d],
-        [x + w, -B + d], [x + w, -B + e2], [x + nw, -B + e2], [x + nw, -B + e1], [x + w, -B + e1], [x + w, -B]);
+      // the nut bears on the face at e1: its two inner corners carry a smaller radius (a third
+      // coordinate, read by soften), so the face stays as wide as it can
+      const rb = slot.bearingRadius ?? 0;
+      pts.push([x - w, -B], [x - w, -B + e1, rb], [x - nw, -B + e1], [x - nw, -B + e2], [x - w, -B + e2], [x - w, -B + d],
+        [x + w, -B + d], [x + w, -B + e2], [x + nw, -B + e2], [x + nw, -B + e1], [x + w, -B + e1, rb], [x + w, -B]);
     }
     pts.push(...arc([-r, -B + r], r, 1.5 * Math.PI, 2 * Math.PI), [0, -B + T]);
     return pts;
@@ -132,7 +299,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
   const out = {};
   LAYERS.forEach((L, k) => {
     const a = cx + (k + 1) * T, b = cy + (k + 1) * T;
-    const slot = L === W.joint.slotLayer ? { ...S.jointSlot, depth: W.joint.depth * T } : null;
+    const slot = L === W.joint.slotLayer ? { ...S.jointSlot, depth: W.joint.depth * T, bearingRadius: template.edges?.nutBearingRadius ?? 0 } : null;
     const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(W.peek.diameter, [x + s.x, y + s.y])) : []);
     const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
     frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
@@ -144,9 +311,10 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
     }
     const lidHoles = slots.filter((s) => s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
     if (L === W.lid.screws.lid) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lidHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
+    const R = cornerRadius(template), soft = (outline, holes) => ({ outline: softShape(outline, false, R), holes: holes.map((h) => softShape(h, true, R)) });
     out[L] = {
-      frame: { outline: poly(pinwheel(a, b, T, r, slot)), holes: frameHoles },
-      lid: { outline: poly(cornered(lx, ly, W.lid[L].lid)), holes: lidHoles },
+      frame: soft(poly(pinwheel(a, b, T, r, slot)), frameHoles),
+      lid: soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles),
     };
   });
   return { layers: out, slots, inside: [cx, cy] };

@@ -38,6 +38,7 @@ The slot pitch (75 mm), slot holes, module outlines and lid corners stay the sam
 - Every shape is seen **from outside the box**, with the module **locked**. Cut files are mirrored from this view, because sheets are cut matte side up and the matte side faces into the box.
 - A module's pieces stack from the inside of the box out, one sheet thickness each, in the template's order.
 - Sheets are cut with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig. Module pieces are screwed together.
+- **No sharp corners,** so nobody cuts a finger while assembling. Every corner that points into the material is rounded to `edges.minRadius` in the template (1 mm), or as much as a narrow feature allows. The two corners of each wall joint slot that the nut bears on get only `edges.nutBearingRadius` (0.3 mm), so the nut keeps its grip. The rounding (`soften` in `geometry.js`) only removes material, so fits can only get looser. The data keeps the corners as drawn; the rounding happens when pieces are generated. The model build and the coupon script both refuse any piece with a corner that a Ø0.6 mm disc can't reach (`sharpCorners`).
 
 ## Template (`template.json`)
 
@@ -56,7 +57,7 @@ The four module screws sit on a 35.64 mm square. The module goes in at 26° and 
 **Wall.** The template also holds:
 - the slot hole of each layer;
 - the corners of each lid and of the hole it sits in;
-- the rules above for edges, joints and lid screws;
+- the rules above for edges, joints and lid screws, and how round every corner must be (`edges`);
 - the peek holes: Ø2 holes cut through the outer layer over each spring arm's tip when the module is locked (`wall.peek`). You see the black arm when it is locked, and the white inner layer when it is not. They are found from the spring plate and the slot holes, centred across the arm, with 0.27 mm to spare at the narrowest.
 
 A lid covers the inner (rows − 2) × (cols − 2) slots. Its outer layer has ears at the corners, screwed into the middle frame.

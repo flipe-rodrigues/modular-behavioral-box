@@ -55,7 +55,8 @@ const BOLT = { r: ctx.screw.holes.lid / 2, at: BOLT_AT };
 // Shapes as fine polygons: circles come back as true circles when written (V.asCircle).
 const loop = (s) => G.toPolygon(s, 0.002);
 const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
-const wall = Object.fromEntries(G.LAYERS.map((L) => [L, ccw(template.wall.slotHoles[L])]));
+// openings rounded as in the box (G.soften: no corner sharper than template.edges)
+const wall = Object.fromEntries(G.LAYERS.map((L) => [L, ccw(G.soften(template.wall.slotHoles[L], true, G.cornerRadius(template)))]));
 for (const L of G.LAYERS) log(`wall ${L}: opening ${V.size(wall[L]).map((v) => v.toFixed(2)).join(' × ')} mm`);
 const stack = G.moduleParts(template, blank, ctx).map((p) => ({ outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
 const [face, spring, outerPlate, ...backs] = stack;
@@ -159,13 +160,22 @@ const peekHoles = PEEK.at.map((c) => ({ c, r: PEEK.diameter / 2 }));
 
 /* ---------------------------------------------------------------- sheets */
 
-const square = (s) => [[-s / 2, -s / 2], [s / 2, -s / 2], [s / 2, s / 2], [-s / 2, s / 2]];
+// the coupon's edge, with corners as round as the box's walls (no sharp corners to cut a finger)
+const square = (s, r = template.wall.edge.cornerRadius) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], k) =>
+  Array.from({ length: 13 }, (_, i) => { const a = (k + i / 12) * Math.PI / 2; return [sx * (s / 2 - r) + r * Math.cos(a), sy * (s / 2 - r) + r * Math.sin(a)]; }));
 const bolts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ c: [sx * BOLT.at, sy * BOLT.at], r: BOLT.r }));
 const shape = (l) => V.asCircle(l) || l;                        // circles become true curves
 const placed = (p, d, dx = 0) => ({ outline: V.move(V.turn(p.outline, d * DEG), dx, 0), holes: p.holes.map((h) => V.move(V.turn(h, d * DEG), dx, 0)) });
 // Inside-out cut order: module holes, module outline, wall opening, bolt holes, coupon edge.
 const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outline] : []), opening].map(shape).concat(bolts, [square(COUPON)]);
 
+// nothing sharp enough to cut a finger: wall openings, module pieces and the coupon edge
+{
+  const sharp = [...G.LAYERS.map((L) => [`${L} opening`, wall[L], true]), ...stack.flatMap((p, k) => [[`module piece ${k}`, p.outline, false], ...p.holes.map((h) => [`module piece ${k} hole`, h, true])]), ['coupon edge', square(COUPON), false]]
+    .flatMap(([what, l, isHole]) => G.sharpCorners(l, isHole).map((c) => `${what} at ${c.at.map((v) => v.toFixed(2))} (${c.gap.toFixed(2)} mm short)`));
+  if (sharp.length) throw new Error(`sharp corners, out of reach of a Ø${2 * G.SAFE_RADIUS} mm disc:\n  ${sharp.join('\n  ')}`);
+  log(`edges: a Ø${2 * G.SAFE_RADIUS} mm disc reaches every corner (none sharp)`);
+}
 const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p.outline)[0]; const q = placed(p, 0, x + w / 2); x += w + MARGIN; return q; }); })();
 const SHEETS = [
   { file: 'coupon-1-inner-white.pdf', title: `Test coupon, ${THICKNESS} mm sheet, inner layer (white acrylic, matte side up)`,

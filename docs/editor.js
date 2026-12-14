@@ -11,6 +11,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as G from './lib/geometry.js';
 import { boxModel, FACES } from './lib/assembly.js';
 import { extrudeArrays } from './lib/extrude.js';
+import { prepareExplode, applyExplode, placeSection } from './explode.js';
 
 const DATA = 'data/v2/';
 const STORE = 'mbb-editor-box-v2';
@@ -35,7 +36,8 @@ const shortOf = (id) => (id === G.PLAIN ? '' : nameOf(id).replace(/[^A-Za-z0-9]/
 
 /* ------------------------------------------------------------------ state */
 
-const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null };
+const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
+const view = { root: null, parts: [], stages: [] }; // the 3D box: its pieces and how they explode
 
 function normalise(b) {
   return {
@@ -284,7 +286,7 @@ function toThree(node) {
     g.userData.face = node.face;
   }
   if (node.translation) g.position.set(...node.translation);
-  if (node.mesh) g.add(new THREE.Mesh(geometry(node.mesh), MATERIALS[node.mesh.material]));
+  if (node.mesh) { g.add(new THREE.Mesh(geometry(node.mesh), MATERIALS[node.mesh.material])); view.parts.push(g); }
   for (const c of node.children || []) g.add(toThree(c));
   return g;
 }
@@ -302,15 +304,49 @@ function build(refit) {
   renderSummary();
   if (!M || M.problems.length) return;
   world.clear();
-  world.add(toThree(M.root));
+  view.parts = [];
+  view.root = toThree(M.root);
+  world.add(view.root);
+  view.stages = prepareExplode(view.root, view.parts);
+  applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
+  updateSection();
   if (refit) fit();
 }
 function applyLids() { world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; }); }
 
+/* -------------------------------------------------------- explode, section */
+
+// The same tools as the viewer (explode.js). Clicking a slot still works when exploded, since
+// pieces only move along their wall's normal, and ignores whatever the section cuts away.
+const sectionPlane = new THREE.Plane();
+function updateSection() {
+  const { on } = state.section;
+  $('#sectionPos').disabled = !on;
+  $('#flipBtn').disabled = !on;
+  if (!on || !view.root) { renderer.clippingPlanes = []; return; }
+  const box = new THREE.Box3();
+  for (const p of view.parts) box.expandByObject(p);
+  placeSection(sectionPlane, box, state.section);
+  renderer.clippingPlanes = [sectionPlane];
+}
+$('#explode').addEventListener('input', (e) => {
+  state.explode = +e.target.value;
+  if (view.root) applyExplode(view.root, view.parts, view.stages, state.explode);
+  updateSection();
+});
+$('#sectionOn').addEventListener('change', (e) => { state.section.on = e.target.checked; updateSection(); });
+$('#sectionPos').addEventListener('input', (e) => { state.section.t = +e.target.value; updateSection(); });
+$('#flipBtn').addEventListener('click', () => { state.section.flip = !state.section.flip; updateSection(); });
+document.querySelectorAll('[data-axis]').forEach((b) => b.addEventListener('click', () => {
+  state.section.axis = b.dataset.axis;
+  document.querySelectorAll('[data-axis]').forEach((x) => x.classList.toggle('active', x === b));
+  updateSection();
+}));
+
 /* ---------------------------------------------------------------- camera */
 
-function radius() { const s = state.model?.outside || [400, 400, 400]; return 0.5 * Math.hypot(...s); }
+function radius() { const s = state.model?.outside || [400, 400, 400]; return 0.5 * Math.hypot(...s) * (1 + 0.6 * state.explode); }
 function distance() { return (radius() / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.05; }
 let flight = null;
 function flyTo(dir) { // the camera stays upright (orbit controls need y up)
@@ -349,7 +385,9 @@ canvas.addEventListener('pointermove', (e) => { if (!e.buttons) canvas.style.cur
 function slotAt(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hits = ray.intersectObject(world, true).filter((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  const hits = ray.intersectObject(world, true)
+    .filter((h) => !state.section.on || sectionPlane.distanceToPoint(h.point) >= 0)
+    .filter((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   if (!hits.length) return null;
   let wall = hits[0].object;
   while (wall && !wall.userData.face) wall = wall.parent;

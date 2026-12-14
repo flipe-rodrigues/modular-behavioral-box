@@ -19,6 +19,11 @@
     "pattern": 35.64,
     "note": "one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates; sizes from fasteners.json"
   },
+  "edges": {
+    "minRadius": 1,
+    "nutBearingRadius": 0.3,
+    "note": "no sharp corners to cut a finger: every corner that points into the material is rounded to minRadius (mm), or as much as a narrow feature allows; the two corners a joint nut bears on get nutBearingRadius, so the nut keeps its grip (see soften in geometry.js)"
+  },
   "slot": {
     "pitch": 75
   },

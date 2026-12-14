@@ -99,6 +99,22 @@
         </div>
         <button type="button" id="lidsBtn" aria-pressed="false" title="Hide lids and the modules on them">Hide lids</button>
       </div>
+      <div class="dock">
+        <label class="control">
+          <span>Explode</span>
+          <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+        </label>
+        <div class="control section-control">
+          <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>
+          <div class="btn-group small" role="group" aria-label="Section axis" id="axisGroup">
+            <button type="button" data-axis="x">X</button>
+            <button type="button" data-axis="y" class="active">Y</button>
+            <button type="button" data-axis="z">Z</button>
+          </div>
+          <input type="range" id="sectionPos" min="0" max="1" step="0.002" value="0.5" disabled aria-label="Section position">
+          <button type="button" id="flipBtn" class="small-btn" title="Flip the cut side" disabled>⇅</button>
+        </div>
+      </div>
       <div class="overlay" id="busy" hidden><div class="spinner" aria-hidden="true"></div><p>Building…</p></div>
       <p class="hint">Click a slot to place the selected module · drag to orbit · right-drag to pan · scroll to zoom</p>
     </section>

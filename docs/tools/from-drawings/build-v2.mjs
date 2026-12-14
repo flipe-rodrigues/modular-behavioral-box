@@ -94,7 +94,12 @@ const write = (node) => {
   if (node.translation) opts.translation = node.translation;
   if (node.mesh) {
     const m = node.mesh;
-    if (!geoCache.has(m.key)) geoCache.set(m.key, extrude(m.loops, m.depth));
+    if (!geoCache.has(m.key)) {
+      // nothing sharp enough to cut a finger (see edges in template.json)
+      const sharp = m.loops.flatMap((l, k) => G.sharpCorners(l, k > 0));
+      if (sharp.length) throw new Error(`${m.name}: ${sharp.length} sharp corner(s), e.g. at ${sharp[0].at.map((v) => v.toFixed(2))} (a Ø${2 * G.SAFE_RADIUS} mm disc stays ${sharp[0].gap.toFixed(2)} mm short of it)`);
+      geoCache.set(m.key, extrude(m.loops, m.depth));
+    }
     opts.mesh = scene.mesh(m.name, geoCache.get(m.key), m.material, m.id);
   }
   const idx = scene.node(node.name, opts);
