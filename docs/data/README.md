@@ -44,7 +44,7 @@ The slot pitch (75 mm), slot holes, module outlines and lid corners stay the sam
 
 | Piece | Layer | Material | Outline | Shared holes |
 |---|---|---|---|---|
-| `face` face disc | inner | white | Ø50.2 circle | none |
+| `face` face disc | inner | white | the inner slot hole's slug (cut in place) | none |
 | `spring` spring plate | middle | black | 67.6 mm plate with spring arms | 4 × `tap` |
 | `outer` outer plate | outer | clear | Ø55.8 circle | 4 × `snug` |
 | `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × `clearance` |
@@ -55,7 +55,8 @@ The four module screws sit on a 35.64 mm square. The module goes in at 26° and 
 **Wall.** The template also holds:
 - the slot hole of each layer;
 - the corners of each lid and of the hole it sits in;
-- the rules above for edges, joints and lid screws.
+- the rules above for edges, joints and lid screws;
+- the peek holes: Ø2 holes cut through the outer layer over each spring arm's tip when the module is locked (`wall.peek`). You see the black arm when it is locked, and the white inner layer when it is not. They are found from the spring plate and the slot holes, centred across the arm, with 0.27 mm to spare at the narrowest.
 
 A lid covers the inner (rows − 2) × (cols − 2) slots. Its outer layer has ears at the corners, screwed into the middle frame.
 
@@ -108,8 +109,12 @@ A piece may also replace its template `outline` or `holes`. The core modules do 
 
 ## Where the files came from
 
-The template and the five core modules were imported once from the two v2 PDFs by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script rebuilds everything from the data for 5 mm sheet and checks it against the drawings: every module piece, and every layer of the wall and lid, lands within 0.08 mm. It refuses to overwrite the files, because they are the source of truth now.
+The template and the five core modules were imported once from the two v2 PDFs by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script rebuilds everything from the data for 5 mm sheet and checks it against the drawings: every module piece, and every layer of the wall and lid, lands within 0.08 mm. It refuses to overwrite the files, because they are the source of truth now. The drawings have no peek holes, so the check leaves them out.
 
-Where the drawings disagree, the core modules keep what was drawn:
+Where the drawings disagree, the core modules keep what was drawn, with one exception:
 - **Spring plate:** blank and light use a 68.05 mm version; the others use 67.63 mm. They differ by up to 0.23 mm, mostly around the spring arms.
-- **Face disc:** perforated and speaker use Ø49.6; the others use Ø50.2.
+- **Face disc:** the drawings had Ø50.2, and Ø49.6 for perforated and speaker. After the first test coupon, every face disc is cut in place as the slug of the inner hole, so all of them follow the hole. The import check skips their outlines.
+
+**Test coupon results** (`v2/test-coupon/README.md`) are recorded in the template's `assembly` notes:
+- every module piece is cut in place;
+- the outer layer's engraving covers the whole cavity outside the opening, engraved a little deeper than the first try.

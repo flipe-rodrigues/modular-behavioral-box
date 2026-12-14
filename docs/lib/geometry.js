@@ -133,7 +133,8 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
   LAYERS.forEach((L, k) => {
     const a = cx + (k + 1) * T, b = cy + (k + 1) * T;
     const slot = L === W.joint.slotLayer ? { ...S.jointSlot, depth: W.joint.depth * T } : null;
-    const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).map((s) => slotHole(L, s));
+    const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(W.peek.diameter, [x + s.x, y + s.y])) : []);
+    const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
     frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
     if (L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     if (L === W.joint.headLayer) {
@@ -141,7 +142,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
       const am = cx + 2 * T, bm = cy + 2 * T, o = W.joint.headOffset * T; // middle layer half sizes; screw line
       for (const c of [[am / 2, -(cy + o)], [cx + o, bm / 2], [-am / 2, cy + o], [-(cx + o), -bm / 2]]) frameHoles.push(circle(S.holes.joint, c));
     }
-    const lidHoles = slots.filter((s) => s.lid && !plain.has(s.key)).map((s) => slotHole(L, s));
+    const lidHoles = slots.filter((s) => s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
     if (L === W.lid.screws.lid) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lidHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     out[L] = {
       frame: { outline: poly(pinwheel(a, b, T, r, slot)), holes: frameHoles },
@@ -149,6 +150,52 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
     };
   });
   return { layers: out, slots, inside: [cx, cy] };
+}
+
+/* ---------------------------------------------------------- peek holes */
+
+const insidePoly = ([x, y], l) => {
+  let c = false;
+  for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const [xi, yi] = l[i], [xj, yj] = l[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+const edgeDist = (p, l) => {
+  let d = Infinity;
+  for (let i = 0; i < l.length; i++) {
+    const a = l[i], b = l[(i + 1) % l.length], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+    d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+  }
+  return d;
+};
+
+// Peek holes: where each spring arm's tip sits when the module is locked, so the black arm
+// shows through the outer layer when locked, and the white inner layer when not. Polygons
+// are centred on the slot, module locked as drawn. For each arm (the plate's farthest point
+// in each quarter) it returns the point within `reach` mm of the tip that is farthest from
+// the arm's edges, the cavity wall and the outer opening, and that distance.
+export function peekPoints(spring, cavity, opening, reach = 4) {
+  const quarter = ([x, y]) => Math.floor((((Math.atan2(y, x) % TAU) + TAU) % TAU) / (TAU / 4)) % 4;
+  const tips = [0, 1, 2, 3].map((q) => spring.filter((p) => quarter(p) === q).reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a)));
+  const clear = (c) => (insidePoly(c, spring) && insidePoly(c, cavity) && !insidePoly(c, opening)
+    ? Math.min(edgeDist(c, spring), edgeDist(c, cavity), edgeDist(c, opening)) : -1);
+  return tips.map((t) => {
+    let best = { at: t, clearance: -1 };
+    const search = (c0, span, step) => {
+      for (let dx = -span; dx <= span + 1e-9; dx += step) for (let dy = -span; dy <= span + 1e-9; dy += step) {
+        const c = [c0[0] + dx, c0[1] + dy];
+        if (Math.hypot(c[0] - t[0], c[1] - t[1]) > reach) continue;
+        const v = clear(c);
+        if (v > best.clearance) best = { at: c, clearance: v };
+      }
+    };
+    search(t, reach, 0.1);
+    search(best.at, 0.1, 0.01);
+    return { at: best.at.map((v) => Math.round(v * 1000) / 1000), clearance: best.clearance };
+  });
 }
 
 /* ---------------------------------------------------------------- boxes */

@@ -32,6 +32,11 @@ export function extrude(loops, depth = T) {
   const v2 = (l) => l.map(([x, y]) => new THREE.Vector2(x, y));
   const tris = THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2));
   const pts = [outer, ...holes].flat();
+  // Crossing loops make the triangulation fill holes or leave gaps without any error: check
+  // that the triangles cover exactly the piece's area.
+  const want = withArea.reduce((s, { a }, k) => s + (k ? -Math.abs(a) : Math.abs(a)), 0);
+  const got = tris.reduce((s, [a, b, c]) => s + Math.abs((pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0])) / 2, 0);
+  if (Math.abs(got - want) > 1e-3 * want + 0.01) throw new Error(`triangulation covers ${got.toFixed(1)} mm², the piece is ${want.toFixed(1)} mm²: its outline or holes cross`);
   const pos = [], nrm = [], idx = [];
   const add = (x, y, z, nx, ny, nz) => { pos.push(x, y, z); nrm.push(nx, ny, nz); return pos.length / 3 - 1; };
   const top = pts.map(([x, y]) => add(x, y, depth, 0, 0, 1));

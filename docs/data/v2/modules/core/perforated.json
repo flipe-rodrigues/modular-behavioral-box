@@ -6,8 +6,6 @@
   "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
   "pieces": {
     "face": {
-      "outline": { "type": "circle", "d": 49.6, "at": [0, 0] },
-      "note": "differs from the template's face disc by up to 0.35 mm in the drawing",
       "features": [
         { "type": "circle", "d": 3, "at": [6.72, -10.81] },
         { "type": "circle", "d": 3.01, "at": [-10.81, -6.69] },

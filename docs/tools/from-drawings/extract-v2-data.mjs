@@ -164,8 +164,13 @@ function cornerOf(loop) {
   const inC = (p) => p[0] > lidHalf - 25 && p[1] > lidHalf - 25;
   let i0 = loop.findIndex((p) => !inC(p));
   const order = [...loop.slice(i0), ...loop.slice(0, i0)];
-  const run = order.filter(inC);
-  return R.simplify(run, 0.005).map(([x, y]) => [r2(x - lidHalf), r2(y - lidHalf)]);
+  // Simplifying treats the run as a ring and may start it anywhere. Start it right after the
+  // one big jump (across the corner box), or a corner that bulges out (the outer layer's screw
+  // ears) starts halfway round and the four corners join up crossing themselves.
+  let run = R.simplify(order.filter(inC), 0.005);
+  const jump = run.reduce((best, p, k) => { const q = run[(k + 1) % run.length]; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d > best.d ? { k, d } : best; }, { k: -1, d: 0 });
+  run = [...run.slice(jump.k + 1), ...run.slice(0, jump.k + 1)];
+  return run.map(([x, y]) => [r2(x - lidHalf), r2(y - lidHalf)]);
 }
 const onGrid = (h) => { const [x, y] = V.centre(h); return [Math.round(x / PITCH) * PITCH, Math.round(y / PITCH) * PITCH]; };
 const isSlotHole = (h) => { const [w, hh] = V.size(h); return w > 40 && w < 75 && hh > 40 && hh < 75; };
@@ -188,6 +193,36 @@ G.LAYERS.forEach((L, k) => {
   log(`wall ${L}: ${holes.length} slot holes alike within ${spread.toFixed(3)} mm (${wallData.slotHoles[L].length} points); lid corner ${wallData.lid[L].lid.length} points, hole corner ${wallData.lid[L].hole.length}`);
 });
 
+// Cut in place (decided after the first test coupon, 2026-12): every face disc is the slug
+// of the inner layer's slot hole, so its outline is that hole, whatever the drawing says.
+{
+  const fp = template.pieces.find((q) => q.id === 'face');
+  fp.outline = { type: 'polygon', points: wallData.slotHoles.inner };
+  fp.note = 'cut in place: the slug of the inner layer\'s slot hole (the drawings had Ø50.2, and Ø49.6 for perforated and speaker; the first test coupon fitted better cut in place)';
+  for (const m of Object.values(modules)) if (m.pieces.face) { delete m.pieces.face.outline; delete m.pieces.face.note; }
+  for (const n of NAMES) if (exceptions[n]) { delete exceptions[n].face; if (!Object.keys(exceptions[n]).length) delete exceptions[n]; }
+}
+
+// Peek holes (asked for after the first test coupon): small holes cut through the outer
+// layer over each spring arm's tip when locked, to see the black arm (locked) or the white
+// inner layer behind the empty cavity (not locked).
+{
+  const PEEK_D = 2;
+  const springOf = (piece) => G.toPolygon(G.featureShape(piece.outline, CTX), 0.005);
+  const sp = template.pieces.find((q) => q.id === 'spring');
+  const pts = G.peekPoints(springOf(sp), wallData.slotHoles.middle, wallData.slotHoles.outer);
+  const worst = Math.min(...pts.map((q) => q.clearance));
+  if (worst < PEEK_D / 2 + 0.2) throw new Error(`peek holes: only ${worst.toFixed(2)} mm from the arm's centre to its edge, too little for Ø${PEEK_D}`);
+  wallData.peek = { layer: 'outer', diameter: PEEK_D, at: pts.map((q) => q.at.map(r2)),
+    note: `cut through the outer layer over each spring arm's tip when locked: the black arm shows when locked, the white inner layer when not; centred across the arm (${worst.toFixed(2)} mm from its centre to the nearest edge of the arm, the cavity or the opening)` };
+  log(`peek holes: Ø${PEEK_D} at ${pts.map((q) => q.at.map((v) => v.toFixed(2)).join(',')).join(' / ')}; ${(worst - PEEK_D / 2).toFixed(2)} mm to spare around the hole (to the arm's edge, the cavity wall or the opening) at the narrowest`);
+  for (const [n, m] of Object.entries(modules)) if (m.pieces.spring?.outline) {
+    const other = G.peekPoints(springOf(m.pieces.spring), wallData.slotHoles.middle, wallData.slotHoles.outer);
+    const off = Math.max(...other.map((q, i) => Math.hypot(q.at[0] - pts[i].at[0], q.at[1] - pts[i].at[1])));
+    log(`  ${n}'s spring plate would put them up to ${off.toFixed(2)} mm away`);
+  }
+}
+
 /* ------------------------------------------------------------ the check */
 
 const tmpl = {
@@ -195,7 +230,11 @@ const tmpl = {
   frame: 'millimetres, y up, seen from outside the box, module locked',
   source: [MODULE_PDF, WALL_PDF],
   sheet: 'any thickness listed in fasteners.json; it sets the screw and every thickness-based size',
-  assembly: { cut: 'matte side up; no kerf compensation', layers: 'a wall\'s three layers (and a lid\'s) are bonded with acrylic solvent glue, aligned in a gluing jig', matte: 'matte faces toward the inside of the box' },
+  assembly: {
+    cut: 'matte side up; no kerf compensation',
+    inPlace: 'every module piece is cut in place in its wall layer: the face disc on the inner hole\'s line, the spring and outer plates inside their openings at the angle with most clearance (0.15–0.18 mm worked on the first test coupon); lids too',
+    engraving: 'inside face of the outer layer: all of the middle-layer cavity outside the outer opening, so the spring plate turns freely; the first coupon was engraved a little shallow (lock slightly stiff)',
+    layers: 'a wall\'s three layers (and a lid\'s) are bonded with acrylic solvent glue, aligned in a gluing jig', matte: 'matte faces toward the inside of the box' },
   screws: { pattern: r2(2 * SCREW_AT), note: 'one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates; sizes from fasteners.json' },
   slot: { pitch: PITCH },
   lock: { insertAngle: 26, lockedAngle: 0, turn: 'clockwise seen from outside', note: 'from the fit of the spring plate in the drawings; see coupon-v2.mjs' },
@@ -208,7 +247,8 @@ for (const name of NAMES) {
   for (const part of parts) {
     const row = part.id.startsWith('extra') ? PIECES.length + Number(part.id.slice(5)) - 1 : PIECES.findIndex((p) => p.id === part.id);
     const drawn = sheet[`${NAMES.indexOf(name)},${row}`];
-    const dOut = hausdorff(G.toPolygon(part.outline, 0.005), drawn.outline);
+    // face discs are cut in place now, so their outline is the hole's, not the drawing's
+    const dOut = part.id === 'face' ? 0 : hausdorff(G.toPolygon(part.outline, 0.005), drawn.outline);
     if (part.holes.length !== drawn.holes.length) throw new Error(`${name} ${part.name}: ${part.holes.length} holes rebuilt, ${drawn.holes.length} drawn`);
     let dHole = 0;
     for (const h of drawn.holes) {
@@ -226,7 +266,7 @@ log(`check, modules: every rebuilt piece is within ${worst.toFixed(3)} mm of the
 
 // walls: generate the 5 × 5 wall for 5 mm sheet and compare every layer with the drawing
 const WALL_TOL = 0.1; // the drawing's slot holes and corners are polylines at 0.035 mm resolution
-const gen = G.wallLayers(tmpl, CTX, N, N);
+const gen = G.wallLayers({ ...tmpl, wall: { ...tmpl.wall, peek: undefined } }, CTX, N, N); // the drawings have no peek holes
 let wworst = 0;
 const matchHoles = (what, made, drawn) => {
   if (made.length !== drawn.length) throw new Error(`${what}: ${made.length} holes generated, ${drawn.length} drawn`);

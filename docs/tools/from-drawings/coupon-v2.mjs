@@ -14,14 +14,15 @@
 //
 // The coupon: a 100 mm square of each wall layer around one slot, with M3 holes to clamp
 // the layers together, and one blank module cut in place in it:
-// - inner (white): Ø50 hole; the face disc is cut in place and shares the hole's line. An
-//   as-drawn Ø50.2 face disc is also cut beside the coupon, to compare the two fits;
+// - inner (white): Ø50 hole; the face disc is cut in place and shares the hole's line (the
+//   first coupon also cut an as-drawn Ø50.2 disc to compare: in place fitted better);
 // - middle (black): cavity, and the spring plate in place at the angle with most clearance;
-// - outer (clear): twisted opening, the outer plate in place, and an engraved area where the
-//   spring plate sweeps past while turning between its insertion and locked angles;
+// - outer (clear): twisted opening, the outer plate in place, an engraved area over the
+//   middle-layer cavity outside the opening, and peek holes over the spring arm tips (from
+//   docs/data/v2/template.json) to see whether the module is locked;
 // - back plates (any material).
 import { createRequire } from 'node:module';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as V from './vector.mjs';
@@ -119,13 +120,14 @@ log(`spring plate cut at ${best.d.toFixed(1)}°: smallest gap to the cavity ${be
 const outerGap = V.gap(outerPlate.outline, wall.outer);
 log(`outer plate: smallest gap to the opening ${outerGap.toFixed(2)} mm`);
 const faceCircle = V.asCircle(face.outline), holeCircle = V.asCircle(wall.inner);
-log(`face disc Ø${(2 * faceCircle.r).toFixed(2)} in a Ø${(2 * holeCircle.r).toFixed(2)} hole: cut in place on the hole's line (Ø${(2 * holeCircle.r).toFixed(2)} before kerf), plus one as drawn`);
+log(`face disc (drawn Ø${(2 * faceCircle.r).toFixed(2)}): cut in place on the Ø${(2 * holeCircle.r).toFixed(2)} hole's line`);
 
 /* ------------------------------------------------------------- engraving */
 
-// Area the spring plate sweeps between insertion and lock, inside the middle-layer cavity
-// (flexed arms stay inside it) and outside the outer opening (where the outer layer covers
-// the plate). Rasterised at 0.05 mm and traced back into outlines.
+// Where the outer layer covers the middle-layer cavity: the cavity minus the outer opening.
+// The spring plate sweeps most of this between insertion and lock; the rest (the slot between
+// each spring arm and the plate body never passes over it) is engraved too, so the engraving
+// is one closed shape per corner. Rasterised at 0.05 mm and traced back into outlines.
 function engraving() {
   const res = 0.05, half = COUPON / 2, W = Math.ceil(COUPON / res), H = W, ox = -half, oy = -half;
   const mask = new Uint8Array(W * H);
@@ -145,20 +147,36 @@ function engraving() {
       }
     }
   };
+  // for the log: how much of it the plate actually sweeps
   const [a, b] = [Math.min(insertDeg, lockDeg), Math.max(insertDeg, lockDeg)];
   for (let d = a; d <= b + 1e-9; d += 0.1) fill(V.turn(springC, d * DEG), 1);
   const sweep = mask.slice();
   mask.fill(0);
   fill(wall.middle, 1);
-  for (let i = 0; i < mask.length; i++) mask[i] &= sweep[i];
   fill(wall.outer, 0);
+  let all = 0, swept = 0;
+  for (let i = 0; i < mask.length; i++) { all += mask[i]; swept += mask[i] & sweep[i]; }
+  log(`engraving: cavity outside the opening ${(all * res * res).toFixed(0)} mm², of which the plate sweeps ${(swept * res * res).toFixed(0)} mm²`);
   const lab = Int32Array.from(mask);
   const loops = R.trace({ W, H, lab, ox, oy, res, faces: { 1: { bb: [0, 0, W - 1, H - 1] } } }, 1)
-    .map((l) => R.simplify(l, 0.02)).filter((l) => Math.abs(V.area(l)) > 0.05);
-  log(`engraving: ${loops.length} outline(s), ${loops.reduce((s, l) => s + V.area(l), 0).toFixed(0)} mm²`);
+    .map((l) => R.simplify(l, 0.02)).filter((l) => Math.abs(V.area(l)) > 1); // drop specks where the cavity and the opening almost touch
+  log(`engraving: ${loops.length} outline(s), ${loops.reduce((s, l) => s + V.area(l), 0).toFixed(0)} mm²: ${loops.map((l) => `${V.area(l).toFixed(1)} @ ${V.centre(l).map((v) => v.toFixed(1))}`).join(", ")}`);
   return loops;
 }
 const engrave = engraving();
+
+/* ------------------------------------------------------------ peek holes */
+
+// Cut through the outer layer over each spring arm's tip when locked; positions and size from
+// the template, so the coupon has the same holes as the walls.
+const PEEK = JSON.parse(readFileSync(resolve(REPO, 'docs/data/v2/template.json'), 'utf8')).wall.peek;
+const peekHoles = PEEK.at.map((c) => ({ c, r: PEEK.diameter / 2 }));
+{
+  const spare = Math.min(...PEEK.at.map((c) => (V.inside(c, spring.outline) ? V.gap([c], spring.outline) : -Infinity))) - PEEK.diameter / 2;
+  const inCavity = PEEK.at.every((c) => V.inside(c, wall.middle) && !V.inside(c, wall.outer) && V.gap([c], wall.middle) > PEEK.diameter / 2 && V.gap([c], wall.outer) > PEEK.diameter / 2);
+  if (!(spare > 0) || !inCavity) throw new Error('peek holes: not over the locked spring arms in this drawing');
+  log(`peek holes: Ø${PEEK.diameter} over the arm tips; with this spring plate ${spare.toFixed(2)} mm of arm beyond the hole at the narrowest`);
+}
 
 /* ---------------------------------------------------------------- sheets */
 
@@ -169,15 +187,14 @@ const placed = (p, d, dx = 0) => ({ outline: V.move(V.turn(p.outline, d * DEG), 
 // Inside-out cut order: module holes, module outline, wall opening, bolt holes, coupon edge.
 const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outline] : []), opening].map(shape).concat(bolts, [square(COUPON)]);
 
-const asDrawnFace = placed(face, 0, COUPON / 2 + MARGIN + V.size(face.outline)[0] / 2);
 const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p.outline)[0]; const q = placed(p, 0, x + w / 2); x += w + MARGIN; return q; }); })();
 const SHEETS = [
   { file: 'coupon-1-inner-white.pdf', title: 'Test coupon, inner layer (white acrylic, matte side up)',
-    items: [{ cut: [...couponCuts(wall.inner, null), ...asDrawnFace.holes.map(shape), shape(asDrawnFace.outline)] }] },
+    items: [{ cut: [...face.holes.map(shape), ...couponCuts(wall.inner, null)] }] }, // the hole's line is the disc's too
   { file: 'coupon-2-middle-black.pdf', title: 'Test coupon, middle layer (black acrylic, matte side up)',
     items: [{ cut: couponCuts(wall.middle, placed(spring, best.d)) }] },
   { file: 'coupon-3-outer-clear.pdf', title: 'Test coupon, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)',
-    items: [{ fill: engrave }, { cut: couponCuts(wall.outer, placed(outerPlate, 0)) }] },
+    items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
   { file: 'coupon-4-back-plates.pdf', title: 'Test coupon, module back plates (any 5 mm acrylic)',
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] },
 ];
