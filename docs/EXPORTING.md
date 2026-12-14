@@ -11,7 +11,7 @@ Both models in the viewer are rebuilt from the laser-cut drawings, with no CAD n
 | Model | Built from | Script | Writes |
 |---|---|---|---|
 | v1 | `v1-original/print/` and `v1-original/drawings/modules/` | `build-v1.mjs` | `docs/models/v1/box.glb` |
-| v2 | `v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf` and `v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf` | `build-v2.mjs` | `docs/models/v2/box.glb` |
+| v2 | walls: `v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf`; modules and layout: [`docs/data/v2/rat/`](data/v2/rat/) | `build-v2.mjs` | `docs/models/v2/box.glb` |
 
 To regenerate one after changing a drawing:
 
@@ -23,7 +23,7 @@ node build-v1.mjs   # or: node build-v2.mjs
 
 Each script extrudes every piece to 5 mm, assembles the box and its modules, and checks the fit: that the walls' stepped edges interlock at every corner, and (v2) that every module piece clears its slot in every wall and lid.
 
-The v2 drawings don't show how a module's pieces stack, so `build-v2.mjs` stacks them in drawing order (face disc, spring plate, outer plate, then the back plates). It builds the cube from the 5 × 5 wall (sheets 1–3 of the wall drawing) and leaves out the rectangular 7 × 5 wall on sheets 4–6. The spiral spring on the module sheet is left out, because the drawing doesn't show where it goes. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
+v2 modules are data, not drawings: a template plus each module's features, imported once from the module drawing (see [`data/README.md`](data/README.md)). Edit those files, not the PDF, to change a module. The drawings don't show how a module's pieces stack, so they stack in drawing order (face disc, spring plate, outer plate, then the back plates). The walls still come from the 5 × 5 wall drawing (sheets 1–3); the rectangular 7 × 5 wall on sheets 4–6 isn't used. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
 
 ## Route A: glTF Binary (`.glb`), if your SolidWorks has it
 
