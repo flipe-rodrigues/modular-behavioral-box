@@ -60,3 +60,40 @@ export function moduleParts(template, mod) {
   }
   return parts;
 }
+
+/* ---------------------------------------------------------------- boxes */
+
+export const BOX_SIZE = { min: 3, max: 7, default: 5 }; // slots per side
+export const PLAIN = 'plain'; // a slot with no module: the wall is left solid there
+
+// Slots across and down each wall, from the box size (wide × deep × tall), seen from outside.
+export function wallGrid(name, { wide, deep, tall }) {
+  switch (name) {
+    case 'front': case 'back': return { cols: wide, rows: tall };
+    case 'left': case 'right': return { cols: deep, rows: tall };
+    case 'top': case 'bottom': return { cols: wide, rows: deep };
+    default: throw new Error(`unknown wall: ${name}`);
+  }
+}
+
+// Checks a box file; returns a list of problems (empty if fine). `moduleIds` is the set of
+// modules that exist; "plain" is always allowed.
+export function checkBox(box, moduleIds) {
+  const problems = [];
+  const size = { wide: BOX_SIZE.default, deep: BOX_SIZE.default, tall: BOX_SIZE.default, ...(box.size || {}) };
+  for (const [k, v] of Object.entries(size)) {
+    if (!Number.isInteger(v) || v < BOX_SIZE.min || v > BOX_SIZE.max) problems.push(`size.${k} is ${v}: it must be a whole number from ${BOX_SIZE.min} to ${BOX_SIZE.max}`);
+  }
+  const known = (id) => id === PLAIN || moduleIds.has(id);
+  if (box.fill !== undefined && !known(box.fill)) problems.push(`fill "${box.fill}" is not a module`);
+  for (const [wall, slots] of Object.entries(box.walls || {})) {
+    let grid;
+    try { grid = wallGrid(wall, size); } catch (e) { problems.push(e.message); continue; }
+    for (const [key, id] of Object.entries(slots)) {
+      const m = /^(\d+),(\d+)$/.exec(key);
+      if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
+      if (!known(id)) problems.push(`${wall} slot "${key}": "${id}" is not a module`);
+    }
+  }
+  return problems;
+}

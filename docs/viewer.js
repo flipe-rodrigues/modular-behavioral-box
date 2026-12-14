@@ -392,31 +392,112 @@ function setupGround() {
 
 /* ---------------------------------------------------------------- explode */
 
+// Staged explode, every part moving only along its wall's normal (the wall node's local z),
+// so nothing slides sideways into its neighbours. One slider, three stages:
+//   A  walls move apart, each carrying everything on it;
+//   B  each wall's layers spread apart (the stack is stretched along the normal);
+//   C  modules pull out of their slots and their pieces spread apart.
+// A stage with nothing to do is skipped (one wall: no A; a module alone: only C), and the
+// slider is shared among the rest, modules getting the largest share.
+// Models without "wall-N" nodes fall back to moving parts out from the centre.
+const EXPLODE = {
+  wall: 0.25,       // A: walls move this share of the model's largest size
+  layer: 3,         // B: a gap of 3 thicknesses opens between layers
+  pullOut: 15,      // C: how far modules clear the stretched wall, mm
+  piece: 2,         // C: extra gap between a module's pieces, in thicknesses
+  share: { A: 1, B: 1, C: 1.5 },
+};
+const WALL_NODE = /^wall-\d+$/i;
+const MODULE_NODE = / module-\d+$/i;
+const ancestor = (obj, re) => { for (let o = obj; o && o !== state.model; o = o.parent) if (re.test(nameOf(o))) return o; return null; };
+
 function prepareExplode() {
+  state.model?.updateMatrixWorld(true);
   const box = modelBox(false);
   const center = box.getCenter(new THREE.Vector3());
-  const radius = box.getSize(new THREE.Vector3()).length() / 2;
-  for (const part of state.parts) {
+  const size = box.getSize(new THREE.Vector3());
+  const radius = size.length() / 2;
+  const centreOf = (o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  const info = state.parts.map((part) => {
     const obj = part.obj;
     obj.userData.basePosition = obj.position.clone();
-    const pc = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
-    // Move outwards in proportion to distance from the centre, plus a constant
-    // share so that thin stacked layers (5 mm apart) still pull clearly apart.
-    const d = pc.sub(center);
-    const len = d.length();
-    const worldDir = len > radius * 1e-4 ? d.multiplyScalar((len + radius * 0.3) / len) : d.set(0, 0, 0);
-    // Convert the world-space offset into the parent's local frame.
-    const inv = new THREE.Matrix3().setFromMatrix4(obj.parent.matrixWorld).invert();
-    obj.userData.explodeLocal = worldDir.applyMatrix3(inv);
+    obj.userData.toLocal = new THREE.Matrix3().setFromMatrix4(obj.parent.matrixWorld).invert();
+    const wall = ancestor(obj, WALL_NODE);
+    const mod = ancestor(obj, MODULE_NODE);
+    const c = centreOf(obj);
+    if (!wall) return { part: obj, c };
+    const n = new THREE.Vector3().setFromMatrixColumn(wall.matrixWorld, 2).normalize();
+    return { part: obj, c, wall, mod, n, p: c.dot(n) };
+  });
+  const walled = info.filter((i) => i.wall);
+  if (!walled.length) { // radial fallback
+    for (const i of info) {
+      const d = i.c.sub(center), len = d.length();
+      const dir = len > radius * 1e-4 ? d.multiplyScalar((len + radius * 0.3) / len) : d.set(0, 0, 0);
+      i.part.userData.explode = { dir, A: 1, B: 0, C: 0 };
+    }
+    state.explodeStages = [['A', 1.2]];
+    return;
   }
+  // per wall: where its stack starts and how thick its layers span; per module: where it starts
+  const wallBase = new Map(), wallSpan = new Map(), modBase = new Map();
+  for (const i of walled) {
+    wallBase.set(i.wall, Math.min(wallBase.get(i.wall) ?? Infinity, i.p));
+    if (!i.mod) wallSpan.set(i.wall, Math.max(wallSpan.get(i.wall) ?? -Infinity, i.p));
+    if (i.mod) modBase.set(i.mod, Math.min(modBase.get(i.mod) ?? Infinity, i.p));
+  }
+  const walls = new Set(walled.map((i) => i.wall));
+  const hasLayers = walled.some((i) => !i.mod);
+  const hasModules = walled.some((i) => i.mod);
+  const dWall = EXPLODE.wall * Math.max(size.x, size.y, size.z);
+  const L = EXPLODE.layer;
+  for (const i of info) {
+    if (!i.wall) { i.part.userData.explode = { dir: new THREE.Vector3(), A: 0, B: 0, C: 0 }; continue; }
+    const p0 = wallBase.get(i.wall);
+    const own = i.p - p0; // this part's height in its wall's stack (centres, from the inner layer)
+    // B stretches the stack: every height h becomes h × (1 + L), modules moving with their layers.
+    let C = 0;
+    if (i.mod) {
+      const mb = modBase.get(i.mod) - p0, inMod = i.p - modBase.get(i.mod);
+      if (hasLayers) {
+        // C lifts the module's first piece clear of the stretched wall, then spreads the rest.
+        const span = Math.max(0, (wallSpan.get(i.wall) ?? p0) - p0); // inner to outer layer centre
+        const clear = span * (1 + L) + span + EXPLODE.pullOut;
+        C = clear - mb * (1 + L) + EXPLODE.piece * inMod;
+      } else {
+        C = (L + EXPLODE.piece) * inMod; // a module on its own: only spread its pieces
+      }
+    }
+    i.part.userData.explode = { dir: i.n, A: dWall, B: hasLayers ? L * own : 0, C };
+  }
+  const stages = [];
+  if (walls.size > 1) stages.push(['A', EXPLODE.share.A]);
+  if (hasLayers) stages.push(['B', EXPLODE.share.B]);
+  if (hasModules) stages.push(['C', EXPLODE.share.C]);
+  state.explodeStages = stages;
+}
+
+// How far along each stage the slider is, 0–1, eased.
+function stageProgress(t) {
+  const out = { A: 0, B: 0, C: 0 };
+  const total = (state.explodeStages || []).reduce((s, [, w]) => s + w, 0) || 1;
+  let at = 0;
+  for (const [k, w] of state.explodeStages || []) {
+    const u = Math.min(1, Math.max(0, (t * total - at) / w));
+    out[k] = u * u * (3 - 2 * u);
+    at += w;
+  }
+  return out;
 }
 
 function applyExplode() {
-  const k = state.explode * 1.2;
+  const s = stageProgress(state.explode);
   for (const part of state.parts) {
-    const { basePosition, explodeLocal } = part.obj.userData;
-    if (!basePosition) continue;
-    part.obj.position.copy(basePosition).addScaledVector(explodeLocal, k);
+    const { basePosition, explode, toLocal } = part.obj.userData;
+    if (!basePosition || !explode) continue;
+    const dist = s.A * explode.A + s.B * explode.B + s.C * explode.C;
+    const local = explode.dir.clone().multiplyScalar(dist).applyMatrix3(toLocal);
+    part.obj.position.copy(basePosition).add(local);
   }
   state.model?.updateMatrixWorld(true);
   updateDims();

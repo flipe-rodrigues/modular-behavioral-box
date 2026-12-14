@@ -183,8 +183,8 @@ export class Scene {
   node(name, opts = {}) { this.nodes.push({ name, ...opts }); return this.nodes.length - 1; }
   child(parent, idx) { (this.nodes[parent].children ||= []).push(idx); return idx; }
   add(parent, name, opts) { return this.child(parent, this.node(name, opts)); }
-  mesh(name, geo, mat) {
-    const key = `${name}|${mat}`;
+  mesh(name, geo, mat, id = name) { // id: tells apart meshes that share a name
+    const key = `${id}|${mat}`;
     if (!this.meshIndex.has(key)) { this.meshes.push({ name, geo, mat: this.matKeys.indexOf(mat) }); this.meshIndex.set(key, this.meshes.length - 1); }
     return this.meshIndex.get(key);
   }

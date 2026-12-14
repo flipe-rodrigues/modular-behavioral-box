@@ -68,8 +68,6 @@ const G = await import(pathToFileURL(resolve(REPO, 'docs/lib/geometry.js')));
 const readJSON = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const template = readJSON(`${DATA}/template.json`);
 const BOX = readJSON(process.env.BOX || `${DATA}/boxes/example.json`);
-const { wide, deep, tall } = BOX.size;
-if (wide !== 5 || deep !== 5 || tall !== 5) throw new Error(`box is ${wide} × ${deep} × ${tall}: only 5 × 5 × 5 can be built until the walls are generated from data`);
 const NAME_BY_LAYER = { inner: 'inner layer', middle: 'middle layer', outer: 'outer layer' };
 const modules = {};
 for (const dir of ['core', 'community']) {
@@ -84,7 +82,12 @@ for (const dir of ['core', 'community']) {
   }
 }
 log(`modules: ${Object.entries(modules).map(([k, v]) => `${k} (${v.length} pieces)`).join(', ')}`);
-for (const t of new Set([BOX.fill, ...Object.values(BOX.walls).flatMap(Object.values)])) if (!modules[t]) throw new Error(`the box uses a module that doesn't exist: "${t}"`);
+{
+  const problems = G.checkBox(BOX, new Set(Object.keys(modules)));
+  if (problems.length) throw new Error(`box file:\n  ${problems.join('\n  ')}`);
+  const { wide, deep, tall } = BOX.size;
+  if (wide !== 5 || deep !== 5 || tall !== 5) throw new Error(`box is ${wide} × ${deep} × ${tall}: only 5 × 5 × 5 can be built until the walls are generated from data`);
+}
 
 // Fit check: every locking piece, at the locked angle, against wall and lid material in
 // every slot (sampled every 0.2 mm). The spring arms press slightly on the cavity when
@@ -120,26 +123,38 @@ const geoCache = new Map();
 const geo = (key, loops) => { if (!geoCache.has(key)) geoCache.set(key, extrude(loops)); return geoCache.get(key); };
 
 // Layout from the box file: per wall, "row,col" from the top-left slot as seen from outside.
+// A "plain" slot gets no module, and every wall layer is left solid there (its slot hole is
+// dropped), so walls with plain slots get their own meshes.
 const LAYOUT = BOX.walls;
+const solid = (loops, plain) => loops.filter((l, i) => i === 0 || !plain.some(([x, y]) => R.pointInPoly([x, y], l)));
+const plainKey = (plain) => plain.map(([x, y]) => `${x},${y}`).join(';');
 const counters = {};
+let plainWalls = 0, plainSlots = 0;
 const root = scene.node('v2 box');
 FACES.forEach((f, fi) => {
   const { U, W, N } = basis(f, best.ks[fi], best.mirror);
   const h = H;
   const wn = scene.add(root, `wall-${fi + 1}`, Scene.faceTransform(U, W, N));
-  LAYERS.forEach((L, li) => scene.add(wn, `wall ${L} layer`, { mesh: scene.mesh(`wall ${L} layer`, geo(`wall|${L}`, WALL[L].loops), L), translation: [0, 0, h + T * li] }));
-  const lid = scene.add(wn, 'lid');
-  LAYERS.forEach((L, li) => scene.add(lid, `lid ${L} layer`, { mesh: scene.mesh(`lid ${L} layer`, geo(`lid|${L}`, WALL[L].lidLoops), L), translation: [0, 0, h + T * li] }));
-  for (const s of slotList(5)) {
+  const slots = slotList(5).map((s) => {
     // which slot this is as seen from outside, whatever way round the wall was fitted
     const P = U.clone().multiplyScalar(s.x).addScaledVector(W, s.y);
     const key = `${Math.round((2 * PITCH - P.dot(f.W)) / PITCH)},${Math.round((P.dot(f.U) + 2 * PITCH) / PITCH)}`;
-    const type = (LAYOUT[f.name] || {})[key] || BOX.fill;
+    return { ...s, type: (LAYOUT[f.name] || {})[key] || BOX.fill };
+  });
+  const plain = slots.filter((s) => s.type === G.PLAIN).map((s) => [s.x, s.y]);
+  const pk = plainKey(plain), tag = pk ? ` (${plain.length} plain)` : '';
+  if (pk) { plainWalls++; plainSlots += plain.length; }
+  LAYERS.forEach((L, li) => scene.add(wn, `wall ${L} layer`, { mesh: scene.mesh(`wall ${L} layer${tag}`, geo(`wall|${L}|${pk}`, solid(WALL[L].loops, plain)), L, `wall ${L}|${pk}`), translation: [0, 0, h + T * li] }));
+  const lid = scene.add(wn, 'lid');
+  LAYERS.forEach((L, li) => scene.add(lid, `lid ${L} layer`, { mesh: scene.mesh(`lid ${L} layer${tag}`, geo(`lid|${L}|${pk}`, solid(WALL[L].lidLoops, plain)), L, `lid ${L}|${pk}`), translation: [0, 0, h + T * li] }));
+  for (const s of slots) {
+    const type = s.type;
+    if (type === G.PLAIN) continue;
     counters[type] = (counters[type] || 0) + 1;
     const sn = scene.add(s.lid ? lid : wn, `${type} module-${counters[type]}`, { translation: [s.x, s.y, 0] });
     for (const p of modules[type]) scene.add(sn, `${type} module ${p.name}`, { mesh: scene.mesh(`${type} module ${p.name}`, geo(`${type}|${p.name}`, p.loops), p.layer), translation: [0, 0, h + p.z] });
   }
 });
-log('modules placed', JSON.stringify(counters));
+log('modules placed', JSON.stringify(counters), plainSlots ? `, ${plainSlots} plain slots on ${plainWalls} walls` : '');
 
 scene.write(OUT, root, 'v2 box', 'modular-behavioral-box v2 rebuild from laser-cut drawings');

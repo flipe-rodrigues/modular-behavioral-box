@@ -11,6 +11,11 @@
   "sheet": {
     "thickness": 5
   },
+  "assembly": {
+    "cut": "matte side up; no kerf compensation",
+    "layers": "a wall's three layers (and a lid's) are bonded with acrylic solvent glue, aligned in a gluing jig",
+    "matte": "matte faces toward the inside of the box"
+  },
   "screws": {
     "size": "M3",
     "pattern": 35.64,

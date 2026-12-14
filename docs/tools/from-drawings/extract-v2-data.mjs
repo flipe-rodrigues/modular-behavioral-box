@@ -140,6 +140,7 @@ const tmpl = {
   frame: 'millimetres, y up, seen from outside the box, module locked',
   source: [MODULE_PDF, WALL_PDF],
   sheet: { thickness: 5 },
+  assembly: { cut: 'matte side up; no kerf compensation', layers: 'a wall\'s three layers (and a lid\'s) are bonded with acrylic solvent glue, aligned in a gluing jig', matte: 'matte faces toward the inside of the box' },
   screws: { size: 'M3', pattern: r2(2 * SCREW_AT), note: 'one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates' },
   slot: { pitch: 75 },
   lock: { insertAngle: 26, lockedAngle: 0, turn: 'clockwise seen from outside', note: 'from the fit of the spring plate in the drawings; see coupon-v2.mjs' },

@@ -17,6 +17,7 @@ data/v2/
 - Millimetres, y up.
 - Every shape is seen **from outside the box**, with the module **locked**. Cut files are mirrored from this view, because sheets are cut matte side up and the matte side faces into the box.
 - A module's pieces stack from the inside of the box out, one sheet thickness each, in the template's order.
+- Sheets are cut matte side up with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig; module pieces are screwed together.
 
 ## Template (`template.json`)
 
@@ -71,8 +72,10 @@ A piece may also replace its template `outline` or `holes`. The core modules do 
 }
 ```
 
-- `size` gives the number of slots across, front to back and up. All default to 5.
-- Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Empty slots get `fill`.
+- `size` gives the number of slots across (`wide`), front to back (`deep`) and up (`tall`): whole numbers from 3 to 7, all 5 by default. Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
+- Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Slots not listed get `fill`.
+- **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. Use it when the setup is settled. `"fill": "plain"` makes every slot not listed plain.
+- [`geometry.js`](../lib/geometry.js) `checkBox` checks a box file (sizes, slot positions, module names), and the build refuses a box that fails it.
 - For now only 5 × 5 × 5 builds, because the walls still come from the drawing. Building walls from data comes next, and that is what makes `size` adjustable.
 
 ## Variants (`variants.json`)
