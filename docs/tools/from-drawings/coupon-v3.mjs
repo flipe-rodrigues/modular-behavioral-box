@@ -199,17 +199,18 @@ function gripSheets() {
   const piece = (id) => { const p = parts.find((q) => q.id === id); return { outline: p.outline, holes: p.holes }; };
   const layers = {
     spring: { file: 'grip-2-middle-black.pdf', layer: 'middle (black acrylic', opening: wall.middle, at: best.d, items: (pl) => [{ cut: couponCuts(wall.middle, pl) }] },
-    outer: { file: 'grip-3-outer-clear.pdf', layer: 'outer (clear acrylic', opening: wall.outer, at: 0, items: (pl) => [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, pl)] }] },
+    // the module's cross is a + when locked; the same plate turned 45° (an X) to compare
+    outer: { file: 'grip-3-outer-clear.pdf', also: [{ file: 'grip-3-outer-clear-x.pdf', turn: 45, what: 'turned 45° (an X when locked)' }], layer: 'outer (clear acrylic', opening: wall.outer, at: 0, items: (pl) => [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, pl)] }] },
   };
   const ids = Object.keys(layers).filter((id) => grip.pieces[id] && JSON.stringify(grip.pieces[id]) !== JSON.stringify(blank.pieces[id]));
-  return ids.map((id) => {
-    const L = layers[id], pl = placed(piece(id), L.at);
+  return ids.flatMap((id) => [{ ...layers[id], turn: 0, what: 'as in the module (a + when locked)' }, ...(layers[id].also || []).map((v) => ({ ...layers[id], ...v }))].map((L) => {
+    const pl = placed(piece(id), L.at + L.turn);
     const sharp = [pl.outline, ...pl.holes].flatMap((l, k) => G.sharpCorners(l, k > 0));
     if (sharp.length) throw new Error(`hand grip ${id} plate: ${sharp.length} sharp corner(s)`);
     if (!pl.outline.every((q) => V.inside(q, L.opening))) throw new Error(`hand grip ${id} plate: does not fit inside the opening`);
-    log(`hand grip: ${id} plate cut in place in its own ${L.file.split('-')[2]} layer, ${V.gap(pl.outline, L.opening).toFixed(2)} mm from the opening at the closest point`);
-    return { file: L.file, title: `Hand-grip test coupon, ${THICKNESS} mm sheet, ${L.layer}, matte side up), with the grip's ${id} plate cut in place`, items: L.items(pl) };
-  });
+    log(`hand grip: ${id} plate ${L.what}, cut in place in ${L.file}, ${V.gap(pl.outline, L.opening).toFixed(2)} mm from the opening at the closest point`);
+    return { file: L.file, title: `Hand-grip test coupon, ${THICKNESS} mm sheet, ${L.layer}, matte side up), with the grip's ${id} plate ${L.what} cut in place`, items: L.items(pl) };
+  }));
 }
 
 const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
@@ -238,17 +239,16 @@ for (const s of SHEETS) {
   sx += w + 10;
 }
 // Every layer on one piece, for testing on scraps of any one acrylic: the sheets above as they are
-// (each with its own margin, cut order and engraving) in a 2 × 2 grid, inner and middle on top,
-// outer and the hand grip's plate below. The PDF page is the piece's size.
+// (each with its own margin, cut order and engraving) in a grid, two or three to a row, in file order. The PDF page is the piece's size.
 {
   const cells = laid.filter((x) => !x.file.startsWith('coupon-4'));
-  const cols = 2, rows = Math.ceil(cells.length / cols);
-  const colW = [0, 1].map((c) => Math.max(0, ...cells.filter((_, i) => i % cols === c).map((x) => x.w)));
+  const cols = cells.length > 4 ? 3 : 2, rows = Math.ceil(cells.length / cols);
+  const colW = Array.from({ length: cols }, (_, c) => Math.max(0, ...cells.filter((_, i) => i % cols === c).map((x) => x.w)));
   const rowH = Array.from({ length: rows }, (_, r) => Math.max(...cells.filter((_, i) => Math.floor(i / cols) === r).map((x) => x.h)));
-  const W = colW[0] + colW[1], H = rowH.reduce((a, b) => a + b, 0);
+  const W = colW.reduce((a, b) => a + b, 0), H = rowH.reduce((a, b) => a + b, 0);
   const items = cells.flatMap((x, i) => {
     const c = i % cols, r = Math.floor(i / cols);
-    const dx = c ? colW[0] : 0, dy = H - rowH.slice(0, r + 1).reduce((a, b) => a + b, 0) + (rowH[r] - x.h); // top-aligned in its row
+    const dx = colW.slice(0, c).reduce((a, b) => a + b, 0), dy = H - rowH.slice(0, r + 1).reduce((a, b) => a + b, 0) + (rowH[r] - x.h); // top-aligned in its row
     const mv = (g) => (g.r ? { c: [g.c[0] + dx, g.c[1] + dy], r: g.r } : V.move(g, dx, dy));
     return x.items.map((it) => Object.fromEntries(Object.entries(it).map(([k, gs]) => [k, gs.map(mv)])));
   });
