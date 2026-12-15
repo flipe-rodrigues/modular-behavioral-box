@@ -17,7 +17,7 @@
   },
   "screws": {
     "pattern": 35.64,
-    "note": "one screw per corner: threads into the spring plate, snug in the outer plate, clearance in the back plates; sizes from fasteners.json"
+    "note": "the module screw pattern: one screw per corner of this square, threading into the spring plate, snug in the outer plate, clearance in the back plates (sizes from fasteners.json). Only modules with back plates need them (to clamp the back plates and what they hold); they list them as screw holes of their own. The covers are glued and have none"
   },
   "edges": {
     "minRadius": 1,
@@ -484,28 +484,7 @@
           [-33.81, -16.65]
         ]
       },
-      "holes": [
-        {
-          "type": "screw",
-          "fit": "tap",
-          "at": [17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "tap",
-          "at": [-17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "tap",
-          "at": [-17.82, -17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "tap",
-          "at": [17.82, -17.82]
-        }
-      ],
+      "holes": [],
       "usedBy": [
         "poke",
         "blank",
@@ -520,28 +499,7 @@
       "layer": "outer",
       "material": "clear",
       "outline": { "type": "circle", "d": 55.8, "at": [0, 0] },
-      "holes": [
-        {
-          "type": "screw",
-          "fit": "snug",
-          "at": [17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "snug",
-          "at": [-17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "snug",
-          "at": [-17.82, -17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "snug",
-          "at": [17.82, -17.82]
-        }
-      ],
+      "holes": [],
       "usedBy": [
         "poke",
         "blank",
@@ -816,28 +774,7 @@
           [-21.48, -17.78]
         ]
       },
-      "holes": [
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [-17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [-17.82, -17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [17.82, -17.82]
-        }
-      ],
+      "holes": [],
       "usedBy": [
         "poke",
         "blank",
@@ -1071,28 +1008,7 @@
           [-20.41, 20.41]
         ]
       },
-      "holes": [
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [-17.82, 17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [-17.82, -17.82]
-        },
-        {
-          "type": "screw",
-          "fit": "clearance",
-          "at": [17.82, -17.82]
-        }
-      ],
+      "holes": [],
       "usedBy": [
         "poke",
         "blank"

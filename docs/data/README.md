@@ -37,8 +37,8 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 | | 5 mm, rat | 3 mm, mouse |
 |---|---|---|
 | Joint screw hole to the outer layer's edge (set in thicknesses, not scaled) | 1.00 mm | 0.50 mm |
-| Back plate 1, clearance holes to the edge (modules that keep back plates) | 0.93 mm | 0.37 mm |
-| Outer plate, snug holes to the edge | 1.19 mm | 0.61 mm |
+| Back plate 1, clearance holes to the edge (modules with back plates) | 0.93 mm | 0.37 mm |
+| Outer plate, snug holes to the edge (modules with back plates) | 1.19 mm | 0.61 mm |
 | Spring plate cut in place: smallest gap to the cavity | 0.17 mm | 0.08 mm |
 | Outer plate cut in place: smallest gap to the opening | 0.14 mm | 0.06 mm |
 | Spring arm flex when locked | 0.06 mm | 0.03 mm |
@@ -48,14 +48,14 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 - Millimetres, y up.
 - Every shape is seen **from outside the box**, with the module **locked**. Cut files are mirrored from this view, because sheets are cut matte side up and the matte side faces into the box.
 - A module's pieces stack from the inside of the box out, one sheet thickness each, in the template's order.
-- Sheets are cut with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig. Module pieces are screwed together.
+- Sheets are cut with no kerf compensation. A wall's three layers, and a lid's, are bonded with acrylic solvent glue in a gluing jig. Module pieces are glued like the walls; modules with back plates also screw them on.
 - **No sharp corners,** so nobody cuts a finger while assembling. Every corner that points into the material is rounded to `edges.minRadius` in the template (1 mm), or as much as a narrow feature allows. The two corners of each wall joint slot that the nut bears on get only `edges.nutBearingRadius` (0.3 mm), so the nut keeps its grip. The rounding (`soften` in `geometry.js`) only removes material, so fits can only get looser. The data keeps the corners as drawn; the rounding happens when pieces are generated. The model build and the coupon script both refuse any piece with a corner that a Ø0.6 mm disc can't reach (`sharpCorners`).
 
 ## Template (`template.json`)
 
 **Module pieces.** These make a module fit and lock, and a module can't change them:
 
-| Piece | Layer | Material | Outline | Shared holes |
+| Piece | Layer | Material | Outline | Module screws (only with back plates) |
 |---|---|---|---|---|
 | `face` face disc | inner | white | the inner slot hole's slug (cut in place) | none |
 | `spring` spring plate | middle | black | 67.6 mm plate with spring arms | 4 × `tap` |
@@ -63,9 +63,9 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 | `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × `clearance` |
 | `back2` back plate 2 | behind the wall | any | 45 mm plate | 4 × `clearance` |
 
-Only the first three are required. The v3 covers (`blank`, `grip`) have no back plates: three layers, nothing behind the wall to grab. They are turned instead by a **key socket** (`blank`: a `key` feature, a hexagon for the sheet's hex key, 5 mm across flats on 5 mm sheet and 3 mm on 3 mm, through the spring and outer plates) or by hand (`grip`: the same plates, but its clear outer plate is a cross, four 10 mm arms over the screws with finger notches between them down to a 16 mm hub, every corner rounded; a module can replace a piece's outline like this, as long as it keeps the template's holes). Their spring plates have no central hole, so the face disc is glued to the spring plate over most of its area, about 1,940 mm², against 370 mm² for the v2 blank's Ø45 hole. The grip's outer plate keeps 1,285 of the blank's 2,445 mm², so the box is lighter too.
+Only the first three are required. The v3 covers (`blank`, `grip`) have no back plates and no screws: three glued layers, nothing behind the wall to grab. They are turned instead by a **key socket** (`blank`: a `key` feature, a hexagon for the sheet's hex key, 5 mm across flats on 5 mm sheet and 3 mm on 3 mm, through the spring and outer plates) or by hand (`grip`: the same plates, but its clear outer plate is a cross, four 10 mm arms that are square to the wall when locked (a +, so a cross that isn't is not locked) with finger notches on the diagonals down to a 16 mm hub, every corner rounded; a module can replace a piece's outline like this, as long as it keeps the template's holes). Their spring plates have no central hole, so the face disc is glued to the spring plate over most of its area, about 1,940 mm², against 370 mm² for the v2 blank's Ø45 hole. The grip's outer plate keeps 1,285 of the blank's 2,445 mm², so the box is lighter too.
 
-The four module screws sit on a 35.64 mm square. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
+The template's pieces have no holes of their own. The four module screws (`screws.pattern`, a 35.64 mm square) are only for modules with back plates, which they clamp on along with whatever the back plates hold: Nose poke, Light, Perforated and Speaker list them as the fixed `holes` of their spring, outer and back plates. The covers are glued and have none. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
 
 **Wall.** The template also holds:
 - the slot hole of each layer;

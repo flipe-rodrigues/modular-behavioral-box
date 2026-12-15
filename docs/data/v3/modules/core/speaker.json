@@ -16,11 +16,23 @@
       ]
     },
     "spring": {
+      "holes": [
+        { "type": "screw", "fit": "tap", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "tap", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "tap", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "tap", "at": [17.82, -17.82] }
+      ],
       "features": [
         { "type": "circle", "d": 44.99, "at": [0, 0] }
       ]
     },
     "outer": {
+      "holes": [
+        { "type": "screw", "fit": "snug", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "snug", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "snug", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "snug", "at": [17.82, -17.82] }
+      ],
       "features": [
         {
           "type": "polygon",
@@ -84,6 +96,12 @@
       ]
     },
     "back1": {
+      "holes": [
+        { "type": "screw", "fit": "clearance", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "clearance", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "clearance", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "clearance", "at": [17.82, -17.82] }
+      ],
       "features": [
         { "type": "circle", "d": 33.6, "at": [0, 0] }
       ]

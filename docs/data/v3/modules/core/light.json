@@ -349,16 +349,34 @@
         ]
       },
       "note": "differs from the template's spring plate by up to 0.23 mm in the drawing",
+      "holes": [
+        { "type": "screw", "fit": "tap", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "tap", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "tap", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "tap", "at": [17.82, -17.82] }
+      ],
       "features": [
         { "type": "circle", "d": 45, "at": [0, 0] }
       ]
     },
     "outer": {
+      "holes": [
+        { "type": "screw", "fit": "snug", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "snug", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "snug", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "snug", "at": [17.82, -17.82] }
+      ],
       "features": [
         { "type": "circle", "d": 33.6, "at": [0, 0] }
       ]
     },
     "back1": {
+      "holes": [
+        { "type": "screw", "fit": "clearance", "at": [17.82, 17.82] },
+        { "type": "screw", "fit": "clearance", "at": [-17.82, 17.82] },
+        { "type": "screw", "fit": "clearance", "at": [-17.82, -17.82] },
+        { "type": "screw", "fit": "clearance", "at": [17.82, -17.82] }
+      ],
       "features": [
         { "type": "circle", "d": 33.6, "at": [0, 0] }
       ]
