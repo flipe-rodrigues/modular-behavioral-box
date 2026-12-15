@@ -179,28 +179,27 @@ const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outli
   log(`edges: a Ø${2 * G.SAFE_RADIUS} mm disc reaches every corner (none sharp)`);
 }
 const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p.outline)[0]; const q = placed(p, 0, x + w / 2); x += w + MARGIN; return q; }); })();
-// The outer layer is cut with the hand grip's cross in place (an X when locked); the blank's plain
-// outer plate only on a sheet the grip doesn't fit.
-const GRIP = gripSheets(), gripOuter = GRIP.some((x) => x.file.startsWith('coupon-3'));
+// The coupon's module is the hand grip: each layer where its plate differs from the blank's (the
+// spring plate's glue holes, the outer plate's cross) is cut with the grip's plate in place instead;
+// the blank's plates only on a sheet the grip doesn't fit.
+const GRIP = gripSheets();
 const SHEETS = [
   { file: 'coupon-1-inner-white.pdf', title: `Test coupon, ${THICKNESS} mm sheet, inner layer (white acrylic, matte side up)`,
     items: [{ cut: [...face.holes.map(shape), ...couponCuts(wall.inner, null)] }] }, // the hole's line is the disc's too
   { file: 'coupon-2-middle-black.pdf', title: `Test coupon, ${THICKNESS} mm sheet, middle layer (black acrylic, matte side up)`,
     items: [{ cut: couponCuts(wall.middle, placed(spring, best.d)) }] },
-  ...(gripOuter ? [] : [{ file: 'coupon-3-outer-clear.pdf', title: `Test coupon, ${THICKNESS} mm sheet, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)`,
-    items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] }]),
+  { file: 'coupon-3-outer-clear.pdf', title: `Test coupon, ${THICKNESS} mm sheet, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)`,
+    items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
   ...(backs.length ? [{ file: 'coupon-4-back-plates.pdf', title: `Test coupon, module back plates (any ${THICKNESS} mm acrylic)`,
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] }] : []),
-  // the hand grip: each layer where its plate differs from the blank's, with the grip's plate cut in place
-  ...GRIP,
-];
+].map((x) => GRIP.find((y) => y.file === x.file) || x);
 function gripSheets() {
   const grip = json('modules/core/grip.json');
   if (G.checkModule(json('template.json'), grip, ctx).some((x) => x.level === 'error')) { log('hand grip: does not fit this sheet; no grip layers'); return []; }
   const parts = G.moduleParts(template, grip, ctx).map((p) => ({ id: p.id, outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
   const piece = (id) => { const p = parts.find((q) => q.id === id); return { outline: p.outline, holes: p.holes }; };
   const layers = {
-    spring: { file: 'coupon-2-middle-black-grip.pdf', layer: 'middle (black acrylic', opening: wall.middle, at: best.d, items: (pl) => [{ cut: couponCuts(wall.middle, pl) }] },
+    spring: { file: 'coupon-2-middle-black.pdf', layer: 'middle (black acrylic', opening: wall.middle, at: best.d, items: (pl) => [{ cut: couponCuts(wall.middle, pl) }] },
     outer: { file: 'coupon-3-outer-clear.pdf', turns: true, layer: 'outer (clear acrylic', opening: wall.outer, at: 0, items: (pl) => [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, pl)] }] },
   };
   const ids = Object.keys(layers).filter((id) => grip.pieces[id] && JSON.stringify(grip.pieces[id]) !== JSON.stringify(blank.pieces[id]));
