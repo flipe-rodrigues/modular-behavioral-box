@@ -40,7 +40,7 @@ Jump straight to a model:
 
 - **v1** is the original box: six walls, each a 5 × 5 grid of module slots, joined with M3 screws and nuts. The modules are held by twist-locks. The laser-cut drawings and print-ready PDFs are what the assembly steps below use, and the 3D viewer's model is built directly from them.
 - **v2** is a redesign, modelled in SolidWorks. It is still a cube of six 5 × 5 walls, but every wall has a removable lid over its middle 3 × 3 slots, and replaces the four twist-locks per module with round modules that lock with a spring plate and a twist. Frozen as uploaded (the drawings and SolidWorks files in [`v2/`](v2/)).
-- **v3** is v2 turned into data and developed from there; the box and module editors work on v3 only. It comes in two sizes from the same files: for rats, from 5 mm acrylic with M3 screws; for mice, from 3 mm acrylic with M2 screws, at 3/5 the size. Every corner is rounded, peek holes show whether a module is locked, and modules have three layers: the cover is turned with a hex key, or, to try, by hand: the hand grip's clear outer plate is a cross with finger notches. Test coupons are in [`v3/test-coupon/`](v3/test-coupon/).
+- **v3** is v2 turned into data and developed from there; the box and module editors work on v3 only. It comes in two sizes from the same files: for rats, from 5 mm acrylic with M3 screws; for mice, from 3 mm acrylic with M2 screws, at 3/5 the size. Every corner is rounded, peek holes show whether a module is locked, and modules have three layers: the cover is turned with a hex key, or, to try, by hand: the hand grip's clear outer plate is an X-shaped cross with finger notches, whose tips stop it at the lock. Test coupons are in [`v3/test-coupon/`](v3/test-coupon/).
 
 <!--
 ## Project structure
