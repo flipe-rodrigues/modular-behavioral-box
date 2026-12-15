@@ -1,6 +1,6 @@
-// Module editor for the v2 box: add holes to a module's pieces (face disc, spring plate, outer
+// Module editor for the v3 box: add holes to a module's pieces (face disc, spring plate, outer
 // plate, back plates) on a 2D drawing of each piece, with live checks and a 3D preview, then
-// save the module file (docs/data/v2/modules/*/*.json).
+// save the module file (docs/data/v3/modules/*/*.json).
 //
 // A module can only add holes ("features") to the template's pieces, so it can't change how it
 // fits in its slot or locks. The checks are checkModule in lib/geometry.js, the same ones the
@@ -14,8 +14,8 @@ import { toThree } from './preview3d.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { readMine, writeMine, onMineChange } from './mymodules.js';
 
-const DATA = 'data/v2/';
-const STORE = 'mbb-module-editor-v2';
+const DATA = 'data/v3/';
+const STORE = 'mbb-module-editor-v3';
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const getJSON = async (p) => { const r = await fetch(DATA + p, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); };
@@ -126,6 +126,7 @@ function describe(f) {
     case 'rect': return `${n(f.w)} × ${n(f.h)}${turn}${where}`;
     case 'slot': return `slot ${n(f.length)} × ${n(f.width)}${turn}${where}`;
     case 'screw': return `screw, ${f.fit} (Ø${ctx().screw.holes[f.fit] ?? '?'})${where}`;
+    case 'key': return `key socket, ${ctx().key?.hex ?? '?'} mm hex${where}`;
     case 'polygon': return `polygon, ${(f.points || []).length} points${turn}${where}`;
     default: return `${f.type}${where}`;
   }
@@ -168,7 +169,7 @@ function initSidebar() {
     const b = el('button', { type: 'button', title: `${p.name}: ${p.layer === 'back' ? 'behind the wall' : `${p.layer} layer`}, ${p.material}` }, p.name.replace(/ plate| disc/, ''), el('span', { className: 'n' }));
     b.setAttribute('role', 'tab');
     b.dataset.piece = p.id;
-    b.addEventListener('click', () => { state.piece = p.id; state.sel = null; save(); renderSidebar(); fit2d(); });
+    b.addEventListener('click', () => { state.piece = p.id; state.sel = null; save(); renderSidebar(); draw2d(); });
     return b;
   }));
   $('#pieceUse').addEventListener('change', (e) => edit(() => {
@@ -180,7 +181,7 @@ function initSidebar() {
   $('#addBtns').addEventListener('click', (e) => {
     const type = e.target.closest('[data-add]')?.dataset.add;
     if (!type || !own()) return;
-    const f = { circle: { type, d: 10 }, rect: { type, w: 10, h: 5 }, slot: { type, length: 12, width: 4 }, screw: { type, fit: 'clearance' } }[type];
+    const f = { circle: { type, d: 10 }, rect: { type, w: 10, h: 5 }, slot: { type, length: 12, width: 4 }, screw: { type, fit: 'clearance' }, key: { type } }[type];
     edit(() => { own().features ||= []; own().features.push({ ...f, at: [0, 0] }); state.sel = own().features.length - 1; });
   });
 
@@ -213,7 +214,7 @@ const hasWork = () => Object.values(state.mod.pieces).some((p) => p.features?.le
 // The same layout as the data files: one point or one simple hole per line.
 const formatJSON = (o) => JSON.stringify(o, null, 2)
   .replace(/\[\s+(-?[\d.e-]+),\s+(-?[\d.e-]+)\s+\]/g, '[$1, $2]')
-  .replace(/\{\s+"type": "(circle|rect|slot|screw)",([^{}]*?)\n\s*\}/g, (m) => m.replace(/\s*\n\s*/g, ' ')) + '\n';
+  .replace(/\{\s+"type": "(circle|rect|slot|screw|key)",([^{}]*?)\n\s*\}/g, (m) => m.replace(/\s*\n\s*/g, ' ')) + '\n';
 
 function renderSidebar() {
   const m = state.mod, c = ctx();
@@ -262,14 +263,14 @@ function renderSidebar() {
   cl.replaceChildren(...checks.map((x) => {
     const where = [x.piece && PIECES.find((p) => p.id === x.piece)?.name, x.feature != null ? `hole ${x.feature + 1}` : ''].filter(Boolean).join(', ');
     const li = el('li', { className: x.level, textContent: `${where ? `${where}: ` : ''}${x.text}` });
-    if (x.piece && m.pieces[x.piece]) li.addEventListener('click', () => { state.piece = x.piece; state.sel = x.feature ?? null; renderSidebar(); fit2d(); });
+    if (x.piece && m.pieces[x.piece]) li.addEventListener('click', () => { state.piece = x.piece; state.sel = x.feature ?? null; renderSidebar(); draw2d(); });
     return li;
   }));
   if (!checks.length) cl.append(el('li', { className: 'ok', textContent: 'All checks pass.' }));
 
   renderLibrary();
   const file = `<code>${escapeHtml(m.id || 'module')}.json</code>`;
-  const toRepo = `To build it or share it, Save, then put ${file} in <code>docs/data/v2/modules/community/</code> and add its id to <code>modules/index.json</code>.`;
+  const toRepo = `To build it or share it, Save, then put ${file} in <code>docs/data/v3/modules/community/</code> and add its id to <code>modules/index.json</code>.`;
   $('#saveNote').innerHTML = {
     kept: `<b>In the box editor</b> as \u201c${escapeHtml(m.name || m.id)}\u201d, kept in this browser. ${toRepo}`,
     stale: `<b>Fix the errors to update it in the box editor</b>, which keeps the last version that passed. ${toRepo}`,
@@ -332,6 +333,13 @@ function renderProps() {
     sel.value = f.fit;
     sel.addEventListener('change', () => edit(() => { f.fit = sel.value; }));
     rows.push(el('label', { className: 'field' }, el('span', { textContent: `Fit for the ${ctx().screw.size} screw` }), sel));
+  }
+  if (f.type === 'key') rows.push(el('p', { className: 'panel-text', textContent: `A hex socket for the ${ctx().key?.name ?? 'sheet\u2019s hex key'}, drawn at size (no scaling, no kerf compensation).` }));
+  if (['circle', 'rect', 'slot', 'polygon'].includes(f.type)) {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = f.scale === false;
+    box.addEventListener('change', () => edit(() => { if (box.checked) f.scale = false; else delete f.scale; }));
+    rows.push(el('label', { className: 'check', title: 'For holes sized for people, such as finger holes: on 3 mm (mouse) sheet they keep their size instead of shrinking with the module' }, box, 'Fixed size on every sheet'));
   }
   if (size.length) rows.push(el('div', { className: 'field-row' }, ...size));
   const pos = () => (f.at ||= [0, 0]);
@@ -402,8 +410,11 @@ function pieceBase(id) {
 }
 const bboxOf = (poly) => poly.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
 
+// One frame for the whole module (every piece and every layer's slot hole), so switching pieces
+// keeps the same origin and zoom and the pieces can be compared as they overlap.
 function fit2d() {
-  const b = bboxOf(pieceBase(state.piece).outline);
+  const polys = [...PIECES.filter((p) => state.mod.pieces[p.id]).map((p) => pieceBase(p.id).outline), ...Object.values(template.wall.slotHoles || {})];
+  const b = polys.map(bboxOf).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]);
   const { clientWidth: w, clientHeight: h } = svg;
   view2d.cx = (b[0] + b[2]) / 2;
   view2d.cy = (b[1] + b[3]) / 2;

@@ -1,0 +1,5 @@
+{
+  "note": "every module file, so the editor can find them (a browser cannot list a folder); build-v3.mjs checks it is complete",
+  "core": ["poke", "blank", "grip", "light", "perforated", "speaker"],
+  "community": []
+}

@@ -78,6 +78,8 @@ export function addOrientation(container, camera, controls, { labels = { x: 'Rig
     if (!h) return;
     const dist = camera.position.distanceTo(controls.target);
     const pxPerMm = h / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom);
+    if (!(pxPerMm > 0 && Number.isFinite(pxPerMm))) { scale.style.visibility = 'hidden'; return; } // camera not placed yet
+    scale.style.visibility = '';
     let mm = 1;
     outer: for (let p = -1; p < 6; p++) for (const n of NICE) { mm = n * 10 ** p; if (mm * pxPerMm >= 50) break outer; }
     const px = Math.round(mm * pxPerMm);

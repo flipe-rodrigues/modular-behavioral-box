@@ -26,6 +26,12 @@ export function featureShape(f, ctx) {
       if (!d) throw new Error(`no "${f.fit}" hole size for screw ${ctx?.screw?.size ?? '(none: pass a sheet context)'}`);
       return { kind: 'circle', c: f.at || [0, 0], r: d / 2 };
     }
+    case 'key': { // hex socket for the sheet's hex key (ctx.key.hex across flats), a flat at the top
+      const af = ctx?.key?.hex;
+      if (!af) throw new Error(`no hex key is set for ${ctx?.thickness ?? '?'} mm sheet (fasteners.json sheets)`);
+      const R = af / Math.sqrt(3);
+      return { kind: 'poly', pts: at(Array.from({ length: 6 }, (_, i) => [R * Math.cos((i * Math.PI) / 3), R * Math.sin((i * Math.PI) / 3)]), f.at, f.angle) };
+    }
     case 'rect': {
       const w = f.w / 2, h = f.h / 2;
       return { kind: 'poly', pts: at([[-w, -h], [w, -h], [w, h], [-w, h]], f.at, f.angle) };
@@ -215,6 +221,33 @@ export const cornerRadius = (template) => template.edges?.minRadius ?? 1;
 // Every piece of a module: [{ id, name, layer, material, z, outline, holes }].
 // Template pieces come first, in stacking order; a module uses the ones it lists, adds its
 // features as holes, and may carry its own extra pieces.
+// On a smaller sheet each spring arm stays at least minWidth wide (template.springArm; width is the
+// arm as drawn for the rat box): the slot beside it moves toward the plate's centre by what the arm
+// would lose, keeping its own scaled width.
+// The arm's outer edge and hook, which do the locking, stay where scaling puts them. The plate's
+// edges on either side of the slot's mouth (the body's and the hook's inner edge) follow over `fade` = [body, hook] mm
+// so nothing folds back. One arm is described
+// (zone [xmin, xmax, ymin, ymax] round its slot, in rat units); the others are it turned by 90°.
+export function keepArmWidth(outline, arm, k) {
+  if (!arm || k === 1 || outline?.type !== 'polygon') return outline;
+  const shift = (arm.minWidth - arm.width * k) / k; // in rat units: what the arm needs to stay minWidth wide
+  if (!(shift > 0)) return outline;
+  const [x0, x1, y0, y1] = arm.zone, [Fb, Fh] = arm.fade ?? [2, 1];
+  const len = Math.hypot(...arm.inward), n = arm.inward.map((v) => v / len);
+  const cw = ([x, y], q) => { for (let i = 0; i < q; i++) [x, y] = [y, -x]; return [x, y]; };
+  const ccw = ([x, y], q) => { for (let i = 0; i < q; i++) [x, y] = [-y, x]; return [x, y]; };
+  const points = outline.points.map(([px, py]) => {
+    const p = [px / k, py / k];
+    for (let q = 0; q < 4; q++) {
+      const [u, v] = cw(p, q);
+      const fade = (out, F) => Math.max(0, 1 - out / F); // out: how far past the zone, toward the body or the hook
+      const w = v > y1 || u > x1 ? 0 : (u >= x0 ? 1 : fade(x0 - u, Fb)) * (v >= y0 ? 1 : fade(y0 - v, Fh));
+      if (w > 0) { const d = ccw(n, q); return [(p[0] + d[0] * shift * w) * k, (p[1] + d[1] * shift * w) * k]; }
+    }
+    return [px, py];
+  });
+  return { ...outline, points };
+}
 export function moduleParts(template, mod, ctx) {
   template = sizedTemplate(template, ctx);
   mod = scaleModule(mod, ctx.scale ?? 1);
@@ -225,7 +258,9 @@ export function moduleParts(template, mod, ctx) {
     const own = mod.pieces[tp.id];
     if (!own) return;
     const R = cornerRadius(template);
-    const outline = softShape(shape(own.outline || tp.outline), false, R);
+    let drawn = own.outline || tp.outline;
+    if (tp.id === 'spring') drawn = keepArmWidth(drawn, template.springArm, template.scaledBy ?? 1);
+    const outline = softShape(shape(drawn), false, R);
     const holes = [...(own.holes || tp.holes), ...(own.features || [])].map((f) => softShape(shape(f), true, R));
     parts.push({ id: tp.id, name: tp.name, layer: tp.layer, material: tp.material, z: T * k, outline, holes });
   });
@@ -244,7 +279,7 @@ export function sheetContext(sheet, fasteners) {
   const size = fasteners.bySheetThickness[String(sheet.thickness)];
   if (!size) throw new Error(`no screw size is set for ${sheet.thickness} mm sheet (fasteners.json has: ${Object.keys(fasteners.bySheetThickness).join(', ')} mm)`);
   const s = fasteners.sheets?.[String(sheet.thickness)] || {};
-  return { ...sheet, screw: { size, ...fasteners.screws[size] }, animal: s.animal ?? null, scale: s.scale ?? 1 };
+  return { ...sheet, screw: { size, ...fasteners.screws[size] }, animal: s.animal ?? null, scale: s.scale ?? 1, key: s.key ?? null };
 }
 
 /* ---------------------------------------------------------------- scale */
@@ -258,7 +293,8 @@ export function scaleFeature(f, k) {
   if (k === 1 || !f) return f;
   const g = { ...f };
   if (f.at) g.at = [f.at[0] * k, f.at[1] * k];
-  if (f.type === 'screw') return g; // sized by the screw, not the scale
+  // sized by the screw or the key, or for people (finger holes: "scale": false), not by the scale
+  if (f.type === 'screw' || f.type === 'key' || f.scale === false) return g;
   for (const key of ['d', 'w', 'h', 'length', 'width']) if (typeof f[key] === 'number') g[key] = f[key] * k;
   if (Array.isArray(f.points)) g.points = scalePts(f.points, k);
   return g;
@@ -278,6 +314,8 @@ export function scaleModule(mod, k) {
     ...(mod.extraPieces && { extraPieces: mod.extraPieces.map((x) => scalePiece(x, k)) }),
   };
 }
+// Peek hole diameter: a screw hole size (peek.fit, not scaled) or a size of its own.
+export const peekDiameter = (template, ctx) => (template.wall.peek?.fit ? ctx.screw.holes[template.wall.peek.fit] : template.wall.peek?.diameter);
 // The template at the sheet's scale (cached).
 const sizedCache = new WeakMap();
 export function sizedTemplate(template, ctx) {
@@ -299,7 +337,7 @@ export function sizedTemplate(template, ctx) {
         edge: { ...W.edge, cornerRadius: W.edge.cornerRadius * k },
         lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
         slotHoles: Object.fromEntries(Object.entries(W.slotHoles).map(([L, v]) => [L, scalePts(v, k)])),
-        ...(W.peek && { peek: { ...W.peek, diameter: W.peek.diameter * k, at: scalePts(W.peek.at, k) } }),
+        ...(W.peek && { peek: { ...W.peek, ...(W.peek.diameter != null && { diameter: W.peek.diameter * k }), at: scalePts(W.peek.at, k) } }),
       },
     });
   }
@@ -364,7 +402,8 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
   LAYERS.forEach((L, k) => {
     const a = cx + (k + 1) * T, b = cy + (k + 1) * T;
     const slot = L === W.joint.slotLayer ? { ...S.jointSlot, depth: W.joint.depth * T, bearingRadius: template.edges?.nutBearingRadius ?? 0 } : null;
-    const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(W.peek.diameter, [x + s.x, y + s.y])) : []);
+    const peekD = peekDiameter(template, ctx);
+    const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(peekD, [x + s.x, y + s.y])) : []);
     const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
     frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
     if (L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
@@ -494,7 +533,7 @@ const apart = (a, b, m) => a[0] > b[2] + m || b[0] > a[2] + m || a[1] > b[3] + m
 // core modules, all cut and tested, is 1.25 mm.
 export const MIN_WEB = 1;
 const FEATURE_FIELDS = {
-  circle: ['d'], rect: ['w', 'h'], slot: ['length', 'width'], polygon: [], screw: [],
+  circle: ['d'], rect: ['w', 'h'], slot: ['length', 'width'], polygon: [], screw: [], key: [],
 };
 // The pieces every module must have: they make it fit and lock.
 export const REQUIRED_PIECES = ['face', 'spring', 'outer'];

@@ -164,7 +164,7 @@
       "id": "v2",
       "label": "v2",
       "title": "v2 · redesigned box",
-      "description": "A cube of six identical walls, each a 5 × 5 grid of slots, as in v1. Each wall is three 5 mm acrylic layers with stepped corners, but now has a removable 3 × 3 lid in the middle, and the modules are round and held by a spring twist-lock instead of four separate locks. This model is generated from the box data in docs/data/v2 (5 mm sheet, M3 screws); for 5 mm sheet the generated walls and modules match the laser-cut drawings in v2/. The drawings don't show how a module's pieces stack, so that is assumed.",
+      "description": "A cube of six identical walls, each a 5 × 5 grid of slots, as in v1. Each wall is three 5 mm acrylic layers with stepped corners, but now has a removable 3 × 3 lid in the middle, and the modules are round and held by a spring twist-lock instead of four separate locks. Frozen as uploaded. This model is rebuilt from the laser-cut drawings in v2/ (the wall and module PDFs). The drawings don't show how a module's pieces stack, so that is assumed (see the build script).",
       "source": "models/v2/box.glb",
       "items": [
         {
@@ -219,6 +219,99 @@
           "description": "Solid face disc. The plates behind it match the nose poke's.",
           "filter": "/ blank module-1 /",
           "view": "inside"
+        },
+        {
+          "id": "light",
+          "label": "Light",
+          "group": "Modules",
+          "description": "Face ring with a 36 mm window, and open plates behind it.",
+          "filter": "/ light module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "perforated",
+          "label": "Perforated",
+          "group": "Modules",
+          "description": "Face disc with five small holes; the spring plate has a star-shaped cut-out. What it houses isn't named in the drawing.",
+          "filter": "/ perforated module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "speaker",
+          "label": "Speaker",
+          "group": "Modules",
+          "description": "Slotted grille face; the outer plate has a large square opening.",
+          "filter": "/ speaker module-1 /",
+          "view": "inside"
+        }
+      ]
+    },
+    {
+      "id": "v3",
+      "label": "v3",
+      "title": "v3 · in development",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and plain slots. It adds peek holes and rounds every corner. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "source": "models/v3/box.glb",
+      "items": [
+        {
+          "id": "box",
+          "label": "Full box with modules",
+          "group": "Assembly",
+          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; the two side walls have a nose poke each."
+        },
+        {
+          "id": "box-layers",
+          "label": "Full box, layers only",
+          "group": "Assembly",
+          "description": "The six walls and their lids without modules: the three acrylic layers of each, so you can see the empty slots and how the stepped edges interlock at the corners.",
+          "filter": "/ wall-\\d+ / (wall |lid / lid )"
+        },
+        {
+          "id": "wall",
+          "label": "Wall with modules",
+          "group": "Walls",
+          "description": "One wall with its modules. The middle 3 × 3 slots are a lid that comes out as one piece; its outer layer is larger than the opening in the middle layer, so it sits on a ledge and is screwed down at the corners.",
+          "filter": "/ wall-1 /",
+          "view": "front"
+        },
+        {
+          "id": "wall-layers",
+          "label": "Wall, layers only",
+          "group": "Walls",
+          "description": "The three layers of one wall, without lid or modules: round holes in the inner layer, cavities in the middle layer, and twisted openings in the outer layer for the twist-lock. Use Explode to separate the layers.",
+          "filter": "/ wall-1 / wall ",
+          "view": "front"
+        },
+        {
+          "id": "lid",
+          "label": "Lid",
+          "group": "Walls",
+          "description": "The removable 3 × 3 lid of a wall, with its modules.",
+          "filter": "/ wall-1 / lid",
+          "view": "front"
+        },
+        {
+          "id": "poke",
+          "label": "Nose poke",
+          "group": "Modules",
+          "description": "Face disc with a round opening. Behind it: the spring plate, then plates with rectangular cut-outs and a solid back. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "filter": "/ poke module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "blank",
+          "label": "Blank",
+          "group": "Modules",
+          "description": "Solid face disc. The plates behind it match the nose poke's.",
+          "filter": "/ blank module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "grip",
+          "label": "Hand grip",
+          "description": "The blank with finger notches cut from its clear outer plate: a cross to twist by hand. The key socket stays as a fallback.",
+          "group": "Modules",
+          "filter": "/ grip module-1 /"
         },
         {
           "id": "light",

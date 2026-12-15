@@ -1,9 +1,9 @@
 # Box and module data
 
-The v2 box is described entirely as data: the template, the screws, the modules and the box layouts. The 3D viewer, the [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html), the [module editor](https://flipe-rodrigues.github.io/modular-behavioral-box/module.html), the cut files and the planned configurator all build from these files with one shared library in [`docs/lib/`](../lib/): `geometry.js` (pieces, walls, checks), `assembly.js` (the box as placed pieces) and `extrude.js` (pieces to 3D). The box therefore looks the same in the editor and viewer as it does on the laser.
+The v3 box is described entirely as data (v1 and v2 are frozen; the editors work on v3 only): the template, the screws, the modules and the box layouts. The 3D viewer, the [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html), the [module editor](https://flipe-rodrigues.github.io/modular-behavioral-box/module.html), the cut files and the planned configurator all build from these files with one shared library in [`docs/lib/`](../lib/): `geometry.js` (pieces, walls, checks), `assembly.js` (the box as placed pieces) and `extrude.js` (pieces to 3D). The box therefore looks the same in the editor and viewer as it does on the laser.
 
 ```
-data/v2/
+data/v3/
   template.json            what every wall and module shares; core, changed only by the maintainer
   fasteners.json           what each sheet thickness means: its screw (every hole and nut-slot size), animal and scale
   modules/index.json       every module file by id, so the editor can find them (the build checks it)
@@ -14,14 +14,14 @@ data/v2/
 
 ## The sheet decides everything else
 
-A box names the acrylic it is cut from. The thickness picks the animal, the scale and the screw in [`fasteners.json`](v2/fasteners.json):
+A box names the acrylic it is cut from. The thickness picks the animal, the scale and the screw in [`fasteners.json`](v3/fasteners.json):
 
 | Sheet | Animal | Scale | Screw | Status |
 |---|---|---|---|---|
 | 5 mm | rat | 1 (as drawn) | M3, square nuts | measured from the v2 drawings, built and used |
 | 3 mm | mouse | 0.6 (3/5) | M2, square nuts | screw sizes scaled from M3 with the same play; not cut or tested yet |
 
-**Scale:** the template and every module file are drawn for the rat box (5 mm). The mouse box is the same box at 3/5 the size: slot pitch 45 mm instead of 75, and every slot hole, module piece, module hole, lid corner and peek hole is scaled, positions and sizes. The screw interfaces are not scaled, because they come from the screw: screw holes (their positions are scaled, their sizes are the M2 sizes), nut slots and joint cross slots. Neither are the edge radii (`edges` in the template), which are for fingers. `sizedTemplate` and `scaleModule` in `geometry.js` do the scaling; everything that builds pieces calls them, so module files never change with the sheet.
+**Scale:** the template and every module file are drawn for the rat box (5 mm). The mouse box is the same box at 3/5 the size: slot pitch 45 mm instead of 75, and every slot hole, module piece, module hole, lid corner and peek hole is scaled, positions and sizes. The screw interfaces are not scaled, because they come from the screw: screw holes (their positions are scaled, their sizes are the M2 sizes), nut slots and joint cross slots. Neither are the edge radii (`edges` in the template), which are for fingers. **Spring arms** don't get thinner either: scaled, they would be 1.14 mm wide in 3 mm sheet, so the slot beside each arm moves toward the plate's centre until the arm is as wide as on the rat box, 1.9 mm (`springArm` in the template, `minWidth`), and keeps its own scaled width (1.17 mm). The arm's outer edge and hook, which do the locking, stay where scaling puts them, so the lock geometry is still 3/5. A wider arm on a shorter spring is stiffer: in plain bending the click takes about 1.7 times the rat box's force and strains the acrylic about 1.7 times as much (scaled, it was about a third of the force and the same strain). If the 3 mm coupon is too stiff or an arm cracks, lower `minWidth` toward 1.14. `sizedTemplate` and `scaleModule` in `geometry.js` do the scaling; everything that builds pieces calls them, so module files never change with the sheet.
 
 The sheet and screw together size everything that depends on them:
 - **Margins:** the inside of the box is the slot grid plus 2 thicknesses on each side. Each wall layer reaches one thickness further than the one inside it.
@@ -37,7 +37,7 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 | | 5 mm, rat | 3 mm, mouse |
 |---|---|---|
 | Joint screw hole to the outer layer's edge (set in thicknesses, not scaled) | 1.00 mm | 0.50 mm |
-| Back plate 1, clearance holes to the edge | 0.93 mm | 0.37 mm |
+| Back plate 1, clearance holes to the edge (modules that keep back plates) | 0.93 mm | 0.37 mm |
 | Outer plate, snug holes to the edge | 1.19 mm | 0.61 mm |
 | Spring plate cut in place: smallest gap to the cavity | 0.17 mm | 0.08 mm |
 | Outer plate cut in place: smallest gap to the opening | 0.14 mm | 0.06 mm |
@@ -63,13 +63,15 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 | `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × `clearance` |
 | `back2` back plate 2 | behind the wall | any | 45 mm plate | 4 × `clearance` |
 
+Only the first three are required. The v3 covers (`blank`, `grip`) have no back plates: three layers, nothing behind the wall to grab. They are turned instead by a **key socket** (`blank`: a `key` feature, a hexagon for the sheet's hex key, 5 mm across flats on 5 mm sheet and 3 mm on 3 mm, through the spring and outer plates) or by hand (`grip`: the same plates, but its clear outer plate is a cross, four 10 mm arms over the screws with finger notches between them down to a 16 mm hub, every corner rounded; a module can replace a piece's outline like this, as long as it keeps the template's holes). Their spring plates have no central hole, so the face disc is glued to the spring plate over most of its area, about 1,940 mm², against 370 mm² for the v2 blank's Ø45 hole. The grip's outer plate keeps 1,285 of the blank's 2,445 mm², so the box is lighter too.
+
 The four module screws sit on a 35.64 mm square. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
 
 **Wall.** The template also holds:
 - the slot hole of each layer;
 - the corners of each lid and of the hole it sits in;
 - the rules above for edges, joints and lid screws, and how round every corner must be (`edges`);
-- the peek holes: Ø2 holes cut through the outer layer over each spring arm's tip when the module is locked (`wall.peek`). You see the black arm when it is locked, and the white inner layer when it is not. They are found from the spring plate and the slot holes, centred across the arm, with 0.27 mm to spare at the narrowest.
+- the peek holes: holes cut through the outer layer over each spring arm when the module is locked (`wall.peek`). You see the black arm when it is locked, and the white inner layer when it is not. They sit over the arm **tips**: the arm runs along the twist, so the tip leaves the hole soonest when the module turns back. The arms flex most 2.5° from lock (2° on 3 mm) and push a module that hasn't passed that point back out, so an unlocked module shows at least a third of each hole white; it goes grey 1° off lock and white all over from 4.5°. A hole further along the arm, where it is wider, stayed fully black 2.5° off lock: a module stuck on the spring would look locked. The tips are narrow, so the holes are Ø2 (the M2 screw hole) on the rat box and scale with the box like every other non-screw feature (Ø1.2 on mouse), leaving at least 0.25 mm of arm round the hole on every core spring plate (0.14 mm on 3 mm). No screw hole size fits the tips on both sheets.
 
 A lid covers the inner (rows − 2) × (cols − 2) slots. Its outer layer has ears at the corners, screwed into the middle frame.
 
@@ -82,7 +84,7 @@ A module lists the template pieces it uses and adds **features** (holes) to each
   "schema": "mbb-module/1",
   "id": "poke",
   "name": "Nose poke",
-  "template": "v2",
+  "template": "v3",
   "pieces": {
     "face":   { "features": [{ "type": "circle", "d": 18, "at": [0, 0] }] },
     "spring": { "features": [{ "type": "circle", "d": 45, "at": [0, 0] }] },
@@ -114,7 +116,7 @@ Overlapping holes only get a warning: they cut as one hole.
 
 ## Box (`boxes/*.json`)
 
-The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) writes and opens these files: pick the sheet and size, then click slots to place modules or make them plain. Its 3D preview is built by the same code as the published model; `BOX=path/to/box.json node build-v2.mjs` builds the same box as a model file.
+The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) writes and opens these files: pick the sheet and size, then click slots to place modules or make them plain. Its 3D preview is built by the same code as the published model; `BOX=path/to/box.json node build-v3.mjs` builds the same box as a model file.
 
 ```json
 {
@@ -131,16 +133,16 @@ The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor
   - Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
 - Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Slots not listed get `fill`.
 - **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. `"fill": "plain"` makes every slot not listed plain.
-- `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions and module names. The build refuses a box that fails it.
+- `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions and module names. The build and the box editor refuse a box that fails it, or that uses a module failing `checkModule` on its sheet (a module whose holes come too close to an edge at 3/5 scale, for example).
 
 ## Where the files came from
 
-The template and the five core modules were imported once from the two v2 PDFs by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script rebuilds everything from the data for 5 mm sheet and checks it against the drawings: every module piece, and every layer of the wall and lid, lands within 0.08 mm. It refuses to overwrite the files, because they are the source of truth now. The drawings have no peek holes, so the check leaves them out.
+The template and the five original core modules were imported once from the two v2 PDFs by [`extract-v2-data.mjs`](../tools/from-drawings/extract-v2-data.mjs). That script rebuilds everything from the data for 5 mm sheet and checks it against the drawings: every module piece, and every layer of the wall and lid, lands within 0.08 mm. It refuses to overwrite the files, because they are the source of truth now. The drawings have no peek holes, so the check leaves them out.
 
 Where the drawings disagree, the core modules keep what was drawn, with one exception:
 - **Spring plate:** blank and light use a 68.05 mm version; the others use 67.63 mm. They differ by up to 0.23 mm, mostly around the spring arms.
 - **Face disc:** the drawings had Ø50.2, and Ø49.6 for perforated and speaker. After the first test coupon, every face disc is cut in place as the slug of the inner hole, so all of them follow the hole. The import check skips their outlines.
 
-**Test coupon results** (`v2/test-coupon/README.md`) are recorded in the template's `assembly` notes:
+**Test coupon results** (`v3/test-coupon/README.md`) are recorded in the template's `assembly` notes:
 - every module piece is cut in place;
 - the outer layer's engraving covers the whole cavity outside the opening, engraved a little deeper than the first try.

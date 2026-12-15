@@ -11,19 +11,20 @@ Both models in the viewer are rebuilt from the laser-cut drawings, with no CAD n
 | Model | Built from | Script | Writes |
 |---|---|---|---|
 | v1 | `v1-original/print/` and `v1-original/drawings/modules/` | `build-v1.mjs` | `docs/models/v1/box.glb` |
-| v2 | [`docs/data/v2/`](data/v2/): template, fasteners, modules and box layout (imported once from the v2 PDFs) | `build-v2.mjs` | `docs/models/v2/box.glb` |
+| v2 | the v2 PDFs, by the `build-v2.mjs` of commit `6a8a9a9` (frozen; no longer rebuilt) | none | `docs/models/v2/box.glb` |
+| v3 | [`docs/data/v3/`](data/v3/): template, fasteners, modules and box layout (imported from the v2 PDFs, then developed) | `build-v3.mjs` | `docs/models/v3/box.glb` |
 
 To regenerate one after changing a drawing:
 
 ```bash
 cd docs/tools/from-drawings
 npm install
-node build-v1.mjs   # or: node build-v2.mjs
+node build-v1.mjs   # or: node build-v3.mjs
 ```
 
-Each script extrudes every piece to 5 mm, assembles the box and its modules, and checks the fit: that the walls' stepped edges interlock at every corner, and (v2) that every module piece clears its slot in every wall and lid.
+Each script extrudes every piece to 5 mm, assembles the box and its modules, and checks the fit: that the walls' stepped edges interlock at every corner, and (v3) that every module piece clears its slot in every wall and lid.
 
-v2 modules are data, not drawings: a template plus each module's features, imported once from the module drawing (see [`data/README.md`](data/README.md)). Edit those files, not the PDF, to change a module. The drawings don't show how a module's pieces stack, so they stack in drawing order (face disc, spring plate, outer plate, then the back plates). The walls are generated too, for the sheet thickness and box size in the box file; for 5 mm sheet and 5 × 5 slots they match the wall drawing (sheets 1–3) to 0.08 mm. The rectangular 7 × 5 wall on sheets 4–6 isn't used. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
+v3 modules are data, not drawings: a template plus each module's features, imported once from the module drawing (see [`data/README.md`](data/README.md)). Edit those files, not the PDF, to change a module. The drawings don't show how a module's pieces stack, so they stack in drawing order (face disc, spring plate, outer plate, then any back plates). The walls are generated too, for the sheet thickness and box size in the box file; for 5 mm sheet and 5 × 5 slots they match the wall drawing (sheets 1–3) to 0.08 mm. The rectangular 7 × 5 wall on sheets 4–6 isn't used. To show the real assembly instead (for example `v2/Full_boxes_setup_FR.SLDASM`), export it as below to `docs/models/v2/box.glb` and update the v2 `filter` patterns in the manifest to match its component names.
 
 ## Route A: glTF Binary (`.glb`), if your SolidWorks has it
 

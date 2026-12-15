@@ -1,7 +1,7 @@
 // Your modules: the ones made in the module editor, kept in this browser (localStorage) so the
 // box editor can use them before they are added to the repo. Both editors read and write them
 // here; a change in one tab reaches the other through the browser's "storage" event.
-export const MINE_KEY = 'mbb-my-modules-v2';
+export const MINE_KEY = 'mbb-my-modules-v3';
 
 // { id: module file }
 export function readMine() {

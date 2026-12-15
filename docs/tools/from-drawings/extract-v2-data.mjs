@@ -1,5 +1,5 @@
 // One-time import of the v2 drawings into data: the template (module pieces, wall slot holes,
-// lid corners, joint rules) and the five core modules (docs/data/v2/). After this, the data
+// lid corners, joint rules) and the five core modules (docs/data/v3/). After this, the data
 // files are the source of truth. Sizes that depend on the screw (hole fits, nut slots) are
 // taken from fasteners.json, whose M3 entry must reproduce the 5 mm drawings.
 //
@@ -22,7 +22,7 @@ const R = require('./raster.cjs');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../..');
 const G = await import(pathToFileURL(resolve(REPO, 'docs/lib/geometry.js')));
-const OUT = resolve(REPO, 'docs/data/v2');
+const OUT = resolve(REPO, 'docs/data/v3');
 const FASTENERS = JSON.parse(readFileSync(`${OUT}/fasteners.json`, 'utf8'));
 const CTX = G.sheetContext({ thickness: 5 }, FASTENERS);
 const WRITE = process.argv.includes('--write'), FORCE = process.argv.includes('--force');
@@ -118,7 +118,7 @@ PIECES.forEach((meta, row) => {
 const isTemplateHole = (f, tp) => tp.holes.some((h) => f.type === 'circle' && Math.abs(f.d - CTX.screw.holes[h.fit]) < 0.1 && Math.hypot(f.at[0] - h.at[0], f.at[1] - h.at[1]) < 0.1);
 const modules = {};
 NAMES.forEach((name, col) => {
-  const mod = { schema: 'mbb-module/1', id: name, name: LABELS[name], template: 'v2', origin: `core, imported from ${MODULE_PDF}`, pieces: {} };
+  const mod = { schema: 'mbb-module/1', id: name, name: LABELS[name], template: 'v3', origin: `core, imported from ${MODULE_PDF}`, pieces: {} };
   template.pieces.forEach((tp, row) => {
     const p = sheet[`${col},${row}`];
     if (!p) return;
@@ -226,7 +226,7 @@ G.LAYERS.forEach((L, k) => {
 /* ------------------------------------------------------------ the check */
 
 const tmpl = {
-  schema: 'mbb-template/2', id: 'v2', version: 'v2',
+  schema: 'mbb-template/2', id: 'v3', version: 'v3',
   frame: 'millimetres, y up, seen from outside the box, module locked',
   source: [MODULE_PDF, WALL_PDF],
   sheet: 'any thickness listed in fasteners.json; it sets the screw and every thickness-based size',

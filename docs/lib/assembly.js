@@ -1,8 +1,8 @@
-// A v2 box as a tree of placed pieces, from data: the template, fasteners, modules and a box
+// A v3 box as a tree of placed pieces, from data: the template, fasteners, modules and a box
 // file. Shared by the build script (which writes it as a GLB) and the editor (which shows it
 // with three.js), so both show exactly the same box. No dependencies.
 //
-// Node names match what the viewer expects ("v2 box / wall-N / lid / poke module-1 / ...").
+// Node names match what the viewer expects ("v3 box / wall-N / lid / poke module-1 / ...").
 // Units are mm. A node is { name, children?, basis?, translation?, mesh? }:
 // - basis: [U, W, N], the wall's own axes on the box (columns of a rotation);
 // - translation: [x, y, z] in the parent's frame;
@@ -30,6 +30,15 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
   if (problems.length) return { problems };
   const ctx = G.sheetContext(box.sheet, fasteners);
+  // every module the box uses must pass its checks on this sheet (some fit one sheet only)
+  const used = new Set([box.fill ?? 'blank', ...Object.values(box.walls || {}).flatMap((w) => Object.values(w))]);
+  used.delete(G.PLAIN);
+  for (const id of used) {
+    for (const x of G.checkModule(template, modFiles[id], ctx).filter((c) => c.level === 'error')) {
+      problems.push(`${modFiles[id].name || id} on ${ctx.thickness} mm sheet: ${x.piece ? `${x.piece}${x.feature != null ? ` hole ${x.feature + 1}` : ''}: ` : ''}${x.text}`);
+    }
+  }
+  if (problems.length) return { problems };
   template = G.sizedTemplate(template, ctx);
   const T = ctx.thickness, P = template.slot.pitch;
   const size = { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...box.size };
@@ -40,6 +49,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
 
   const modules = {};
   for (const [id, mod] of Object.entries(modFiles)) {
+    if (!used.has(id)) continue; // a module that fits another sheet only may not build on this one
     modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: NAME_BY_LAYER[p.layer] || p.name, loops: loopsOf(p.outline, p.holes) }));
   }
 
@@ -58,7 +68,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
 
   const counts = {};
   let plainSlots = 0;
-  const root = { name: 'v2 box', children: [] };
+  const root = { name: 'v3 box', children: [] };
   FACES.forEach((f, fi) => {
     const h = f.N.reduce((s, n, k) => s + Math.abs(n) * half[k], 0); // distance of the inside face
     const w = wallFor(fi);

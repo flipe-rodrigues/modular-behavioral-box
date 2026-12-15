@@ -96,8 +96,10 @@ export function gap(A, B) {
 /* ------------------------------------------------------------------ PDF */
 
 // Writes a one-page PDF in mm. items: { cut: [loop | circle] } hairline strokes,
-// { fill: [loop] } even-odd filled areas. Circles ({ c, r }) are written as true curves.
-export function writeCutPdf(file, widthMM, heightMM, items, { title = '', hairline = 0.001 } = {}) {
+// { fill: [loop] } even-odd filled areas, black at fillOpacity (raster engraving; see-through,
+// so whatever lies under an engraved area stays visible in the file). Circles ({ c, r }) are
+// written as true curves.
+export function writeCutPdf(file, widthMM, heightMM, items, { title = '', hairline = 0.001, fillOpacity = 0.5 } = {}) {
   const f = (v) => (Math.round(v * 1000) / 1000).toString();
   const pathOf = (g) => {
     if (g.r) { // circle: four cubic Béziers
@@ -109,7 +111,7 @@ export function writeCutPdf(file, widthMM, heightMM, items, { title = '', hairli
   };
   const ops = ['q', '2.8346457 0 0 2.8346457 0 0 cm', '1 j 1 J'];
   for (const it of items) {
-    if (it.fill) ops.push('0 0 0 rg', ...it.fill.map(pathOf), 'f*');
+    if (it.fill) ops.push('q /Fill gs 0 0 0 rg', ...it.fill.map(pathOf), 'f* Q');
     if (it.cut) ops.push('0 0 0 RG', `${hairline} w`, ...it.cut.map((g) => `${pathOf(g)} S`));
   }
   ops.push('Q');
@@ -118,7 +120,7 @@ export function writeCutPdf(file, widthMM, heightMM, items, { title = '', hairli
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Contents 4 0 R /Resources << >> >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Contents 4 0 R /Resources << /ExtGState << /Fill << /Type /ExtGState /ca ${f(fillOpacity)} >> >> >> >>`,
     `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
     `<< /Title (${title.replace(/[()\\]/g, '')}) /Producer (modular-behavioral-box cut export) >>`,
   ];

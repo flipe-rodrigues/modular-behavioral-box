@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Modular behavioral box · module editor</title>
-  <meta name="description" content="Design a module for the v2 modular behavioral box: add holes to its pieces, with live checks and a 3D preview.">
+  <meta name="description" content="Design a module for the v3 modular behavioral box: add holes to its pieces, with live checks and a 3D preview.">
   <link rel="stylesheet" href="viewer.css">
   <link rel="stylesheet" href="editor.css">
   <script type="importmap">
@@ -22,7 +22,7 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div>
         <h1>Modular behavioral box</h1>
-        <p class="subtitle">Module editor · v2</p>
+        <p class="subtitle">Module editor · v3</p>
       </div>
     </div>
     <nav class="page-links" aria-label="Pages">
@@ -70,6 +70,7 @@
             <button type="button" class="small-btn" data-add="rect" title="Rectangular hole">+ Rect</button>
             <button type="button" class="small-btn" data-add="slot" title="Slot with round ends">+ Slot</button>
             <button type="button" class="small-btn" data-add="screw" title="Screw hole, sized by the sheet's screw">+ Screw</button>
+            <button type="button" class="small-btn" data-add="key" title="Hex socket for the sheet's hex key, to turn the module">+ Key</button>
           </div>
         </div>
         <ol class="hole-list" id="holeList"></ol>
@@ -89,7 +90,7 @@
         <svg id="sheet2d" aria-label="The selected piece, seen from outside the box"></svg>
         <div class="toolbar top-left">
           <div class="btn-group" role="group" aria-label="2D view">
-            <button type="button" id="fit2dBtn" title="Fit the piece">Fit</button>
+            <button type="button" id="fit2dBtn" title="Fit the whole module (switching pieces keeps the view)">Fit</button>
           </div>
           <button type="button" id="ghostBtn" aria-pressed="true" title="Show the holes of the other pieces, to line them up">Other pieces</button>
           <button type="button" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>

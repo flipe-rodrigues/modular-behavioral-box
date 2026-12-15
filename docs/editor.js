@@ -1,6 +1,6 @@
-// Box editor for the v2 box: pick the acrylic sheet and the box size, then place modules on
+// Box editor for the v3 box: pick the acrylic sheet and the box size, then place modules on
 // each wall (or leave slots plain), with a live 3D preview. Saves and opens box files
-// (docs/data/v2/boxes/*.json), the same files build-v2.mjs turns into the published model.
+// (docs/data/v3/boxes/*.json), the same files build-v3.mjs turns into the published model.
 //
 // The preview is built in the browser by the same code as the published model
 // (lib/assembly.js, lib/geometry.js, lib/extrude.js), so what you see is what gets built.
@@ -14,8 +14,8 @@ import { toThree, clearGeometryCache } from './preview3d.js';
 import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 
-const DATA = 'data/v2/';
-const STORE = 'mbb-editor-box-v2';
+const DATA = 'data/v3/';
+const STORE = 'mbb-editor-box-v3';
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const getJSON = async (p) => { const r = await fetch(DATA + p, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); };
@@ -288,13 +288,6 @@ function build(refit) {
   state.error = null;
   let M;
   try { M = boxModel({ template, fasteners, modules, box: state.box }); } catch (err) { state.error = err.message; console.error(err); }
-  // your modules are checked for this box's sheet too (the module editor checks one sheet)
-  if (M && !M.problems.length) {
-    for (const id of usedIds().filter(isMine)) {
-      const errors = G.checkModule(template, modules[id], M.ctx).filter((x) => x.level === 'error');
-      for (const x of errors) M.problems.push(`${nameOf(id)} ✎, ${x.piece ?? ''}${x.feature != null ? ` hole ${x.feature + 1}` : ''} on ${M.ctx.thickness} mm sheet: ${x.text}`);
-    }
-  }
   if (M) state.model = M;
   renderSummary();
   if (!M || M.problems.length) return;
