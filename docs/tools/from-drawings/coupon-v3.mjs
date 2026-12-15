@@ -188,21 +188,28 @@ const SHEETS = [
     items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
   ...(backs.length ? [{ file: 'coupon-4-back-plates.pdf', title: `Test coupon, module back plates (any ${THICKNESS} mm acrylic)`,
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] }] : []),
-  // the hand-grip cover to try against the blank's key socket: the plates where it differs from the
-  // blank, cut free (they swap with the coupon's own); only on sheets it fits
+  // the hand-grip cover to try against the blank's key socket: for each plate where it differs from
+  // the blank, that layer of the coupon again with the grip's plate cut in place; only on sheets it fits
   ...gripSheets(),
 ];
 function gripSheets() {
   const grip = json('modules/core/grip.json');
-  if (G.checkModule(json('template.json'), grip, ctx).some((x) => x.level === 'error')) { log('hand grip: does not fit this sheet; no grip plates'); return []; }
+  if (G.checkModule(json('template.json'), grip, ctx).some((x) => x.level === 'error')) { log('hand grip: does not fit this sheet; no grip layers'); return []; }
   const parts = G.moduleParts(template, grip, ctx).map((p) => ({ id: p.id, outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
   const piece = (id) => { const p = parts.find((q) => q.id === id); return { outline: p.outline, holes: p.holes }; };
-  const sheets = [
-    { id: 'spring', file: 'grip-2-middle-black.pdf', title: `Hand-grip cover to try, ${THICKNESS} mm sheet: spring plate (black acrylic, matte side up)` },
-    { id: 'outer', file: 'grip-3-outer-clear.pdf', title: `Hand-grip cover to try, ${THICKNESS} mm sheet: outer plate (clear acrylic, matte side up)` },
-  ].filter(({ id }) => grip.pieces[id] && JSON.stringify(grip.pieces[id]) !== JSON.stringify(blank.pieces[id]));
-  log(`hand grip: ${sheets.length ? sheets.map((x) => x.id + ' plate').join(' and ') + ' on its own sheet' : 'same plates as the blank'}`);
-  return sheets.map(({ id, file, title }) => ({ file, title, items: [{ cut: [...piece(id).holes, piece(id).outline].map(shape) }] }));
+  const layers = {
+    spring: { file: 'grip-2-middle-black.pdf', layer: 'middle (black acrylic', opening: wall.middle, at: best.d, items: (pl) => [{ cut: couponCuts(wall.middle, pl) }] },
+    outer: { file: 'grip-3-outer-clear.pdf', layer: 'outer (clear acrylic', opening: wall.outer, at: 0, items: (pl) => [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, pl)] }] },
+  };
+  const ids = Object.keys(layers).filter((id) => grip.pieces[id] && JSON.stringify(grip.pieces[id]) !== JSON.stringify(blank.pieces[id]));
+  return ids.map((id) => {
+    const L = layers[id], pl = placed(piece(id), L.at);
+    const sharp = [pl.outline, ...pl.holes].flatMap((l, k) => G.sharpCorners(l, k > 0));
+    if (sharp.length) throw new Error(`hand grip ${id} plate: ${sharp.length} sharp corner(s)`);
+    if (!pl.outline.every((q) => V.inside(q, L.opening))) throw new Error(`hand grip ${id} plate: does not fit inside the opening`);
+    log(`hand grip: ${id} plate cut in place in its own ${L.file.split('-')[2]} layer, ${V.gap(pl.outline, L.opening).toFixed(2)} mm from the opening at the closest point`);
+    return { file: L.file, title: `Hand-grip test coupon, ${THICKNESS} mm sheet, ${L.layer}, matte side up), with the grip's ${id} plate cut in place`, items: L.items(pl) };
+  });
 }
 
 const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
