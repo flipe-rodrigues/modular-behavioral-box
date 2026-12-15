@@ -10,6 +10,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { makeRodent } from './lib/rodent.js';
 import { prepareExplode as sharedPrepareExplode, applyExplode as sharedApplyExplode, placeSection } from './explode.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -65,6 +66,9 @@ controls.autoRotateSpeed = 1.2;
 const world = new THREE.Group();
 scene.add(world);
 let grid = null;
+// To-scale animals, outside `world` so that picking, explode, section and dims ignore them.
+const animals = new THREE.Group();
+scene.add(animals);
 let dimsHelper = null;
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
@@ -349,6 +353,7 @@ async function showItem(item) {
   buildGroups();
   applyLook();
   setupGround();
+  placeAnimals();
   updateSection();
   updateDims();
   renderItemStats();
@@ -421,6 +426,7 @@ function updateSection() {
 
 function frame(view = 'iso', animate = true, target = null) {
   const box = target || modelBox();
+  if (!target && animals.children.length) box.union(new THREE.Box3().setFromObject(animals));
   if (box.isEmpty()) return;
   const center = box.getCenter(new THREE.Vector3());
   const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 100;
@@ -669,6 +675,57 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') frame('iso');
   if (e.key === 'Escape') deselect();
 });
+
+/* ----------------------------------------------------------------- animals */
+
+// A rat and/or a mouse to scale, standing on the box's floor in the middle or on the ground beside it.
+const animalState = { on: new Set(), where: 'inside', made: {} };
+
+// The floor inside the box: going up from below its middle, the highest surface met in the bottom
+// 15% of the model (the top of a floor wall's layers, or of a module in it); otherwise the ground.
+function floorHeight(box) {
+  const c = box.getCenter(new THREE.Vector3());
+  const ray = new THREE.Raycaster(new THREE.Vector3(c.x, box.min.y - 1, c.z), new THREE.Vector3(0, 1, 0));
+  const top = box.min.y + 0.15 * (box.max.y - box.min.y);
+  const hits = ray.intersectObjects(state.parts.filter((p) => p.obj.visible).map((p) => p.obj), true).filter((h) => h.point.y < top);
+  return hits.length ? Math.max(...hits.map((h) => h.point.y)) : box.min.y;
+}
+
+function placeAnimals() {
+  while (animals.children.length) animals.remove(animals.children[0]);
+  const kinds = ['rat', 'mouse'].filter((k) => animalState.on.has(k));
+  if (!kinds.length || !state.model) return;
+  const box = modelBox(false);
+  const list = kinds.map((k) => (animalState.made[k] ||= makeRodent(k)));
+  const gap = 20;
+  const boxes = list.map((a) => { a.position.set(0, 0, 0); a.updateMatrixWorld(true); return new THREE.Box3().setFromObject(a); });
+  const across = boxes.reduce((s, b) => s + b.max.z - b.min.z, 0) + gap * (list.length - 1);
+  const c = box.getCenter(new THREE.Vector3());
+  let z = c.z - across / 2;
+  list.forEach((a, i) => {
+    const b = boxes[i], w = b.max.z - b.min.z;
+    const x = animalState.where === 'inside' ? c.x - (b.min.x + b.max.x) / 2 : box.max.x + gap - b.min.x;
+    const y = animalState.where === 'inside' ? floorHeight(box) : box.min.y;
+    a.position.set(x, y, z - b.min.z);
+    z += w + gap;
+    animals.add(a);
+  });
+}
+
+$$('[data-animal]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.animal, on = !animalState.on.has(k);
+  if (on) animalState.on.add(k); else animalState.on.delete(k);
+  b.setAttribute('aria-pressed', String(on));
+  $$('[data-where]').forEach((x) => { x.disabled = !animalState.on.size; });
+  placeAnimals();
+  if (on && animalState.where === 'beside') frame(state.item?.view || 'iso');
+}));
+$$('[data-where]').forEach((b) => b.addEventListener('click', () => {
+  animalState.where = b.dataset.where;
+  $$('[data-where]').forEach((x) => x.classList.toggle('active', x === b));
+  placeAnimals();
+  frame(state.item?.view || 'iso');
+}));
 
 /* ------------------------------------------------------------------- menus */
 

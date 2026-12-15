@@ -23,6 +23,7 @@ The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in 
 - **Section** it along X, Y or Z, to look inside the box and through the three acrylic layers;
 - switch between **Acrylic** (inner white, middle black, outer crystal), **CAD** and **Clay** colours, plus wireframe;
 - **isolate**, hide or filter individual parts, and show overall **dimensions**;
+- put an adult **rat** (22 cm, 19 cm tail) and/or **mouse** (9 cm, 8.5 cm tail) to scale inside the box or beside it;
 - save a **PNG** of the current view.
 
 Jump straight to a model:

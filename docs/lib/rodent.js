@@ -1,0 +1,109 @@
+// Simple to-scale rats and mice for the viewer: built from a few smooth shapes, in millimetres,
+// standing on the ground (y = 0), nose towards +x. Only the size is meant to be right.
+import * as THREE from 'three';
+
+// Typical adult lab animals: head-and-body length, tail length (mm), and the look.
+export const RODENTS = {
+  rat: {
+    name: 'Rat', body: 220, tail: 190, // adult Long-Evans / Sprague-Dawley, about 350 g
+    fur: '#b9aa9a', ear: 0.055, eye: 0.012, girth: 0.19, note: 'adult rat, about 350 g: 22 cm head and body, 19 cm tail',
+  },
+  mouse: {
+    name: 'Mouse', body: 90, tail: 85, // adult C57BL/6, about 25 g
+    fur: '#3b3734', ear: 0.085, eye: 0.02, girth: 0.2, note: 'adult mouse (C57BL/6), about 25 g: 9 cm head and body, 8.5 cm tail',
+  },
+};
+
+const PINK = '#d8a19c';
+
+// A rodent of head-and-body length 1 is built, then scaled to its size.
+export function makeRodent(kind) {
+  const sp = RODENTS[kind];
+  const L = sp.body, g = sp.girth;
+  const mat = (color, rough = 0.85) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
+  const fur = mat(sp.fur), skin = mat(PINK, 0.6), eyeMat = mat('#0b0b0c', 0.2);
+  const rodent = new THREE.Group();
+  rodent.name = sp.name;
+  const unit = new THREE.Group(); // built at length 1
+  unit.scale.setScalar(L);
+  rodent.add(unit);
+
+  // Body and head: a lathe round the long axis, from the rump (s = 0) to the nose (s = 1).
+  const prof = [
+    [0, 0], [0.04, 0.62], [0.1, 0.86], [0.2, 0.98], [0.3, 1], [0.42, 0.95], [0.55, 0.8],
+    [0.64, 0.64], [0.7, 0.6], [0.76, 0.6], [0.84, 0.48], [0.92, 0.3], [0.97, 0.15], [1, 0],
+  ];
+  const curve = new THREE.SplineCurve(prof.map(([s, r]) => new THREE.Vector2(r * g, s)));
+  const pts = curve.getPoints(48).map((p) => new THREE.Vector2(Math.max(p.x, 0), p.y));
+  pts[0].x = 0; pts[pts.length - 1].x = 0;
+  const bodyGeo = new THREE.LatheGeometry(pts, 40);
+  bodyGeo.rotateZ(-Math.PI / 2);          // axis along +x, nose at x = 1
+  bodyGeo.scale(1, 0.85, 1.05);            // a little flatter than round
+  const body = new THREE.Mesh(bodyGeo, fur);
+  const lift = 0.85 * g + 0.035;           // belly just off the ground
+  body.position.set(-0.5, lift, 0);
+  body.rotation.z = -0.06;                 // rump a little higher than the head
+  unit.add(body);
+
+  // Places on the body, by s along it and the side offsets as fractions of the girth there.
+  const at = (s, up, side) => {
+    const r = curve.getPoint(Math.min(1, Math.max(0, s))).x;
+    const p = new THREE.Vector3(s, up * r * 0.85, side * r * 1.05);
+    p.applyAxisAngle(new THREE.Vector3(0, 0, 1), -0.06);
+    return p.add(new THREE.Vector3(-0.5, lift, 0));
+  };
+
+  // Ears, eyes and nose.
+  for (const z of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), skin);
+    ear.scale.set(sp.ear, sp.ear * 1.1, sp.ear * 0.25);
+    ear.position.copy(at(0.74, 0.85, z * 0.55));
+    ear.rotation.set(z * 0.5, z * 0.35, 0);
+    unit.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(sp.eye, 14, 10), eyeMat);
+    eye.position.copy(at(0.85, 0.35, z * 0.8));
+    unit.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), skin);
+  nose.position.copy(at(0.995, 0, 0));
+  unit.add(nose);
+
+  // Legs: short pink feet under the shoulders and haunches.
+  for (const [s, z, len] of [[0.66, -1, 0.05], [0.66, 1, 0.05], [0.24, -1, 0.07], [0.24, 1, 0.07]]) {
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, len, 4, 10), skin);
+    foot.rotation.z = Math.PI / 2;
+    const p = at(s, 0, z * 0.75);
+    foot.position.set(p.x + 0.01, 0.022, p.z);
+    unit.add(foot);
+  }
+
+  // Tail: from the rump, curving round on the ground, tapering to a point.
+  const T = sp.tail / L, base = at(0.02, -0.1, 0);
+  const path = new THREE.CatmullRomCurve3([
+    base,
+    new THREE.Vector3(base.x - 0.12 * T, 0.035, 0.02 * T),
+    new THREE.Vector3(base.x - 0.45 * T, 0.018, 0.12 * T),
+    new THREE.Vector3(base.x - 0.75 * T, 0.015, 0.32 * T),
+    new THREE.Vector3(base.x - 0.85 * T, 0.015, 0.6 * T),
+  ]);
+  const segs = 60, radial = 10, r0 = 0.018;
+  const tailGeo = new THREE.TubeGeometry(path, segs, r0, radial, false);
+  const pos = tailGeo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i <= segs; i++) {
+    const c = path.getPointAt(i / segs), k = 1 - 0.85 * (i / segs);
+    for (let j = 0; j <= radial; j++) {
+      const n = i * (radial + 1) + j;
+      v.fromBufferAttribute(pos, n).sub(c).multiplyScalar(k).add(c);
+      pos.setXYZ(n, v.x, v.y, v.z);
+    }
+  }
+  tailGeo.computeVertexNormals();
+  unit.add(new THREE.Mesh(tailGeo, skin));
+
+  // Keep the tail's thickness on the ground: nothing below y = 0.
+  rodent.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(rodent);
+  unit.position.y -= box.min.y;
+  rodent.userData = { kind, note: sp.note, length: sp.body, tail: sp.tail };
+  return rodent;
+}

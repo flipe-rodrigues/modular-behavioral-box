@@ -161,6 +161,9 @@ h1, h2, h3, p { margin: 0; }
 .btn-group button:hover { background: var(--chip); }
 .btn-group button.active { background: var(--accent); color: var(--accent-ink); }
 .btn-group.small button { padding: 3px 8px; font-size: 12px; }
+.btn-group button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.btn-group button:disabled { opacity: 0.45; cursor: default; }
+.animal-control { gap: 6px; }
 
 .dock {
   position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
