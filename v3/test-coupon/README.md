@@ -24,7 +24,7 @@ The X-shaped blank, without back plates.
 
 - **Turning by hand:** the X felt good.
 - **Key socket:** the 5 mm hex key went in loose: the socket, drawn at 5.00 mm, came out larger by the laser's kerf. It is now drawn 0.15 mm smaller across flats (4.85 mm on 5 mm sheet, 2.85 mm on 3 mm), the one place with kerf compensation. A 5.5 mm M3 hex spacer was considered as the tool instead, but a standard hex key was preferred.
-- **Glue holes:** the four Ø3 holes in the spring plate were too small for a small brush to reach the face disc through. They are now Ø6, 2.5 mm inside the disc's rim.
+- **Glue holes:** the four Ø3 holes in the spring plate were too small for a small brush to reach the face disc through. They are now Ø6 on every sheet (not scaled, so the same brush fits the mouse box), 17.5 mm from the centre: 4.5 mm inside the face disc's rim on 5 mm, 1.5 mm on 3 mm.
 
 ## The files
 
@@ -35,11 +35,12 @@ The X-shaped blank, without back plates.
 | `coupon-3-outer-clear.pdf` | clear | outer layer with its twisted opening and the blank's outer plate cut in place: a cross on the diagonals when locked (an X), finger notches between the arms and the hex key socket in its hub, with arm tips that reach into the opening's ears (0.14 mm from the opening at the closest point, 0.06 mm on 3 mm); grey areas are engraved: all of the black layer's cavity outside the opening; four Ø2 peek holes over the locked spring arm tips |
 | `coupon-all-layers-one-piece.pdf` | any one acrylic | for testing on scraps: the three files above, unchanged (same cut order, engraving, mirroring and margins), side by side in one row: 330 × 110 mm on 5 mm sheet, 210 × 70 mm on 3 mm. Colour doesn't matter for the fit, but with one colour the peek holes can't show black against white |
 
-The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 3/5 of the 5 mm one (the face disc is Ø30, the peek holes Ø1.2). The covers have no module screws any more, only the key socket; it and the coupon's corner holes are not scaled:
+The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 3/5 of the 5 mm one (the face disc is Ø30, the peek holes Ø1.2). The covers have no module screws any more, only the key socket; it, the glue holes and the coupon's corner holes are not scaled:
 
 | Hole | 5 mm (M3) | 3 mm (M2) |
 |---|---|---|
 | Key socket (across flats: the hex key less 0.15 mm for the kerf) | 4.85 | 2.85 |
+| Glue holes (for the same brush) | Ø6 | Ø6 |
 | Coupon corners (clamping) | Ø3.20 | Ø2.20 |
 
 **Cutting:** matte side up for every sheet. Cut lines are 0.001 mm strokes, engraving is filled areas, and there is no kerf compensation except on the key socket (0.15 mm smaller across flats). The sheets are mirrored so that, with the matte sides facing the inside of the box, the module locks clockwise seen from outside.
@@ -56,6 +57,7 @@ The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 
 6. **In-place cuts:** the gaps the in-place cuts leave are 3/5 too (spring plate 0.08 mm, outer plate 0.06 mm, against 0.17 and 0.14 on 5 mm). Do the plates still drop out cleanly, without the cuts fusing?
 7. **Edges:** run a finger round every piece and the coupon's corners. Is anything still sharp?
 8. **Turning by hand:** the cross is 3/5 the size (6 mm arms, notches 3 mm deep) and the mouse spring is stiffer than the rat's: can fingers still lock and unlock it, or does it need the key?
+9. **Glue holes:** Ø6 like the rat box, 1.5 mm inside the Ø30 face disc's rim. Does the brush reach the disc, and does the solvent stay off the rim (a drop at a time), so the module doesn't get glued to the wall?
 
 ## What to check on the next 5 mm coupon (v3)
 
