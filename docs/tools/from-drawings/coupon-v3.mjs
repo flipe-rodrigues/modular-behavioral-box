@@ -23,6 +23,8 @@
 //   middle-layer cavity outside the opening, and peek holes over the spring arm tips to see
 //   whether the module is locked;
 // - back plates (any material).
+// It also writes the module alone (module-*.pdf): the same pieces on the same lines, without the
+// wall around them, to recut a cover for a coupon that is already cut.
 import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -199,12 +201,23 @@ const SHEETS = [
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] }] : []),
 ];
 
+// The module alone, for recutting the cover into a coupon already cut: the same pieces, cut on the
+// same lines (the face disc on the slot hole's line, as in place), without the wall around them.
+const MODULE_SHEETS = [
+  { file: 'module-1-face-white.pdf', title: `Blank module only, ${THICKNESS} mm sheet: face disc (white acrylic, matte side up)`,
+    items: [{ cut: [...face.holes, wall.inner].map(shape) }] },
+  { file: 'module-2-spring-black.pdf', title: `Blank module only, ${THICKNESS} mm sheet: spring plate (black acrylic, matte side up)`,
+    items: [{ cut: [...spring.holes, spring.outline].map(shape) }] },
+  { file: 'module-3-outer-clear.pdf', title: `Blank module only, ${THICKNESS} mm sheet: outer plate, the X (clear acrylic, matte side up)`,
+    items: [{ cut: [...outerPlate.holes, outerPlate.outline].map(shape) }] },
+];
+
 const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
 const pts = (g) => (g.r ? [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]] : g);
 mkdirSync(OUT, { recursive: true });
 let svg = '', sx = 0;
 const laid = []; // each sheet as written, for the one-piece coupon below
-for (const s of SHEETS) {
+for (const s of [...SHEETS, ...MODULE_SHEETS]) {
   let items = s.items.map((it) => Object.fromEntries(Object.entries(it).map(([k, gs]) => [k, MIRROR ? gs.map(flip) : gs])));
   const b = V.bbox(items.flatMap((it) => Object.values(it).flat().flatMap(pts)));
   const dx = MARGIN - b[0], dy = MARGIN - b[1];
@@ -226,8 +239,11 @@ for (const s of SHEETS) {
 }
 // Every layer on one piece, for testing on scraps of any one acrylic: the sheets above as they are
 // (each with its own margin, cut order and engraving) side by side in one row, in file order. The PDF page is the piece's size.
-{
-  const cells = laid.filter((x) => !x.file.startsWith('coupon-4'));
+// Once for the coupon with its wall, once for the module alone.
+for (const [file, cells, what] of [
+  ['coupon-all-layers-one-piece.pdf', laid.filter((x) => x.file.startsWith('coupon-') && !x.file.startsWith('coupon-4')), 'every layer'],
+  ['module-all-pieces-one-piece.pdf', laid.filter((x) => x.file.startsWith('module-')), 'the blank module alone, every piece'],
+]) {
   const cols = cells.length, rows = 1; // one row, layer after layer
   const colW = Array.from({ length: cols }, (_, c) => Math.max(0, ...cells.filter((_, i) => i % cols === c).map((x) => x.w)));
   const rowH = Array.from({ length: rows }, (_, r) => Math.max(...cells.filter((_, i) => Math.floor(i / cols) === r).map((x) => x.h)));
@@ -238,8 +254,7 @@ for (const s of SHEETS) {
     const mv = (g) => (g.r ? { c: [g.c[0] + dx, g.c[1] + dy], r: g.r } : V.move(g, dx, dy));
     return x.items.map((it) => Object.fromEntries(Object.entries(it).map(([k, gs]) => [k, gs.map(mv)])));
   });
-  const file = 'coupon-all-layers-one-piece.pdf';
-  V.writeCutPdf(`${OUT}/${file}`, W, H, items, { title: `Test coupon, ${THICKNESS} mm sheet, every layer on one piece (scraps, any acrylic, matte side up): ${cells.map((x) => x.file.replace('.pdf', '')).join(', ')}` });
+  V.writeCutPdf(`${OUT}/${file}`, W, H, items, { title: `Test coupon, ${THICKNESS} mm sheet, ${what} on one piece (scraps, any acrylic, matte side up): ${cells.map((x) => x.file.replace('.pdf', '')).join(', ')}` });
   log(`wrote ${file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm (${cells.map((x) => x.file.replace('.pdf', '')).join(', ')})`);
 }
 writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -130 ${sx + 5} 140" width="${Math.round((sx + 10) * 4)}" style="background:#f4f4f4">${svg}</svg>\n`);
