@@ -24,23 +24,26 @@ The X-shaped blank, without back plates.
 
 - **Turning by hand:** the X felt good.
 - **Key socket:** the 5 mm hex key went in loose: the socket, drawn at 5.00 mm, came out larger by the laser's kerf. It is now drawn 0.15 mm smaller across flats (4.85 mm on 5 mm sheet, 2.85 mm on 3 mm), the one place with kerf compensation. A 5.5 mm M3 hex spacer was considered as the tool instead, but a standard hex key was preferred.
-- **Glue holes:** the four Ø3 holes in the spring plate were too small for a small brush to reach the face disc through. They are now Ø6 on every sheet (not scaled, so the same brush fits the mouse box), 17.5 mm from the centre: 4.5 mm inside the face disc's rim on 5 mm, 1.5 mm on 3 mm.
+- **Glue holes:** the four Ø3 holes in the spring plate were too small for a small brush to reach the face disc through. They are now Ø5 (Ø3 on 3 mm), 18.5 mm from the centre (11.1 mm on 3 mm), so that their inner edges are flush with the cross's notches seen from outside, 4 mm inside the face disc's rim (2.4 mm on 3 mm).
 
 ## The files
 
 | File | Material | Contents |
 |---|---|---|
 | `coupon-1-inner-white.pdf` | white | inner layer with its Ø50 hole; the face disc is the hole's slug |
-| `coupon-2-middle-black.pdf` | black | middle layer with its cavity; the spring plate is cut in place at 14.5° (0.17 mm from the cavity at the closest point), with the hex key socket, no central hole, and four Ø6 holes to glue it to the face disc through (a small brush fits) |
+| `coupon-2-middle-black.pdf` | black | middle layer with its cavity; the spring plate is cut in place at 14.5° (0.17 mm from the cavity at the closest point), with the hex key socket, no central hole, and four Ø5 holes to glue it to the face disc through (a small brush fits), flush with the cross's notches |
 | `coupon-3-outer-clear.pdf` | clear | outer layer with its twisted opening and the blank's outer plate cut in place: a cross on the diagonals when locked (an X), finger notches between the arms and the hex key socket in its hub, with arm tips that reach into the opening's ears (0.14 mm from the opening at the closest point, 0.06 mm on 3 mm); grey areas are engraved: all of the black layer's cavity outside the opening; four Ø2 peek holes over the locked spring arm tips |
 | `coupon-all-layers-one-piece.pdf` | any one acrylic | for testing on scraps: the three files above, unchanged (same cut order, engraving, mirroring and margins), side by side in one row: 330 × 110 mm on 5 mm sheet, 210 × 70 mm on 3 mm. Colour doesn't matter for the fit, but with one colour the peek holes can't show black against white |
+| `module-1-face-white.pdf` | white | **the module alone** (no wall around it), to recut a cover for a coupon already cut: the face disc, cut on the slot hole's line as in place |
+| `module-2-spring-black.pdf` | black | the module alone: the spring plate, with its key socket and glue holes |
+| `module-3-outer-clear.pdf` | clear | the module alone: the outer plate (the X), with its key socket |
+| `module-all-pieces-one-piece.pdf` | any one acrylic | the three module files above on one piece, for scraps |
 
-The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 3/5 of the 5 mm one (the face disc is Ø30, the peek holes Ø1.2). The covers have no module screws any more, only the key socket; it, the glue holes and the coupon's corner holes are not scaled:
+The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 3/5 of the 5 mm one (the face disc is Ø30, the peek holes Ø1.2). The covers have no module screws any more, only the key socket; it and the coupon's corner holes are not scaled:
 
 | Hole | 5 mm (M3) | 3 mm (M2) |
 |---|---|---|
 | Key socket (across flats: the hex key less 0.15 mm for the kerf) | 4.85 | 2.85 |
-| Glue holes (for the same brush) | Ø6 | Ø6 |
 | Coupon corners (clamping) | Ø3.20 | Ø2.20 |
 
 **Cutting:** matte side up for every sheet. Cut lines are 0.001 mm strokes, engraving is filled areas, and there is no kerf compensation except on the key socket (0.15 mm smaller across flats). The sheets are mirrored so that, with the matte sides facing the inside of the box, the module locks clockwise seen from outside.
@@ -57,13 +60,13 @@ The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 
 6. **In-place cuts:** the gaps the in-place cuts leave are 3/5 too (spring plate 0.08 mm, outer plate 0.06 mm, against 0.17 and 0.14 on 5 mm). Do the plates still drop out cleanly, without the cuts fusing?
 7. **Edges:** run a finger round every piece and the coupon's corners. Is anything still sharp?
 8. **Turning by hand:** the cross is 3/5 the size (6 mm arms, notches 3 mm deep) and the mouse spring is stiffer than the rat's: can fingers still lock and unlock it, or does it need the key?
-9. **Glue holes:** Ø6 like the rat box, 1.5 mm inside the Ø30 face disc's rim. Does the brush reach the disc, and does the solvent stay off the rim (a drop at a time), so the module doesn't get glued to the wall?
+9. **Glue holes:** Ø3, 2.4 mm inside the Ø30 face disc's rim. Does the brush reach the disc through them, and does the solvent stay off the rim (a drop at a time), so the module doesn't get glued to the wall?
 
 ## What to check on the next 5 mm coupon (v3)
 
 1. **No back plates:** the module is three layers. Is it still easy to put in and take out?
 2. **Key socket:** drawn at 4.85 mm across flats now, for the kerf. Does the 5 mm hex key go in flush and snug, without forcing, and turn the module without rounding the socket's corners?
-3. **Gluing and turning by hand:** glue the module in the coupon: the face disc in the inner layer, the spring plate on it and locked, glued to the disc through its four Ø6 holes (does the brush reach the disc now?), then the cross on top, turned clockwise until its tips stop against the outer opening. Apply the solvent a drop at a time, away from the edges: it wicks along any gap, and could glue the module to the wall. Afterwards, does the cross stop at the lock (it should go no more than about half a degree past), and counterclockwise at the angle the module comes out? Can you lock and unlock it by hand, pinching two opposite arms or with fingers in the notches, and is it nicer than the key? Run a finger round the notches: is anything sharp?
+3. **Gluing and turning by hand:** glue the module in the coupon: the face disc in the inner layer, the spring plate on it and locked, glued to the disc through its four Ø5 holes (does the brush reach the disc now?), then the cross on top, turned clockwise until its tips stop against the outer opening. Apply the solvent a drop at a time, away from the edges: it wicks along any gap, and could glue the module to the wall. Afterwards, does the cross stop at the lock (it should go no more than about half a degree past), and counterclockwise at the angle the module comes out? Can you lock and unlock it by hand, pinching two opposite arms or with fingers in the notches, and is it nicer than the key? Run a finger round the notches: is anything sharp?
 4. **Glue:** the spring plate now has no central hole, so it glues to the face disc over most of the disc. Does it hold better?
 5. **Peek holes:** still Ø2 over the arm tips, as on the first coupon. Fully black when locked; and stop the turn just short of the click: is the white easy to see?
 6. **Engraving:** the PDFs draw it at 50% black; check the laser still reads it as engraving at the depth you want.
