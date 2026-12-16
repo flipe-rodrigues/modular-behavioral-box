@@ -26,7 +26,7 @@ export function featureShape(f, ctx) {
       if (!d) throw new Error(`no "${f.fit}" hole size for screw ${ctx?.screw?.size ?? '(none: pass a sheet context)'}`);
       return { kind: 'circle', c: f.at || [0, 0], r: d / 2 };
     }
-    case 'key': { // hex socket for the sheet's key (ctx.key.hex across flats, drawn smaller by its kerf), a flat at the top
+    case 'key': { // hex socket for the sheet's key (ctx.key.hex across flats; an optional key.kerf draws it smaller), a flat at the top
       const af = ctx?.key?.hex && ctx.key.hex - (ctx.key.kerf ?? 0);
       if (!af) throw new Error(`no hex key is set for ${ctx?.thickness ?? '?'} mm sheet (fasteners.json sheets)`);
       const R = af / Math.sqrt(3);
