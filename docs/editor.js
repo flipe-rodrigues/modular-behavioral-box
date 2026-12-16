@@ -50,14 +50,20 @@ const isMine = (id) => modules[id]?.origin === 'mine';
 const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
 const view = { root: null, parts: [], stages: [] }; // the 3D box: its pieces and how they explode
 
+// Modules that were renamed: boxes saved (in this browser or as files) with the old id still open.
+// "grip", the hand-turned cover, became the standard Blank in December 2026.
+const RENAMED = { grip: 'blank' };
+const renamed = (id) => RENAMED[id] ?? id;
 function normalise(b) {
+  const walls = JSON.parse(JSON.stringify(b.walls || {}));
+  for (const w of Object.values(walls)) for (const k of Object.keys(w || {})) w[k] = renamed(w[k]);
   return {
     schema: 'mbb-box/1',
     name: b.name || 'Untitled box',
     sheet: { thickness: 5, width: 600, height: 450, ...(b.sheet || {}) },
     size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
-    fill: b.fill ?? 'blank',
-    walls: JSON.parse(JSON.stringify(b.walls || {})),
+    fill: renamed(b.fill ?? 'blank'),
+    walls,
   };
 }
 // Box file as saved: walls and slots in a stable order, nothing empty.
