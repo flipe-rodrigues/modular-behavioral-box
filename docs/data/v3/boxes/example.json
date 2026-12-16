@@ -7,7 +7,6 @@
   "walls": {
     "front": { "1,1": "speaker", "1,2": "perforated", "1,3": "speaker", "2,1": "light", "2,2": "poke", "2,3": "light", "3,2": "poke" },
     "right": { "2,2": "poke" },
-    "left": { "2,2": "poke" },
-    "back": { "2,2": "grip" }
+    "left": { "2,2": "poke" }
   }
 }

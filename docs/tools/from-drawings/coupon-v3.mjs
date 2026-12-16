@@ -179,10 +179,15 @@ const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outli
   log(`edges: a Ø${2 * G.SAFE_RADIUS} mm disc reaches every corner (none sharp)`);
 }
 const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p.outline)[0]; const q = placed(p, 0, x + w / 2); x += w + MARGIN; return q; }); })();
-// The coupon's module is the hand grip: each layer where its plate differs from the blank's (the
-// spring plate's glue holes, the outer plate's cross) is cut with the grip's plate in place instead;
-// the blank's plates only on a sheet the grip doesn't fit.
-const GRIP = gripSheets();
+// The outer plate is a cross whose tips reach past the face disc into the ears of the outer
+// opening: it must stay in the opening through the whole turn, and its tips stop it just past
+// the lock and just past the insertion angle.
+{
+  const fits = (d) => fitsIn(V.turn(outerPlate.outline, d * DEG), wall.outer);
+  for (let d = 0; d <= insertDeg; d += 0.5) if (!fits(d)) throw new Error(`outer plate: leaves the opening at ${d}° of the turn`);
+  let lo = 0, hi = insertDeg; while (lo > -10 && fits(lo - 0.05)) lo -= 0.05; while (hi < insertDeg + 10 && fits(hi + 0.05)) hi += 0.05;
+  log(`outer plate: stays in the opening from locked to ${insertDeg}°, and stops at ${lo.toFixed(2)}° and ${hi.toFixed(2)}°`);
+}
 const SHEETS = [
   { file: 'coupon-1-inner-white.pdf', title: `Test coupon, ${THICKNESS} mm sheet, inner layer (white acrylic, matte side up)`,
     items: [{ cut: [...face.holes.map(shape), ...couponCuts(wall.inner, null)] }] }, // the hole's line is the disc's too
@@ -192,32 +197,7 @@ const SHEETS = [
     items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
   ...(backs.length ? [{ file: 'coupon-4-back-plates.pdf', title: `Test coupon, module back plates (any ${THICKNESS} mm acrylic)`,
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] }] : []),
-].map((x) => GRIP.find((y) => y.file === x.file) || x);
-function gripSheets() {
-  const grip = json('modules/core/grip.json');
-  if (G.checkModule(json('template.json'), grip, ctx).some((x) => x.level === 'error')) { log('hand grip: does not fit this sheet; no grip layers'); return []; }
-  const parts = G.moduleParts(template, grip, ctx).map((p) => ({ id: p.id, outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
-  const piece = (id) => { const p = parts.find((q) => q.id === id); return { outline: p.outline, holes: p.holes }; };
-  const layers = {
-    spring: { file: 'coupon-2-middle-black.pdf', layer: 'middle (black acrylic', opening: wall.middle, at: best.d, items: (pl) => [{ cut: couponCuts(wall.middle, pl) }] },
-    outer: { file: 'coupon-3-outer-clear.pdf', turns: true, layer: 'outer (clear acrylic', opening: wall.outer, at: 0, items: (pl) => [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, pl)] }] },
-  };
-  const ids = Object.keys(layers).filter((id) => grip.pieces[id] && JSON.stringify(grip.pieces[id]) !== JSON.stringify(blank.pieces[id]));
-  return ids.map((id) => {
-    const L = layers[id], pl = placed(piece(id), L.at);
-    const sharp = [pl.outline, ...pl.holes].flatMap((l, k) => G.sharpCorners(l, k > 0));
-    if (sharp.length) throw new Error(`hand grip ${id} plate: ${sharp.length} sharp corner(s)`);
-    if (!pl.outline.every((q) => V.inside(q, L.opening))) throw new Error(`hand grip ${id} plate: does not fit inside the opening`);
-    log(`hand grip: ${id} plate cut in place in ${L.file}, ${V.gap(pl.outline, L.opening).toFixed(2)} mm from the opening at the closest point`);
-    if (L.turns) { // a plate wider than the disc must stay in its opening through the whole turn
-      const fits = (d) => { const l = V.turn(pl.outline, d * DEG); return l.every((q) => V.inside(q, L.opening)) && !L.opening.some((q) => V.inside(q, l)); };
-      for (let d = 0; d <= insertDeg; d += 0.5) if (!fits(d)) throw new Error(`hand grip ${id} plate: leaves the opening at ${d}° of the turn`);
-      let lo = 0, hi = insertDeg; while (lo > -10 && fits(lo - 0.05)) lo -= 0.05; while (hi < insertDeg + 10 && fits(hi + 0.05)) hi += 0.05;
-      log(`hand grip: ${id} plate stays in the opening from locked to ${insertDeg}°, and stops at ${lo.toFixed(2)}° and ${hi.toFixed(2)}°`);
-    }
-    return { file: L.file, title: `Test coupon, ${THICKNESS} mm sheet, ${L.layer}, matte side up), with the hand grip's ${id} plate cut in place`, items: L.items(pl) };
-  });
-}
+];
 
 const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
 const pts = (g) => (g.r ? [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]] : g);

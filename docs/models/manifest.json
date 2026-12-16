@@ -302,16 +302,8 @@
           "id": "blank",
           "label": "Blank",
           "group": "Modules",
-          "description": "Solid face disc. The plates behind it match the nose poke's.",
-          "filter": "/ blank module-1 /",
-          "view": "inside"
-        },
-        {
-          "id": "grip",
-          "label": "Hand grip",
-          "description": "The blank with finger notches cut from its clear outer plate: a cross to twist by hand. The key socket stays as a fallback.",
-          "group": "Modules",
-          "filter": "/ grip module-1 /"
+          "description": "The standard cover: a solid face disc, the spring plate glued to it through four small holes, and a clear outer plate cut into an X to twist by hand. The X's tips stop it at the lock and at the insertion angle; a hex key socket through the middle is there for a stiff lock. No back plates.",
+          "filter": "/ blank module-1 /"
         },
         {
           "id": "light",
