@@ -24,6 +24,7 @@ The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in 
 - switch between **Acrylic** (inner white, middle black, outer crystal), **CAD** and **Clay** colours, plus wireframe;
 - **isolate**, hide or filter individual parts, and show overall **dimensions**;
 - put an adult Long-Evans **rat** (22 cm head and body) and/or a C57BL/6 **mouse** (a 3D scan of a 22 g female, at its own size) to scale inside the box or beside it ([sources and licences](docs/models/animals/README.md));
+- look at the nose poke's **circuit boards** (v2: the sensor board and the LED ring), converted from their STEP files in [`v2/`](v2/);
 - save a **PNG** of the current view.
 
 Jump straight to a model:

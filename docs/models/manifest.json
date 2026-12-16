@@ -243,6 +243,22 @@
           "description": "Slotted grille face; the outer plate has a large square opening.",
           "filter": "/ speaker module-1 /",
           "view": "inside"
+        },
+        {
+          "id": "poke-sensor-board",
+          "label": "Poke sensor board",
+          "group": "Circuit boards",
+          "description": "The nose poke's circuit board (rat poke simple v2.0): a GP1A57HR slotted photointerrupter that sees the snout break its beam, with its connectors, small parts and pin headers. Shown in its CAD colours, from the STEP file in v2/.",
+          "source": "models/v2/pcb/poke-sensor-board.glb",
+          "look": "original"
+        },
+        {
+          "id": "poke-led-ring",
+          "label": "Poke LED ring",
+          "group": "Circuit boards",
+          "description": "A ring board for the nose poke (ring box v1.0): four RGB LEDs (5050) and sixteen 0402 parts on one side, three two-pin headers on the other. Shown in its CAD colours, from the STEP file in v2/.",
+          "source": "models/v2/pcb/poke-led-ring.glb",
+          "look": "original"
         }
       ]
     },

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>STEP to GLB</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js"></script>
+  <style>body { font: 13px system-ui, sans-serif; margin: 12px; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+  <p>Converts STEP files into GLB for the viewer: see <a href="README.md">README.md</a>.</p>
+  <pre id="log"></pre>
+  <script type="module" src="convert.js"></script>
+</body>
+</html>

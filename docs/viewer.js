@@ -293,6 +293,17 @@ async function showItem(item) {
   state.item = item;
   updateHash();
   renderItemList();
+  // Items that carry their own colours (the circuit boards, "look": "original") open in that look;
+  // leaving them brings back the look that was on before.
+  if (item.look) {
+    if (!state.itemLook) state.lookBefore = state.look;
+    state.look = item.look;
+    state.itemLook = true;
+  } else if (state.itemLook) {
+    state.look = state.lookBefore || 'acrylic';
+    state.itemLook = false;
+  }
+  $$('[data-look]').forEach((x) => x.classList.toggle('active', x.dataset.look === state.look));
   clearModel();
   hideMessage();
   $('#itemDesc').textContent = item.description || '';
