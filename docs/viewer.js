@@ -49,14 +49,43 @@ renderer.localClippingEnabled = false;
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envMap;
 
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 1e5);
 scene.add(camera);
 const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
 keyLight.position.set(0.6, 1.0, 0.4);
 camera.add(keyLight);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55));
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55);
+scene.add(hemiLight);
+
+// "Flat": the lighting off. No reflections or highlights (no environment map, no key light), an
+// even light from all round instead, and each part's edges drawn so that its shape stays readable.
+const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x1d2329, transparent: true, opacity: 0.55 });
+const edgeGeometries = new Map(); // mesh geometry → its edges, shared by the meshes that share it
+function setEdges(on) {
+  state.model?.traverse((o) => {
+    if (!o.isMesh) return;
+    let e = o.children.find((c) => c.userData.edges);
+    if (on && !e) {
+      if (!edgeGeometries.has(o.geometry)) edgeGeometries.set(o.geometry, new THREE.EdgesGeometry(o.geometry, 25));
+      e = new THREE.LineSegments(edgeGeometries.get(o.geometry), edgeMaterial);
+      e.userData.edges = true;
+      e.raycast = () => {}; // clicks go to the part, not its edges
+      o.add(e);
+    }
+    if (e) e.visible = on;
+  });
+}
+function applyLighting() {
+  const flat = state.flat;
+  scene.environment = flat ? null : envMap;
+  keyLight.visible = !flat;
+  hemiLight.intensity = flat ? 2.6 : 0.55;
+  hemiLight.groundColor.set(flat ? 0xc4cbd2 : 0x9aa4ae);
+  setEdges(flat);
+}
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -363,6 +392,7 @@ async function showItem(item) {
   prepareExplode();
   buildGroups();
   applyLook();
+  if (state.flat) setEdges(true);
   setupGround();
   placeAnimals().then(() => { if (animalState.on.size && animalState.where === 'beside') frame(state.item.view || 'iso', false); });
   updateSection();
@@ -379,6 +409,8 @@ function clearModel() {
     world.remove(state.model);
   }
   state.model = null;
+  for (const g of edgeGeometries.values()) g.dispose();
+  edgeGeometries.clear();
   state.parts = [];
   state.groups = [];
   renderPartList();
@@ -660,6 +692,7 @@ function toggle(btn, fn) {
   });
 }
 toggle($('#wireBtn'), (on) => { state.wire = on; applyLook(); });
+toggle($('#flatBtn'), (on) => { state.flat = on; applyLighting(); });
 toggle($('#dimBtn'), () => updateDims());
 toggle($('#spinBtn'), (on) => { controls.autoRotate = on; });
 
