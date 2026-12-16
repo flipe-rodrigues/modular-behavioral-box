@@ -10,7 +10,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { makeRodent } from './lib/rodent.js';
+import { RODENTS, loadRodent } from './lib/rodent.js';
 import { prepareExplode as sharedPrepareExplode, applyExplode as sharedApplyExplode, placeSection } from './explode.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -353,7 +353,7 @@ async function showItem(item) {
   buildGroups();
   applyLook();
   setupGround();
-  placeAnimals();
+  placeAnimals().then(() => { if (animalState.on.size && animalState.where === 'beside') frame(state.item.view || 'iso', false); });
   updateSection();
   updateDims();
   renderItemStats();
@@ -691,12 +691,15 @@ function floorHeight(box) {
   return hits.length ? Math.max(...hits.map((h) => h.point.y)) : box.min.y;
 }
 
-function placeAnimals() {
-  while (animals.children.length) animals.remove(animals.children[0]);
+async function placeAnimals() {
+  const turn = (animalState.turn = (animalState.turn || 0) + 1);
   const kinds = ['rat', 'mouse'].filter((k) => animalState.on.has(k));
+  showCredits(kinds);
+  const list = await Promise.all(kinds.map((k) => (animalState.made[k] ||= loadRodent(k, gltfLoader))));
+  if (turn !== animalState.turn) return; // a later click has taken over
+  while (animals.children.length) animals.remove(animals.children[0]);
   if (!kinds.length || !state.model) return;
   const box = modelBox(false);
-  const list = kinds.map((k) => (animalState.made[k] ||= makeRodent(k)));
   const gap = 20;
   const boxes = list.map((a) => { a.position.set(0, 0, 0); a.updateMatrixWorld(true); return new THREE.Box3().setFromObject(a); });
   const across = boxes.reduce((s, b) => s + b.max.z - b.min.z, 0) + gap * (list.length - 1);
@@ -712,18 +715,28 @@ function placeAnimals() {
   });
 }
 
-$$('[data-animal]').forEach((b) => b.addEventListener('click', () => {
+// Who made each model, and its licence, while it is shown.
+function showCredits(kinds) {
+  const el = $('#animalCredit');
+  el.hidden = !kinds.length;
+  el.innerHTML = kinds.map((k) => {
+    const c = RODENTS[k].credit;
+    return `${c.what}: <a href="${c.href}" target="_blank" rel="noopener">${c.title}</a> by ${c.by}, <a href="${c.licenseHref}" target="_blank" rel="noopener">${c.license}</a>, ${c.changed}`;
+  }).join(' · ');
+}
+
+$$('[data-animal]').forEach((b) => b.addEventListener('click', async () => {
   const k = b.dataset.animal, on = !animalState.on.has(k);
   if (on) animalState.on.add(k); else animalState.on.delete(k);
   b.setAttribute('aria-pressed', String(on));
   $$('[data-where]').forEach((x) => { x.disabled = !animalState.on.size; });
-  placeAnimals();
+  await placeAnimals();
   if (on && animalState.where === 'beside') frame(state.item?.view || 'iso');
 }));
-$$('[data-where]').forEach((b) => b.addEventListener('click', () => {
+$$('[data-where]').forEach((b) => b.addEventListener('click', async () => {
   animalState.where = b.dataset.where;
   $$('[data-where]').forEach((x) => x.classList.toggle('active', x === b));
-  placeAnimals();
+  await placeAnimals();
   frame(state.item?.view || 'iso');
 }));
 

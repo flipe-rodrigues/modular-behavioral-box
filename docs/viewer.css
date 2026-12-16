@@ -164,6 +164,9 @@ h1, h2, h3, p { margin: 0; }
 .btn-group button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .btn-group button:disabled { opacity: 0.45; cursor: default; }
 .animal-control { gap: 6px; }
+.animal-credit { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--muted); margin-top: -4px; }
+.animal-credit[hidden] { display: none; }
+.animal-credit a { color: inherit; }
 
 .dock {
   position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);

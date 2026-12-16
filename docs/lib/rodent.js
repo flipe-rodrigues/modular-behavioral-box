@@ -1,22 +1,44 @@
-// Simple to-scale rats and mice for the viewer: built from a few smooth shapes, in millimetres,
-// standing on the ground (y = 0), nose towards +x. Only the size is meant to be right.
+// To-scale rats and mice for the viewer, in millimetres, standing on the ground (y = 0), nose
+// towards +x. Each loads a model from models/animals/ (see the README there for sources and
+// licences); if that fails, a simple one built from a few smooth shapes stands in.
 import * as THREE from 'three';
 
-// Typical adult lab animals: head-and-body length, tail length (mm), and the look.
+// Typical adult lab animals: head-and-body length, tail length (mm), and the look of the stand-in.
 export const RODENTS = {
   rat: {
-    name: 'Rat', body: 220, tail: 190, // adult Long-Evans / Sprague-Dawley, about 350 g
-    fur: '#b9aa9a', ear: 0.055, eye: 0.012, girth: 0.19, note: 'adult rat, about 350 g: 22 cm head and body, 19 cm tail',
+    name: 'Rat', body: 220, tail: 190, // adult Long-Evans, about 350 g
+    fur: '#b9aa9a', ear: 0.055, eye: 0.012, girth: 0.19, note: 'adult Long-Evans rat, about 350 g: 22 cm head and body',
+    model: 'models/animals/rat-long-evans.glb',
+    credit: { what: 'Rat', title: 'Lab Rat', by: 'victorberdugo1', href: 'https://sketchfab.com/3d-models/lab-rat-9f1e720a87ac40e7bda7096d760cced7', license: 'CC BY 4.0', licenseHref: 'https://creativecommons.org/licenses/by/4.0/', changed: 'Long-Evans coat added' },
   },
   mouse: {
     name: 'Mouse', body: 90, tail: 85, // adult C57BL/6, about 25 g
-    fur: '#3b3734', ear: 0.085, eye: 0.02, girth: 0.2, note: 'adult mouse (C57BL/6), about 25 g: 9 cm head and body, 8.5 cm tail',
+    fur: '#3b3734', ear: 0.085, eye: 0.02, girth: 0.2, note: 'C57BL/6 mouse, female, 146 days, 22 g: a 3D scan at its own size',
+    model: 'models/animals/mouse-c57bl6.glb',
+    credit: { what: 'Mouse', title: 'C57BL/6 scan', by: 'Matt Gaidica (Neurotech Hub, with the Papouin Lab), © 2026 Washington University in St. Louis', href: 'https://sketchfab.com/3d-models/7d952a75faf74cbfa3a82e7406b3dc50', license: 'CC BY-NC-SA 4.0', licenseHref: 'https://creativecommons.org/licenses/by-nc-sa/4.0/', changed: 'reduced' },
   },
 };
 
+// The animal's model, standing on y = 0; the simple stand-in if it can't be loaded.
+export async function loadRodent(kind, loader) {
+  const sp = RODENTS[kind];
+  try {
+    const gltf = await loader.loadAsync(sp.model);
+    const rodent = new THREE.Group();
+    rodent.name = sp.name;
+    rodent.add(gltf.scene);
+    rodent.updateMatrixWorld(true);
+    gltf.scene.position.y -= new THREE.Box3().setFromObject(rodent).min.y;
+    rodent.userData = { kind, note: sp.note, credit: sp.credit };
+    return rodent;
+  } catch (e) {
+    console.warn(`${sp.name}: ${sp.model} did not load, showing a simple stand-in`, e);
+    return makeRodent(kind);
+  }
+}
 const PINK = '#d8a19c';
 
-// A rodent of head-and-body length 1 is built, then scaled to its size.
+// The stand-in: a rodent of head-and-body length 1 is built, then scaled to its size.
 export function makeRodent(kind) {
   const sp = RODENTS[kind];
   const L = sp.body, g = sp.girth;
