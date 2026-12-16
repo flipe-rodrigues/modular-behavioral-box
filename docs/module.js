@@ -334,7 +334,7 @@ function renderProps() {
     sel.addEventListener('change', () => edit(() => { f.fit = sel.value; }));
     rows.push(el('label', { className: 'field' }, el('span', { textContent: `Fit for the ${ctx().screw.size} screw` }), sel));
   }
-  if (f.type === 'key') rows.push(el('p', { className: 'panel-text', textContent: `A hex socket for the ${ctx().key?.name ?? 'sheet\u2019s hex key'}, drawn at size (no scaling, no kerf compensation).` }));
+  if (f.type === 'key') rows.push(el('p', { className: 'panel-text', textContent: `A hex socket for the ${ctx().key?.name ?? 'sheet\u2019s hex key'}, drawn ${ctx().key?.kerf ? `${ctx().key.kerf} mm smaller across flats, for the laser\u2019s kerf` : 'at size'} (not scaled).` }));
   if (['circle', 'rect', 'slot', 'polygon'].includes(f.type)) {
     const box = el('input', { type: 'checkbox' });
     box.checked = f.scale === false;

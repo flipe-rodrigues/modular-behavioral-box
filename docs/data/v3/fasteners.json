@@ -1,11 +1,11 @@
 {
   "schema": "mbb-fasteners/1",
-  "note": "The sheet thickness picks the screw (and the animal and scale, below); every screw hole, nut slot and joint in the box is sized from that screw's entry here. Hole sizes are what is drawn (no kerf compensation).",
+  "note": "The sheet thickness picks the screw (and the animal and scale, below); every screw hole, nut slot and joint in the box is sized from that screw's entry here. Hole sizes are what is drawn (no kerf compensation), except the key socket, drawn smaller across flats by the key's kerf so that it comes out of the laser at the key's size.",
   "bySheetThickness": { "5": "M3", "3": "M2" },
   "sheets": {
     "note": "The sheet also picks the animal and the scale. The template and the module files are drawn for the 5 mm sheet (rat); on another sheet every size and position is multiplied by scale, except the screw interfaces (screw holes, nut slots, joint cross slots: from the screw above) and the edge radii (template edges). key: the hex key that turns a module by its key hole (a key feature: a hexagon this many mm across flats, drawn at size, not scaled).",
-    "5": { "animal": "rat", "scale": 1, "key": { "hex": 5, "name": "5 mm hex key (as for M6 socket screws)" } },
-    "3": { "animal": "mouse", "scale": 0.6, "key": { "hex": 3, "name": "3 mm hex key (as for M4 socket screws)" } }
+    "5": { "animal": "rat", "scale": 1, "key": { "hex": 5, "kerf": 0.15, "name": "5 mm hex key (as for M6 socket screws)" } },
+    "3": { "animal": "mouse", "scale": 0.6, "key": { "hex": 3, "kerf": 0.15, "name": "3 mm hex key (as for M4 socket screws)" } }
   },
   "screws": {
     "M3": {

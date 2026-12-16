@@ -9,7 +9,7 @@
   ],
   "sheet": "any thickness listed in fasteners.json; it sets the screw and every thickness-based size",
   "assembly": {
-    "cut": "matte side up; no kerf compensation",
+    "cut": "matte side up; no kerf compensation, except the key socket (fasteners.json)",
     "inPlace": "every module piece is cut in place in its wall layer: the face disc on the inner hole's line, the spring and outer plates inside their openings at the angle with most clearance (0.15–0.18 mm worked on the first test coupon); lids too",
     "engraving": "inside face of the outer layer: all of the middle-layer cavity outside the outer opening, so the spring plate turns freely; the first coupon was engraved a little shallow (lock slightly stiff)",
     "layers": "a wall's three layers (and a lid's) are bonded with acrylic solvent glue, aligned in a gluing jig",
