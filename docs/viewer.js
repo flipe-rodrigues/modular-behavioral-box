@@ -256,7 +256,8 @@ function applyLook() {
       const hasNormals = !!mesh.geometry.attributes.normal;
       const base = mesh.userData.originalMaterial;
       let mat;
-      if (state.look === 'original') {
+      // a rule with "original": true keeps the file's own colours in the Acrylic look too (the circuit boards)
+      if (state.look === 'original' || (state.look === 'acrylic' && rule.original)) {
         mat = (Array.isArray(base) ? base[0] : base).clone();
         part.color = '#' + (mat.color ? mat.color.getHexString() : 'c9ccd1');
       } else if (state.look === 'clay') {

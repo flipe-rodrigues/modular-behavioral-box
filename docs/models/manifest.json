@@ -2,6 +2,7 @@
   "title": "Modular behavioral box",
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
+    { "match": "circuit.board(?!s)", "original": true },
     {
       "match": "lock spacer",
       "color": "#ecebe4",
@@ -243,6 +244,13 @@
           "description": "Slotted grille face; the outer plate has a large square opening.",
           "filter": "/ speaker module-1 /",
           "view": "inside"
+        },
+        {
+          "id": "poke-boards",
+          "label": "Nose poke with its boards",
+          "group": "Circuit boards",
+          "description": "The nose poke with both boards in place. The LED ring sits in the spring plate's Ø45 hole, its LEDs against the white face disc; its three socket headers stand out through the outer plate's slots. The sensor board plugs into them, its pins through the slots of the first back plate, and takes the second back plate's place (the drawing has the board's outline there). The first back plate is turned 90° from the drawing so that its slots meet the headers. The connector legs under the sensor board reach 1.6 mm into the first back plate, which has no holes for them. Built by docs/tools/step/poke-boards.html.",
+          "source": "models/v2/poke-boards.glb"
         },
         {
           "id": "poke-sensor-board",
