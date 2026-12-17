@@ -63,6 +63,7 @@ function normalise(b) {
     sheet: { thickness: 5, width: 600, height: 450, ...(b.sheet || {}) },
     size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
     fill: renamed(b.fill ?? 'blank'),
+    noLid: FACES.map((f) => f.name).filter((n) => (b.noLid || []).includes(n)), // walls made in one piece
     walls,
   };
 }
@@ -75,7 +76,8 @@ function serialise(b) {
     const keys = Object.keys(w).sort((p, q) => { const [a, c] = p.split(',').map(Number), [d, e] = q.split(',').map(Number); return a - d || c - e; });
     walls[f.name] = Object.fromEntries(keys.map((k) => [k, w[k]]));
   }
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, walls };
+  const noLid = FACES.map((f) => f.name).filter((n) => b.noLid.includes(n));
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, ...(noLid.length ? { noLid } : {}), walls };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -99,6 +101,13 @@ function setSlot(face, key, brush) {
   if (brush === 'default') {
     if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
   } else (walls[face] ||= {})[key] = brush;
+  changed();
+}
+
+// A wall's lid on or off. Off, the wall is cut in one piece per layer; its modules stay put.
+function setLid(face, on) {
+  const rest = state.box.noLid.filter((n) => n !== face);
+  state.box.noLid = on ? rest : FACES.map((f) => f.name).filter((n) => n === face || rest.includes(n));
   changed();
 }
 
@@ -139,6 +148,7 @@ function initSidebar() {
     scheduleBuild(false);
   });
 
+  $('#lidOn').addEventListener('change', (e) => setLid(FACES[state.face].name, e.target.checked));
   $('#wallTabs').append(...FACES.map((f, i) => {
     const b = el('button', { type: 'button' }, f.name, el('span', { className: 'n' }));
     b.setAttribute('role', 'tab');
@@ -207,7 +217,13 @@ function renderSidebar() {
     btn.classList.toggle('active', i === state.face);
     btn.setAttribute('aria-selected', String(i === state.face));
     btn.querySelector('.n').textContent = `${cols}×${rows}`;
+    btn.title = b.noLid.includes(FACES[i].name) ? 'No lid: this wall is cut in one piece' : '';
   });
+  const hasLid = !b.noLid.includes(FACES[state.face].name);
+  $('#lidOn').checked = hasLid;
+  $('#wallNote').textContent = hasLid
+    ? 'Seen from outside. The dashed area is the removable lid.'
+    : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out or lid screws.';
   renderGrid();
   renderSummary();
 }
@@ -230,6 +246,7 @@ function renderGrid() {
     grid.append(b);
   }
   // the lid: the inner (rows − 2) × (cols − 2) slots
+  if (state.box.noLid.includes(face)) return;
   requestAnimationFrame(() => {
     const a = grid.querySelector('[data-r="1"][data-c="1"]'), z = grid.querySelector(`[data-r="${rows - 2}"][data-c="${cols - 2}"]`);
     if (!a || !z) return;
@@ -261,6 +278,7 @@ function renderSummary() {
   row('Modules', String(total));
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
   row('Plain slots', String(M.plainSlots));
+  row('Lids', `${M.lids} of ${FACES.length}`);
 }
 
 /* ------------------------------------------------------------------- 3D */

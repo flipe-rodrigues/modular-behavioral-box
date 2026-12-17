@@ -385,7 +385,9 @@ function cornered(a, b, corner) {
 
 // Every wall layer, as { frame: { outline, holes }, lid: { outline, holes } } per layer, for a
 // wall of cols × rows slots. `plain` lists "row,col" slots left solid. Holes are shapes.
-export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
+// With `lid: false` the wall is one piece per layer: every slot is in the frame, with no lid
+// cut-out and no lid screw holes, and each layer's `lid` is null.
+export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true } = {}) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
   const r = Math.min(W.edge.cornerRadius, T);
@@ -393,7 +395,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
   const lx = ((cols - 2) * P) / 2, ly = ((rows - 2) * P) / 2;                          // lid corners
   const slots = [];
   for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
-    slots.push({ key: `${row},${col}`, row, col, x: (col - (cols - 1) / 2) * P, y: ((rows - 1) / 2 - row) * P, lid: row > 0 && row < rows - 1 && col > 0 && col < cols - 1 });
+    slots.push({ key: `${row},${col}`, row, col, x: (col - (cols - 1) / 2) * P, y: ((rows - 1) / 2 - row) * P, lid: lid && row > 0 && row < rows - 1 && col > 0 && col < cols - 1 });
   }
   const poly = (pts) => ({ kind: 'poly', pts });
   const slotHole = (L, s) => poly(W.slotHoles[L].map(([x, y]) => [x + s.x, y + s.y]));
@@ -405,8 +407,8 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
     const peekD = peekDiameter(template, ctx);
     const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(peekD, [x + s.x, y + s.y])) : []);
     const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
-    frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
-    if (L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
+    if (lid) frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
+    if (lid && L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     if (L === W.joint.headLayer) {
       // one screw per edge, through this layer into the cross slot of the wall alongside
       const am = cx + 2 * T, bm = cy + 2 * T, o = W.joint.headOffset * T; // middle layer half sizes; screw line
@@ -417,7 +419,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set()) {
     const R = cornerRadius(template), soft = (outline, holes) => ({ outline: softShape(outline, false, R), holes: holes.map((h) => softShape(h, true, R)) });
     out[L] = {
       frame: soft(poly(pinwheel(a, b, T, r, slot)), frameHoles),
-      lid: soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles),
+      lid: lid ? soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles) : null,
     };
   });
   return { layers: out, slots, inside: [cx, cy] };
@@ -495,6 +497,10 @@ export function checkBox(box, moduleIds, fasteners) {
   const size = { wide: BOX_SIZE.default, deep: BOX_SIZE.default, tall: BOX_SIZE.default, ...(box.size || {}) };
   for (const [k, v] of Object.entries(size)) {
     if (!Number.isInteger(v) || v < BOX_SIZE.min || v > BOX_SIZE.max) problems.push(`size.${k} is ${v}: it must be a whole number from ${BOX_SIZE.min} to ${BOX_SIZE.max}`);
+  }
+  if (box.noLid !== undefined) {
+    if (!Array.isArray(box.noLid)) problems.push('noLid must be a list of walls');
+    else for (const wall of box.noLid) { try { wallGrid(wall, size); } catch { problems.push(`noLid: "${wall}" is not a wall`); } }
   }
   const known = (id) => id === PLAIN || moduleIds.has(id);
   if (box.fill !== undefined && !known(box.fill)) problems.push(`fill "${box.fill}" is not a module`);

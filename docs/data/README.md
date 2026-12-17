@@ -124,6 +124,7 @@ The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor
   "sheet": { "thickness": 5, "width": 600, "height": 450 },
   "size": { "wide": 5, "deep": 5, "tall": 5 },
   "fill": "blank",
+  "noLid": ["bottom"],
   "walls": { "front": { "2,2": "poke", "0,0": "plain" } }
 }
 ```
@@ -133,7 +134,8 @@ The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor
   - Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
 - Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Slots not listed get `fill`.
 - **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. `"fill": "plain"` makes every slot not listed plain.
-- `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions and module names. The build and the box editor refuse a box that fails it, or that uses a module failing `checkModule` on its sheet (a module whose holes come too close to an edge at 3/5 scale, for example).
+- **`noLid`** lists walls made without a removable lid. Each layer of such a wall is cut in one piece, with every slot in it. The lid cut-out and the four lid screw holes (in the middle frame layer and the lid's outer layer) go away. The modules stay where they were. Leave `noLid` out to give every wall its lid.
+- `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions, module names and `noLid`. The build and the box editor refuse a box that fails it, or that uses a module failing `checkModule` on its sheet (a module whose holes come too close to an edge at 3/5 scale, for example).
 
 ## Where the files came from
 
