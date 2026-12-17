@@ -63,9 +63,9 @@ For 5 mm sheet, the generated 5 × 5 wall and lid match the wall drawing to 0.08
 | `back1` back plate 1 | behind the wall | any | 47 mm plate | 4 × `clearance` |
 | `back2` back plate 2 | behind the wall | any | 45 mm plate | 4 × `clearance` |
 
-Only the first three are required. The v3 cover (`blank`) has no back plates and no screws: three glued layers, nothing behind the wall to grab. It is turned by hand instead: its clear outer plate is a cross, four 10 mm arms on the diagonals when locked (an X) with finger notches between them down to a 16 mm hub, every corner rounded. The arm tips reach into the ears of the wall's outer opening, as far as they can while staying in it through the whole turn, so they stop the cross at the lock and at the insertion angle, which also sets its angle when it is glued on ([`blank-v3.mjs`](../tools/from-drawings/blank-v3.mjs) generates it; a module can replace a piece's outline like this, as long as it keeps the template's holes). A **key socket** through the spring and outer plates (a `key` feature: a hexagon for the sheet's hex key, 5 mm across flats on 5 mm sheet and 3 mm on 3 mm) turns a stiff lock. The spring plate has no central hole, only four Ø5 glue holes (Ø3 on 3 mm), wide enough for a small brush, with their inner edges flush with the cross's notches so that, seen from outside, the cross hides none of them, so the face disc is glued to it over most of its area, about 1,860 mm², against 370 mm² for the v2 blank's Ø45 hole. The outer plate keeps 1,344 of the disc's 2,445 mm², so the box is lighter too.
+Only the first three are required. The v3 blank cover (`blank`) has no back plates and no screws: three glued layers, nothing behind the wall to grab. It is turned by hand instead: its clear outer plate is a cross, four 10 mm arms on the diagonals when locked (an X) with finger notches between them down to a 16 mm hub, every corner rounded. The arm tips reach into the ears of the wall's outer opening, as far as they can while staying in it through the whole turn, so they stop the cross at the lock and at the insertion angle, which also sets its angle when it is glued on ([`blank-v3.mjs`](../tools/from-drawings/blank-v3.mjs) generates it; a module can replace a piece's outline like this, as long as it keeps the template's holes). A **key socket** through the spring and outer plates (a `key` feature: a hexagon for the sheet's hex key, 5 mm across flats on 5 mm sheet and 3 mm on 3 mm) turns a stiff lock. The spring plate has no central hole, only four Ø5 glue holes (Ø3 on 3 mm), wide enough for a small brush, with their inner edges flush with the cross's notches so that, seen from outside, the cross hides none of them, so the face disc is glued to it over most of its area, about 1,860 mm², against 370 mm² for the v2 blank's Ø45 hole. The outer plate keeps 1,344 of the disc's 2,445 mm², so the box is lighter too. The **perforated cover** is the blank cover with the v2 perforated module's holes, so air passes through: five Ø3 holes in the face disc, the star-shaped cut-out over them in the spring plate (which takes the middle, so its key socket is only in the X), and four Ø3 holes in the X's hub. `blank-v3.mjs` writes the X into both.
 
-The template's pieces have no holes of their own. The four module screws (`screws.pattern`, a 35.64 mm square) are only for modules with back plates, which they clamp on along with whatever the back plates hold: Nose poke, Light, Perforated and Speaker list them as the fixed `holes` of their spring, outer and back plates. The covers are glued and have none. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
+The template's pieces have no holes of their own. The four module screws (`screws.pattern`, a 35.64 mm square) are only for modules with back plates, which they clamp on along with whatever the back plates hold: Nose poke, Light and Speaker list them as the fixed `holes` of their spring, outer and back plates. The covers (the blank cover and the perforated cover) are glued and have none. The module goes in at 26° and locks by turning clockwise, seen from outside, to 0°.
 
 **Wall.** The template also holds:
 - the slot hole of each layer;
@@ -103,6 +103,30 @@ A module lists the template pieces it uses and adds **features** (holes) to each
 
 A piece may also replace its template `outline` or `holes`. The core modules do this only where the drawings themselves differ from the template, and say so in a `note`. `extraPieces` holds pieces that belong to one module only, such as the poke's 30 mm piece.
 
+**Components** are what a module holds that isn't cut: circuit boards, a speaker. Each is a 3D model placed in the module, which the box editor, the module editor and the published model show in place:
+
+```json
+"components": [
+  { "name": "LED ring circuit board", "model": "models/v2/pcb/poke-led-ring.glb", "z": 5, "angle": -90 },
+  { "name": "sensor circuit board", "model": "models/v2/pcb/poke-sensor-board.glb", "z": 11, "angle": -90, "at": [-0.73, 0] }
+]
+```
+
+- `model` is a GLB file under `docs/`, in metres as glTF is (the boards come from STEP files through [`tools/step/convert.html`](../tools/step/)). Its y axis goes along the module's axis, out of the box; its x along the module's x.
+- `z` is how far its origin is from the face disc's inner side, in mm (the face disc is 0 to 5 on the rat box, the spring plate 5 to 10, and so on); `at` moves it across, and `angle` turns it, in degrees anticlockwise seen from outside.
+- Components are bought, not cut, so they don't scale: on 3 mm sheet the module is 3/5 the size and they would not fit, so they are left out of the 3D (the mouse box's electronics are still to be designed).
+- `checkModule` checks that each has a name, a `.glb` model and a `z`.
+
+The core modules hold these:
+
+| Module | Components | How they sit |
+|---|---|---|
+| Nose poke | LED ring and sensor board (the v2 nose poke's, from `v2/ring box v1.0.step` and `v2/rat poke simple v2.0.step`) | The ring in the spring plate's Ø45 hole, LEDs against the face disc; its three socket headers out through the outer plate's and first back plate's slots; the sensor board plugged into them behind the first back plate, which is turned 90° from the drawing to meet them (as in the v2 nose poke with its boards). The sensor board takes the place of the drawing's second back plate, which has the board's outline and is not cut. |
+| Light | the same two boards | As in the nose poke. The light's outer and first back plates get the nose poke's three header slots, as notches in their Ø33.6 holes. |
+| Speaker | Visaton K 36 WP, 8 Ω (art. no. 2912) | Its Ø33.8 basket in the first back plate's Ø33.6 hole and its Ø36 front rim against that plate, its front toward the grille (assumed: the drawing doesn't say). Visaton publishes no 3D model; [`speaker-k36wp.mjs`](../tools/from-drawings/speaker-k36wp.mjs) draws one from the data sheet's dimension drawing. |
+
+The nose poke's 30 mm piece (`extraPieces`) is still stacked behind the other pieces, where it was assumed to go; with the sensor board in place it runs into the board's parts.
+
 The [module editor](https://flipe-rodrigues.github.io/modular-behavioral-box/module.html) writes and opens these files. You pick a piece, add holes, and drag or type them into place, with the other pieces' holes shown so holes line up through the stack. A 3D preview of the module updates as you go. The drawing is always in the module file's units (the rat box); on 3 mm the 3D preview and the checks are at mouse scale.
 
 Each module that passes its checks is kept in your browser, under its id, and shows in the box editor marked ✎. Changes reach an open box editor right away, and the box editor checks these modules again for the box's sheet. They stay in that browser only: to build a box that uses one, or to share it, add its file to the repo (below).
@@ -116,7 +140,7 @@ Overlapping holes only get a warning: they cut as one hole.
 
 ## Box (`boxes/*.json`)
 
-The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) writes and opens these files: pick the sheet and size, then click slots to place modules or make them plain. Its 3D preview is built by the same code as the published model; `BOX=path/to/box.json node build-v3.mjs` builds the same box as a model file.
+The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) writes and opens these files: pick the sheet and size, then click slots to place modules or set them to None (no module). Its 3D preview is built by the same code as the published model; `BOX=path/to/box.json node build-v3.mjs` builds the same box as a model file.
 
 ```json
 {
@@ -133,7 +157,7 @@ The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor
 - `size` gives the number of slots across (`wide`), front to back (`deep`) and up (`tall`): whole numbers from 3 to 7, all 5 by default. Any combination works, not only cubes.
   - Front and back walls are `wide` × `tall` slots, left and right `deep` × `tall`, top and bottom `wide` × `deep`.
 - Each wall maps `"row,col"`, counted from its top-left slot as seen from outside, to a module `id`. Slots not listed get `fill`.
-- **`"plain"`** instead of a module leaves the wall solid there: no hole in any layer and no module to cut or assemble. `"fill": "plain"` makes every slot not listed plain.
+- **`"plain"`** instead of a module (**None** in the box editor) leaves the wall solid there: no hole in any layer and no module to cut or assemble. `"fill": "plain"` makes every slot not listed plain. In the box editor, choosing a fill also fills every slot set to None.
 - **`noLid`** lists walls made without a removable lid. Each layer of such a wall is cut in one piece, with every slot in it. The lid cut-out and the four lid screw holes (in the middle frame layer and the lid's outer layer) go away. The modules stay where they were. Leave `noLid` out to give every wall its lid.
 - `checkBox` in [`geometry.js`](../lib/geometry.js) checks a box file: sheet, sizes, slot positions, module names and `noLid`. The build and the box editor refuse a box that fails it, or that uses a module failing `checkModule` on its sheet (a module whose holes come too close to an edge at 3/5 scale, for example).
 

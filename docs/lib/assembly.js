@@ -48,10 +48,11 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const half = [inside(size.wide), inside(size.tall), inside(size.deep)];
   const outside = half.map((h) => 2 * (h + 3 * T));
 
-  const modules = {};
+  const modules = {}, components = {};
   for (const [id, mod] of Object.entries(modFiles)) {
     if (!used.has(id)) continue; // a module that fits another sheet only may not build on this one
     modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: NAME_BY_LAYER[p.layer] || p.name, loops: loopsOf(p.outline, p.holes) }));
+    components[id] = G.moduleComponents(mod, ctx);
   }
 
   const layout = box.walls || {};
@@ -75,7 +76,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   FACES.forEach((f, fi) => {
     const h = f.N.reduce((s, n, k) => s + Math.abs(n) * half[k], 0); // distance of the inside face
     const w = wallFor(fi);
-    const notes = [w.lid ? '' : 'no lid', w.plain.size ? `${w.plain.size} plain` : ''].filter(Boolean);
+    const notes = [w.lid ? '' : 'no lid', w.plain.size ? `${w.plain.size} none` : ''].filter(Boolean);
     const tag = notes.length ? ` (${notes.join(', ')})` : '';
     plainSlots += w.plain.size;
     const wn = { name: `wall-${fi + 1}`, face: f.name, basis: [f.U, f.W, f.N], children: [] };
@@ -93,10 +94,27 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       counts[type] = (counts[type] || 0) + 1;
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
-        children: modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: p.layer, loops: p.loops, depth: T } })),
+        children: [
+          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: p.layer, loops: p.loops, depth: T } })),
+          ...componentNodes(type, components[type], h),
+        ],
       });
     }
     root.children.push(wn);
   });
-  return { problems: [], ctx, size, half, outside, root, modules, wallFor, typeAt, counts, plainSlots, lids };
+  return { problems: [], ctx, size, half, outside, root, modules, components, wallFor, typeAt, counts, plainSlots, lids };
+}
+
+// A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
+// its face disc at z = h. A node's model is { url, name }: url is relative to docs/, the file is
+// in metres as glTF is, and its y axis goes along the module's axis (see G.moduleComponents);
+// rotation is a quaternion [x, y, z, w].
+export function componentNodes(type, list, h = 0) {
+  return (list || []).map((c) => {
+    const a = (c.angle * Math.PI) / 180, s = Math.SQRT1_2;
+    // the model's y to the module's z and its z to -y (a quarter turn about x), then the angle about z
+    const qx = [s, 0, 0, s], qz = [0, 0, Math.sin(a / 2), Math.cos(a / 2)];
+    const rotation = [qz[3] * qx[0], qz[2] * qx[0], qz[2] * qx[3], qz[3] * qx[3]]; // qz · qx
+    return { name: `${type} module ${c.name}`, translation: [c.at[0], c.at[1], h + c.z], rotation, model: { url: c.model, name: `${type} module ${c.name}` } };
+  });
 }

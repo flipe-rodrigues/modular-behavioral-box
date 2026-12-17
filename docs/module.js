@@ -10,7 +10,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { addOrientation } from './orient.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as G from './lib/geometry.js';
-import { toThree } from './preview3d.js';
+import { toThree, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
+import { componentNodes } from './lib/assembly.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { readMine, writeMine, onMineChange } from './mymodules.js';
 
@@ -133,9 +134,13 @@ function describe(f) {
 }
 
 function initSidebar() {
-  $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0])
-    .map(([t, s]) => el('option', { value: t, textContent: `${t} mm · ${fasteners.sheets?.[t]?.animal ?? ''} (${s})` })));
-  $('#sheetT').addEventListener('change', (e) => { state.sheet = Number(e.target.value); changed(true); });
+  // one button per sheet (5 mm rat, 3 mm mouse): a toggle
+  $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0]).map(([t, s]) => {
+    const b = el('button', { type: 'button', textContent: `${t} mm · ${fasteners.sheets?.[t]?.animal ?? ''} (${s})` });
+    b.dataset.sheet = t;
+    b.addEventListener('click', () => { if (state.sheet !== Number(t)) { state.sheet = Number(t); changed(true); } });
+    return b;
+  }));
   $('#librarySel').addEventListener('change', (e) => {
     const [kind, key] = e.target.value.split(':');
     e.target.value = '';
@@ -220,7 +225,7 @@ function renderSidebar() {
   const m = state.mod, c = ctx();
   if (document.activeElement !== $('#modName')) $('#modName').value = m.name || '';
   if (document.activeElement !== $('#modId')) $('#modId').value = m.id || '';
-  $('#sheetT').value = String(state.sheet);
+  for (const b of $('#sheetT').children) b.setAttribute('aria-pressed', String(Number(b.dataset.sheet) === state.sheet));
   $('#sheetNote').textContent = c.scale === 1
     ? `Drawn as cut for the ${c.animal ?? ''} box (${state.sheet} mm sheet, ${c.screw.size} screws). The module file works for every sheet.`
     : `The ${c.animal ?? ''} box (${state.sheet} mm) cuts this module at ${c.scale} × the sizes shown here, which are the rat box\u2019s; screw holes stay ${c.screw.size} size. The checks measure the pieces as cut.`;
@@ -245,6 +250,7 @@ function renderSidebar() {
     o?.outline ? 'This module has its own outline for it.' : '',
     o?.note || '',
     extra ? `The module also has ${extra} piece${extra > 1 ? 's' : ''} of its own (${m.extraPieces.map((x) => x.name).join(', ')}), kept as they are.` : '',
+    m.components?.length ? `It holds the ${m.components.map((c) => c.name).join(' and the ')}, kept as they are${ctx().scale === 1 ? ' and shown in 3D' : `; they are bought at one size, so the 3D preview leaves them out at this sheet’s scale`}.` : '',
   ].filter(Boolean).join(' ');
 
   const list = $('#holeList');
@@ -552,7 +558,15 @@ scene.add(camera);
 const key = new THREE.DirectionalLight(0xffffff, 1.4);
 key.position.set(0.6, 1, 0.4);
 camera.add(key);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55);
+scene.add(hemi);
+const setFlat = flatLighting(scene, key, hemi);
+let flat = false;
+$('#flatBtn').addEventListener('click', (e) => {
+  flat = !flat;
+  e.currentTarget.setAttribute('aria-pressed', String(flat));
+  setFlat(flat, view.root);
+});
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
@@ -581,7 +595,7 @@ function build3d() {
     children: [{ name: 'wall-0', children: [{ name: `${id} module-1`, children: parts.map((p) => {
       const loops = [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))];
       return { name: `${id} module ${p.name}`, translation: [0, 0, p.z], mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: p.layer, loops, depth: T } };
-    }) }] }],
+    }).concat(componentNodes(id, G.moduleComponents(mod, ctx()))) }] }],
   };
   world.clear();
   view.parts = [];
@@ -592,6 +606,8 @@ function build3d() {
   view.stages = prepareExplode(view.root, view.parts);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   updateSection();
+  if (flat) setFlat(true, view.root);
+  if (modelsPending()) modelsLoaded().then(schedule3d); // the components' models
   if (!view.framed) { view.framed = true; camera.position.copy(ISO).normalize().multiplyScalar(fitDistance()); }
 }
 

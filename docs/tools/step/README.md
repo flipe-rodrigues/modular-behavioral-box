@@ -27,3 +27,5 @@ Without `save` it only shows the models and their sizes. The boards in the viewe
 - The **first back plate** has the header slots too, but drawn 90° from the outer plate's; turned 90° clockwise, its slots and the cut-outs it shares with the outer plate line up. The drawings don't fix how the pieces turn, so this follows the boards. (The v2 box model keeps the drawing's turn.)
 - Each board is merged into one mesh per colour, so that it explodes whole; the boards' own entries in the viewer keep every component's name.
 - What it can't fix: the sensor board's connector legs (the RJ45 jack and the top header) reach 1.6 mm under the board, into the first back plate, which has no holes for them.
+
+The v3 nose poke and light hold the same two boards in the same places, from the `components` of their module files (see [`docs/data/README.md`](../../data/README.md)); the box editor, the module editor and the v3 model place them from there.

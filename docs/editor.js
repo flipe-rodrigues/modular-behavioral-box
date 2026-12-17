@@ -1,5 +1,5 @@
 // Box editor for the v3 box: pick the acrylic sheet and the box size, then place modules on
-// each wall (or leave slots plain), with a live 3D preview. Saves and opens box files
+// each wall (or None: no module, the wall left solid), with a live 3D preview. Saves and opens box files
 // (docs/data/v3/boxes/*.json), the same files build-v3.mjs turns into the published model.
 //
 // The preview is built in the browser by the same code as the published model
@@ -10,7 +10,7 @@ import { addOrientation } from './orient.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as G from './lib/geometry.js';
 import { boxModel, FACES } from './lib/assembly.js';
-import { toThree, clearGeometryCache } from './preview3d.js';
+import { toThree, clearGeometryCache, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
 import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 
@@ -41,7 +41,7 @@ const sheetCtx = () => G.sheetContext(state.box.sheet, fasteners);
 const pitch = () => G.sizedTemplate(template, sheetCtx()).slot.pitch;
 const COLORS = ['#e9a23b', '#4d9de0', '#7bc96f', '#e15554', '#a77dc2', '#3bb9a5', '#d4b483', '#f28ab2', '#8d99ae'];
 const colorOf = (id) => (id === G.PLAIN ? 'transparent' : COLORS[Object.keys(modules).indexOf(id) % COLORS.length]);
-const nameOf = (id) => (id === G.PLAIN ? 'Plain' : modules[id]?.name || id);
+const nameOf = (id) => (id === G.PLAIN ? 'None' : modules[id]?.name || id); // "plain" in box files
 const shortOf = (id) => (id === G.PLAIN ? '' : nameOf(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
 const isMine = (id) => modules[id]?.origin === 'mine';
 
@@ -122,9 +122,13 @@ function changed({ refit = false } = {}) {
 const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
 
 function initSidebar() {
-  $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0])
-    .map(([t, s]) => el('option', { value: t, textContent: `${t} mm · ${fasteners.sheets?.[t]?.animal ?? s}`, title: `${t} mm sheet, ${s} screws` })));
-  $('#sheetT').addEventListener('change', (e) => { state.box.sheet.thickness = Number(e.target.value); changed(); }); // camera kept, so the change in size shows
+  // one button per sheet (5 mm rat, 3 mm mouse): a toggle; the camera is kept, so the change in size shows
+  $('#sheetT').append(...Object.entries(fasteners.bySheetThickness).sort((a, b) => b[0] - a[0]).map(([t, s]) => {
+    const b = el('button', { type: 'button', textContent: `${t} mm · ${fasteners.sheets?.[t]?.animal ?? ''} (${s})`, title: `${t} mm sheet, ${s} screws` });
+    b.dataset.sheet = t;
+    b.addEventListener('click', () => { if (state.box.sheet.thickness !== Number(t)) { state.box.sheet.thickness = Number(t); changed(); } });
+    return b;
+  }));
   $('#sheetW').addEventListener('change', (e) => { state.box.sheet.width = Number(e.target.value) || 600; changed(); });
   $('#sheetH').addEventListener('change', (e) => { state.box.sheet.height = Number(e.target.value) || 450; changed(); });
   for (const [k, input] of Object.entries(sizeInputs)) {
@@ -139,7 +143,12 @@ function initSidebar() {
   $('#boxName').addEventListener('change', (e) => { state.box.name = e.target.value.trim() || 'Untitled box'; changed(); });
 
   renderPalette();
-  $('#fillSel').addEventListener('change', (e) => { state.box.fill = e.target.value; changed(); });
+  // The fill goes in every slot not set to a module: slots set to None take it too.
+  $('#fillSel').addEventListener('change', (e) => {
+    state.box.fill = e.target.value;
+    for (const w of Object.values(state.box.walls)) for (const [k, id] of Object.entries(w)) if (id === G.PLAIN) delete w[k];
+    changed();
+  });
   onMineChange(() => { // your modules changed in the module editor: show them as they are now
     loadMine();
     clearGeometryCache();
@@ -188,7 +197,7 @@ function renderPalette() {
     const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
     if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
     if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
-    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'Solid wall: no hole, no module' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
+    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'None: no module, the wall is left solid (no hole)' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
     b.setAttribute('role', 'radio');
     b.dataset.brush = id;
     b.addEventListener('click', () => { state.brush = id; renderSidebar(); });
@@ -202,7 +211,7 @@ function renderPalette() {
 function renderSidebar() {
   const b = state.box;
   $('#boxName').value = b.name;
-  $('#sheetT').value = String(b.sheet.thickness);
+  for (const x of $('#sheetT').children) x.setAttribute('aria-pressed', String(Number(x.dataset.sheet) === b.sheet.thickness));
   $('#sheetW').value = b.sheet.width;
   $('#sheetH').value = b.sheet.height;
   let c = null;
@@ -277,7 +286,7 @@ function renderSummary() {
   const total = Object.values(M.counts).reduce((s, n) => s + n, 0);
   row('Modules', String(total));
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
-  row('Plain slots', String(M.plainSlots));
+  row('Slots with None', String(M.plainSlots));
   row('Lids', `${M.lids} of ${FACES.length}`);
 }
 
@@ -296,7 +305,9 @@ scene.add(camera);
 const key = new THREE.DirectionalLight(0xffffff, 1.4);
 key.position.set(0.6, 1, 0.4);
 camera.add(key);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa4ae, 0.55);
+scene.add(hemi);
+const setFlat = flatLighting(scene, key, hemi);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
@@ -322,6 +333,8 @@ function build(refit) {
   view.stages = prepareExplode(view.root, view.parts);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
+  if (state.flat) setFlat(true, view.root);
+  if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
   updateSection();
   if (refit) fit();
 }
@@ -384,6 +397,11 @@ $('#lidsBtn').addEventListener('click', (e) => {
   state.hideLids = !state.hideLids;
   e.currentTarget.setAttribute('aria-pressed', String(state.hideLids));
   applyLids();
+});
+$('#flatBtn').addEventListener('click', (e) => {
+  state.flat = !state.flat;
+  e.currentTarget.setAttribute('aria-pressed', String(state.flat));
+  setFlat(state.flat, view.root);
 });
 
 /* ---------------------------------------------------- clicking on the box */

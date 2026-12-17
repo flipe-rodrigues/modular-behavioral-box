@@ -2,7 +2,7 @@
   "title": "Modular behavioral box",
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
-    { "match": "circuit.board(?!s)", "original": true },
+    { "match": "circuit.board(?!s)|loudspeaker", "original": true },
     {
       "match": "lock spacer",
       "color": "#ecebe4",
@@ -274,14 +274,14 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and plain slots. It adds peek holes and rounds every corner. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes and rounds every corner. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; the two side walls have a nose poke each."
+          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated cover, lights and nose pokes; the two side walls have a nose poke each."
         },
         {
           "id": "box-layers",
@@ -318,13 +318,13 @@
           "id": "poke",
           "label": "Nose poke",
           "group": "Modules",
-          "description": "Face disc with a round opening. Behind it: the spring plate, then plates with rectangular cut-outs and a solid back. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "description": "As the v2 nose poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
           "filter": "/ poke module-1 /",
           "view": "inside"
         },
         {
           "id": "blank",
-          "label": "Blank",
+          "label": "Blank cover",
           "group": "Modules",
           "description": "The standard cover: a solid face disc, the spring plate glued to it through four small holes, and a clear outer plate cut into an X to twist by hand. The X's tips stop it at the lock and at the insertion angle; a hex key socket through the middle is there for a stiff lock. No back plates.",
           "filter": "/ blank module-1 /"
@@ -333,25 +333,32 @@
           "id": "light",
           "label": "Light",
           "group": "Modules",
-          "description": "Face ring with a 36 mm window, and open plates behind it.",
+          "description": "Face ring with a 36 mm window and open plates behind it, holding the nose poke’s two circuit boards: the LED ring under the window’s rim, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
           "filter": "/ light module-1 /",
           "view": "inside"
         },
         {
           "id": "perforated",
-          "label": "Perforated",
+          "label": "Perforated cover",
           "group": "Modules",
-          "description": "Face disc with five small holes; the spring plate has a star-shaped cut-out. What it houses isn't named in the drawing.",
-          "filter": "/ perforated module-1 /",
-          "view": "inside"
+          "description": "The blank cover with the v2 perforated module’s holes, so air passes through: five small holes in the face disc, a star-shaped cut-out over them in the spring plate, and four small holes in the hub of the clear X, which turns it by hand. Glued, with no back plates; the hex key fits the X.",
+          "filter": "/ perforated module-1 /"
         },
         {
           "id": "speaker",
           "label": "Speaker",
           "group": "Modules",
-          "description": "Slotted grille face; the outer plate has a large square opening.",
+          "description": "Slotted grille face; the outer plate has a large square opening. It holds a Visaton K 36 WP speaker (Ø36 mm, 8 Ω), its basket in the first back plate’s Ø33.6 hole and its front toward the grille (where it sits is assumed).",
           "filter": "/ speaker module-1 /",
           "view": "inside"
+        },
+        {
+          "id": "speaker-k36wp",
+          "label": "Speaker (Visaton K 36 WP)",
+          "group": "Components",
+          "description": "The speaker the speaker module holds: a Visaton K 36 WP, 8 Ω, 1 W, IP65 (art. no. 2912; Farnell 1675520). Visaton publishes no 3D model, so this is drawn from the dimension drawing on its data sheet: Ø36 front rim, Ø33.8 basket, 6.2 mm deep. The magnet’s size, the diaphragm and the solder tabs are drawn by eye. Built by docs/tools/from-drawings/speaker-k36wp.mjs.",
+          "source": "models/parts/visaton-k36wp.glb",
+          "look": "original"
         }
       ]
     }

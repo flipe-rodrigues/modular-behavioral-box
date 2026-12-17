@@ -1,10 +1,11 @@
 // Shared helpers for rebuilding the box in 3D from laser-cut drawings:
 // extrusion of traced outlines, corner-joint checking and a small GLB writer.
 import { createRequire } from 'node:module';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { extrudeArrays } from '../../lib/extrude.js';
 
 const require = createRequire(import.meta.url);
@@ -30,6 +31,33 @@ export function extrude(loops, depth = T) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   g.setIndex(index);
   return mergeVertices(g, 1e-4);
+}
+
+// A GLB (a circuit board, a speaker) as one geometry per colour, in millimetres in the file's own
+// frame: [{ key, material (a Scene material), geo }]. The same merge as the editors' (preview3d.js).
+const modelCache = new Map();
+export async function loadModel(file) {
+  if (!modelCache.has(file)) {
+    const b = readFileSync(file);
+    const { scene } = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '');
+    scene.updateMatrixWorld(true);
+    const mm = new THREE.Matrix4().makeScale(1000, 1000, 1000);
+    const byColour = new Map();
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material, key = `${m.color.getHexString()}|${m.metalness}|${m.roughness}`;
+      if (!byColour.has(key)) byColour.set(key, { m, geos: [] });
+      const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(mm, o.matrixWorld));
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      byColour.get(key).geos.push(g.index ? g.toNonIndexed() : g);
+    });
+    modelCache.set(file, [...byColour.entries()].map(([key, { m, geos }]) => ({
+      key,
+      material: { name: m.name || `#${m.color.getHexString()}`, baseColorFactor: [m.color.r, m.color.g, m.color.b, m.opacity], metallicFactor: m.metalness, roughnessFactor: m.roughness, ...(m.transparent ? { alphaMode: 'BLEND' } : {}) },
+      geo: mergeVertices(mergeGeometries(geos, false), 1e-5),
+    })));
+  }
+  return modelCache.get(file);
 }
 
 export function mergeAll(geoms) {
@@ -151,6 +179,7 @@ export class Scene {
   node(name, opts = {}) { this.nodes.push({ name, ...opts }); return this.nodes.length - 1; }
   child(parent, idx) { (this.nodes[parent].children ||= []).push(idx); return idx; }
   add(parent, name, opts) { return this.child(parent, this.node(name, opts)); }
+  material(key, def) { if (!(key in this.materials)) { this.materials[key] = def; this.matKeys.push(key); } return key; }
   mesh(name, geo, mat, id = name) { // id: tells apart meshes that share a name
     const key = `${id}|${mat}`;
     if (!this.meshIndex.has(key)) { this.meshes.push({ name, geo, mat: this.matKeys.indexOf(mat) }); this.meshIndex.set(key, this.meshes.length - 1); }

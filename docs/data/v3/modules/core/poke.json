@@ -4,6 +4,7 @@
   "name": "Nose poke",
   "template": "v3",
   "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
+  "note": "As the v2 nose poke, with its two circuit boards (components). The sensor board takes the place of the drawing’s second back plate, which has the board’s outline: it is not cut. The first back plate is turned 90° from the drawing to meet the boards.",
   "pieces": {
     "face": {
       "features": [
@@ -45,22 +46,14 @@
         { "type": "screw", "fit": "clearance", "at": [17.82, -17.82] }
       ],
       "features": [
-        { "type": "rect", "w": 2.65, "h": 5.75, "at": [0, -18.96] },
         { "type": "rect", "w": 5.75, "h": 2.65, "at": [-18.96, 0] },
-        { "type": "rect", "w": 4.3, "h": 4.97, "at": [-12.63, 0] },
+        { "type": "rect", "w": 2.65, "h": 5.75, "at": [0, 18.96] },
+        { "type": "rect", "w": 4.97, "h": 4.3, "at": [0, 12.63] },
         { "type": "circle", "d": 2.01, "at": [0, 0] },
-        { "type": "rect", "w": 4.3, "h": 4.97, "at": [12.66, 0] },
-        { "type": "rect", "w": 5.75, "h": 2.65, "at": [19, 0] }
-      ]
-    },
-    "back2": {
-      "holes": [
-        { "type": "screw", "fit": "clearance", "at": [17.82, 17.82] },
-        { "type": "screw", "fit": "clearance", "at": [-17.82, 17.82] },
-        { "type": "screw", "fit": "clearance", "at": [-17.82, -17.82] },
-        { "type": "screw", "fit": "clearance", "at": [17.82, -17.82] }
+        { "type": "rect", "w": 4.97, "h": 4.3, "at": [0, -12.66] },
+        { "type": "rect", "w": 2.65, "h": 5.75, "at": [0, -19] }
       ],
-      "features": []
+      "note": "turned 90° clockwise from the drawing so that its header slots, and the cut-outs it shares with the outer plate, line up with the outer plate’s and the circuit boards’ (as in the v2 nose poke with its boards)."
     }
   },
   "extraPieces": [
@@ -385,5 +378,9 @@
         }
       ]
     }
+  ],
+  "components": [
+    { "name": "LED ring circuit board", "model": "models/v2/pcb/poke-led-ring.glb", "z": 5, "angle": -90, "note": "ring box v1.0 (v2/ring box v1.0.step): four RGB LEDs (5050) against the face disc, which they shine through; it sits in the spring plate’s Ø45 hole, its three two-pin socket headers out through the outer plate’s three slots and on through the first back plate’s" },
+    { "name": "sensor circuit board", "model": "models/v2/pcb/poke-sensor-board.glb", "z": 11, "angle": -90, "at": [-0.73, 0], "note": "rat poke simple v2.0 (v2/rat poke simple v2.0.step), with a GP1A57HR photointerrupter: its pins plug into the ring’s sockets through the first back plate (the board is moved 0.73 mm so its pins meet them), its underside on that plate, its parts and connectors facing out of the box. Its connector legs reach 1.6 mm into the plate, which has no holes for them" }
   ]
 }

@@ -51,7 +51,7 @@
           <label class="field"><span>Id (file name)</span><input type="text" id="modId" maxlength="40" spellcheck="false"></label>
         </div>
         <label class="field inline"><span>Open one of yours, or a copy of a library module</span><select id="librarySel"></select></label>
-        <label class="field inline"><span>Preview on sheet</span><select id="sheetT"></select></label>
+        <div class="field inline"><span>Preview on sheet</span><div class="btn-group sheet-toggle" id="sheetT" role="group" aria-label="Preview on sheet"></div></div>
         <p class="panel-text" id="sheetNote"></p>
       </section>
 
@@ -107,6 +107,7 @@
             <button type="button" id="outBtn" title="From outside the box">Outside</button>
             <button type="button" id="inBtn" title="From inside the box">Inside</button>
           </div>
+          <button type="button" id="flatBtn" aria-pressed="false" title="Lights off: no reflections or highlights, even light, edges drawn">Flat</button>
         </div>
         <div class="dock">
           <label class="control">

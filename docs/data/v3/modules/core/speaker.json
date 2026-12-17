@@ -4,6 +4,7 @@
   "name": "Speaker",
   "template": "v3",
   "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
+  "note": "As the v2 speaker module, holding a Visaton K 36 WP, 8 Ω (art. no. 2912; component): Ø36 front rim, Ø33.8 basket, 6.2 mm deep. Where it sits is assumed (the drawing doesn’t say): its basket in the first back plate’s Ø33.6 hole, which is 0.2 mm smaller (a press fit once the laser’s kerf has widened it), its front rim against that plate and its front toward the face disc’s slots.",
   "pieces": {
     "face": {
       "features": [
@@ -106,5 +107,8 @@
         { "type": "circle", "d": 33.6, "at": [0, 0] }
       ]
     }
-  }
+  },
+  "components": [
+    { "name": "loudspeaker (Visaton K 36 WP)", "model": "models/parts/visaton-k36wp.glb", "z": 13.5, "note": "Visaton K 36 WP, 8 Ω, art. no. 2912 (Farnell 1675520); docs/tools/from-drawings/speaker-k36wp.mjs draws it from its data sheet" }
+  ]
 }

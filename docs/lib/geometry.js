@@ -603,5 +603,25 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
       }
     });
   }
+  (Array.isArray(mod.components) ? mod.components : mod.components == null ? [] : [null]).forEach((c, i) => {
+    const bad = (text) => err('components', null, `component ${i + 1}: ${text}`);
+    if (!c || typeof c !== 'object') return bad('a component is { name, model, z, at?, angle? }');
+    if (!(c.name || '').trim()) bad('a component needs a name');
+    if (!/\.glb$/i.test(c.model || '')) bad('model must be a .glb file, from docs/');
+    if (!Number.isFinite(c.z)) bad('z must be a distance in mm from the face disc’s inner side');
+    if (c.at != null && !(Array.isArray(c.at) && c.at.length === 2 && c.at.every(Number.isFinite))) bad('at must be [x, y] in mm');
+    if (c.angle != null && !Number.isFinite(c.angle)) bad('angle must be in degrees');
+  });
   return out;
+}
+
+// What a module holds besides its acrylic: circuit boards, a speaker… ("components" in the
+// module file), each a 3D model placed in the module's frame: its y axis along the module's axis,
+// out of the box, at z mm from the face disc's inner side; its x along the module's x, turned by
+// angle (degrees, anticlockwise seen from outside); its origin at at [x, y]. Components are bought,
+// not cut, so they keep their size: on a sheet that scales the module (the mouse box) they would
+// not fit, and are left out.
+export function moduleComponents(mod, ctx) {
+  if ((ctx?.scale ?? 1) !== 1) return [];
+  return (mod.components || []).map((c) => ({ ...c, at: c.at || [0, 0], angle: c.angle || 0 }));
 }

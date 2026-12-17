@@ -2,7 +2,8 @@
 // viewer's "Acrylic" colours) and a tree of placed pieces, as built by lib/assembly.js, turned
 // into three.js groups and meshes.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { extrudeArrays } from './lib/extrude.js';
 
 const physical = (color, opts = {}) => {
@@ -38,8 +39,70 @@ export function pieceGeometry(mesh) {
   return geoCache.get(k);
 }
 
-// A tree node ({ name, basis?, face?, translation?, mesh?, children }) as three.js groups.
-// Every group that holds a piece is passed to onPiece (the parts explode.js moves).
+// A module's components (circuit boards, a speaker: lib/assembly.js componentNodes) are 3D
+// models, loaded once each and merged into one mesh per colour, in millimetres, so that each
+// explodes whole and every module that holds one shares its geometry.
+const loader = new GLTFLoader();
+const models = new Map(); // url -> { ready: [{ geometry, material }] | null, promise }
+function loadModel(url) {
+  if (!models.has(url)) {
+    const entry = { ready: null };
+    entry.promise = loader.loadAsync(url).then(({ scene }) => {
+      scene.updateMatrixWorld(true);
+      const mm = new THREE.Matrix4().makeScale(1000, 1000, 1000); // glTF is in metres
+      const byColour = new Map();
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const m = o.material, key = `${m.color?.getHexString()}|${m.metalness}|${m.roughness}`;
+        if (!byColour.has(key)) byColour.set(key, { material: Object.assign(m.clone(), { side: THREE.DoubleSide }), geos: [] });
+        const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(mm, o.matrixWorld));
+        for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+        byColour.get(key).geos.push(g.index ? g.toNonIndexed() : g);
+      });
+      entry.ready = [...byColour.values()].map(({ material, geos }) => ({ material, geometry: mergeGeometries(geos, false) }));
+    }).catch((e) => { console.warn(`component model ${url}: ${e.message || e}`); entry.ready = []; });
+    models.set(url, entry);
+  }
+  return models.get(url);
+}
+// Resolves when every component model that toThree asked for has loaded; build again then.
+export const modelsLoaded = () => Promise.all([...models.values()].map((e) => e.promise));
+export const modelsPending = () => [...models.values()].some((e) => !e.ready);
+
+// "Flat", as in the viewer: the lighting off. No reflections or highlights (no environment map, no
+// key light), an even light from all round instead, and each piece's edges drawn so that its shape
+// stays readable. flatLighting returns set(flat, root); call it again after rebuilding root.
+const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x1d2329, transparent: true, opacity: 0.55 });
+const edgeGeometries = new WeakMap(); // a mesh's geometry -> its edges, shared like the geometry
+function showEdges(root, on) {
+  const meshes = [];
+  root?.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    let e = o.children.find((c) => c.userData.edges);
+    if (on && !e) {
+      if (!edgeGeometries.has(o.geometry)) edgeGeometries.set(o.geometry, new THREE.EdgesGeometry(o.geometry, 25));
+      e = new THREE.LineSegments(edgeGeometries.get(o.geometry), edgeMaterial);
+      e.userData.edges = true;
+      e.raycast = () => {}; // clicks go to the piece, not its edges
+      o.add(e);
+    }
+    if (e) e.visible = on;
+  }
+}
+export function flatLighting(scene, key, hemi) {
+  const env = scene.environment;
+  return (flat, root) => {
+    scene.environment = flat ? null : env;
+    key.visible = !flat;
+    hemi.intensity = flat ? 2.6 : 0.55;
+    hemi.groundColor.set(flat ? 0xc4cbd2 : 0x9aa4ae);
+    showEdges(root, flat);
+  };
+}
+
+// A tree node ({ name, basis?, face?, translation?, rotation?, mesh?, model?, children }) as
+// three.js groups. Every group that holds a piece is passed to onPiece (the parts explode.js
+// moves). A component whose model is still loading is left out: see modelsLoaded.
 export function toThree(node, onPiece = () => {}) {
   const g = new THREE.Group();
   g.name = node.name;
@@ -49,6 +112,14 @@ export function toThree(node, onPiece = () => {}) {
     g.userData.face = node.face;
   }
   if (node.translation) g.position.set(...node.translation);
+  if (node.rotation) g.quaternion.fromArray(node.rotation);
+  if (node.model) {
+    const { ready } = loadModel(node.model.url);
+    if (ready?.length) {
+      ready.forEach(({ geometry, material }, k) => { const m = new THREE.Mesh(geometry, material); m.name = `${node.model.name}_${k + 1}`; g.add(m); });
+      onPiece(g);
+    }
+  }
   if (node.mesh) { g.add(new THREE.Mesh(pieceGeometry(node.mesh), MATERIALS[node.mesh.material] || MATERIALS.back)); onPiece(g); }
   for (const c of node.children || []) g.add(toThree(c, onPiece));
   return g;

@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { R, THREE, log, extrude, bboxOf, solveJoints, Scene, ACRYLIC } from './lib.mjs';
+import { R, THREE, log, extrude, bboxOf, solveJoints, Scene, ACRYLIC, loadModel } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = process.argv[2] || resolve(HERE, '../../..');
@@ -101,10 +101,25 @@ const scene = new Scene({ ...ACRYLIC,
   back: { name: 'acrylic (module back plates)', baseColorFactor: [0.75, 0.77, 0.8, 1], metallicFactor: 0, roughnessFactor: 0.5 },
 });
 const geoCache = new Map();
+// the modules' components (circuit boards, speakers): one mesh per colour, shared by every module
+const models = new Map();
+const collect = (node) => { if (node.model) models.set(node.model.url, null); (node.children || []).forEach(collect); };
+collect(M.root);
+for (const url of models.keys()) models.set(url, await loadModel(resolve(REPO, 'docs', url)));
+if (models.size) log(`components: ${[...models.keys()].join(', ')}`);
 const write = (node) => {
   const opts = {};
   if (node.basis) Object.assign(opts, Scene.faceTransform(...node.basis.map((v) => new THREE.Vector3(...v))));
   if (node.translation) opts.translation = node.translation;
+  if (node.rotation) opts.rotation = node.rotation;
+  if (node.model) {
+    const idx = scene.node(node.name, opts);
+    models.get(node.model.url).forEach(({ key, material, geo }, k) => {
+      const mat = scene.material(`${node.model.url}|${key}`, material);
+      scene.add(idx, `${node.model.name}_${k + 1}`, { mesh: scene.mesh(`${node.model.name}_${k + 1}`, geo, mat, `${node.model.url}|${key}`) });
+    });
+    return idx;
+  }
   if (node.mesh) {
     const m = node.mesh;
     if (!geoCache.has(m.key)) {
