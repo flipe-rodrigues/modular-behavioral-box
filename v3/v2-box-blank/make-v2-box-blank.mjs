@@ -1,0 +1,147 @@
+// One-off cut files: v3 blank covers for a box built from the v2 drawings (December 2026).
+// Nothing in the data or the tools changes; this reads the v3 blank as it is.
+//
+//   node v3/v2-box-blank/make-v2-box-blank.mjs        (from the repo root)
+//
+// A hybrid of the two versions, for walls already cut from the v2 drawings:
+// - it locks counterclockwise seen from outside, like the v2 box (v3 locks clockwise);
+// - the v2 walls have no engraving in their outer layer, so the spring plate (the module's middle
+//   layer) is engraved instead: on its outer face, wherever the wall's outer layer covers it at
+//   some point of the turn from insertion to lock;
+// - the outer layer is the v3 X, the face disc and spring plate are the v3 blank's (hex key
+//   socket, glue holes); no back plates.
+// One PDF per material, each with one row of 5 pieces. Sheets are cut matte side up as usual.
+// The face discs and X's are drawn as for the v2 box seen from inside (matte faces in); the
+// spring plates as seen from outside, because the engraving goes on the face that is up.
+import { createRequire } from 'node:module';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, '../..');
+const TOOLS = resolve(REPO, 'docs/tools/from-drawings');
+const V = await import(pathToFileURL(resolve(TOOLS, 'vector.mjs')));
+const G = await import(pathToFileURL(resolve(REPO, 'docs/lib/geometry.js')));
+const R = createRequire(resolve(TOOLS, 'x.cjs'))('./raster.cjs');
+
+const THICKNESS = 5, COUNT = 5, GAP = 5, MARGIN = 5, DEG = Math.PI / 180;
+const log = (...a) => console.log(...a);
+const json = (p) => JSON.parse(readFileSync(resolve(REPO, 'docs/data/v3', p), 'utf8'));
+const ctx = G.sheetContext({ thickness: THICKNESS }, json('fasteners.json'));
+const template = G.sizedTemplate(json('template.json'), ctx);
+const loop = (s) => G.toPolygon(s, 0.002);
+const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
+const [face, spring, outer, ...backs] = G.moduleParts(template, json('modules/core/blank.json'), ctx)
+  .map((p) => ({ outline: ccw(loop(p.outline)), holes: p.holes.map(loop) }));
+if (backs.length) throw new Error('the blank has back plates now: check this script');
+const opening = ccw(G.soften(template.wall.slotHoles.outer, true, G.cornerRadius(template)));
+const insertDeg = template.lock.insertAngle, lockDeg = template.lock.lockedAngle;
+log(`${THICKNESS} mm sheet, scale ${ctx.scale}; the spring plate goes in at ${insertDeg}° and locks at ${lockDeg}° (data: clockwise seen from outside)`);
+
+/* --------------------------------------------- the spring plate's engraving */
+
+// In the plate's own frame the wall's outer opening turns the other way. What the opening always
+// leaves uncovered through the turn is the part that never slides under the outer layer: keep it,
+// engrave the rest of the plate (and 0.3 mm past its edge, so the raster runs out cleanly).
+const res = 0.05, half = 40, N = Math.ceil((2 * half) / res);
+const raster = () => new Uint8Array(N * N);
+const fill = (mask, l, v) => {
+  const ys = l.map((p) => p[1]);
+  const j0 = Math.max(0, Math.floor((Math.min(...ys) + half) / res)), j1 = Math.min(N - 1, Math.ceil((Math.max(...ys) + half) / res));
+  for (let j = j0; j <= j1; j++) {
+    const y = -half + (j + 0.5) * res, xs = [];
+    for (let i = 0, k = l.length - 1; i < l.length; k = i++) {
+      const [xa, ya] = l[k], [xb, yb] = l[i];
+      if ((ya > y) !== (yb > y)) xs.push(xa + ((y - ya) * (xb - xa)) / (yb - ya));
+    }
+    xs.sort((a, b) => a - b);
+    for (let n = 0; n + 1 < xs.length; n += 2) {
+      const i0 = Math.max(0, Math.ceil((xs[n] + half) / res - 0.5)), i1 = Math.min(N - 1, Math.floor((xs[n + 1] + half) / res - 0.5));
+      for (let i = i0; i <= i1; i++) mask[j * N + i] = v;
+    }
+  }
+};
+const always = raster().fill(1), tmp = raster();
+for (let d = lockDeg; d <= insertDeg + 1e-9; d += 0.1) {
+  tmp.fill(0);
+  fill(tmp, V.turn(opening, -d * DEG), 1);
+  for (let i = 0; i < tmp.length; i++) always[i] &= tmp[i];
+}
+const plate = raster();
+fill(plate, spring.outline, 1);
+const grow = (m, cells) => { // square dilation, cells × res mm
+  let a = m;
+  for (let k = 0; k < cells; k++) {
+    const b = a.slice();
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (!a[j * N + i] && (a[j * N + i - 1] || a[j * N + i + 1] || a[(j - 1) * N + i] || a[(j + 1) * N + i])) b[j * N + i] = 1;
+    a = b;
+  }
+  return a;
+};
+const plateWide = grow(plate, Math.round(0.3 / res));
+const engr = raster();
+let onPlate = 0;
+for (let i = 0; i < engr.length; i++) { engr[i] = plateWide[i] && !always[i] ? 1 : 0; if (engr[i] && plate[i]) onPlate++; }
+// it must stay clear of the X glued on top and of the glue holes
+const xMask = raster(); fill(xMask, outer.outline, 1);
+const holesMask = raster(); for (const h of spring.holes) fill(holesMask, h, 1);
+let underX = 0, inHoles = 0;
+for (let i = 0; i < engr.length; i++) { if (engr[i] && xMask[i]) underX++; if (engr[i] && holesMask[i]) inHoles++; }
+if (underX || inHoles) throw new Error(`engraving reaches under the X (${(underX * res * res).toFixed(1)} mm²) or into a hole (${(inHoles * res * res).toFixed(1)} mm²)`);
+const engrave = R.trace({ W: N, H: N, lab: Int32Array.from(engr), ox: -half, oy: -half, res, faces: { 1: { bb: [0, 0, N - 1, N - 1] } } }, 1)
+  .map((l) => R.simplify(l, 0.02)).filter((l) => Math.abs(V.area(l)) > 1);
+log(`spring plate engraving: ${(onPlate * res * res).toFixed(0)} mm² of the plate, in ${engrave.length} areas (${engrave.map((l) => Math.abs(V.area(l)).toFixed(0)).join(', ')} mm² with the run-out); clear of the X and the holes`);
+
+/* --------------------------------------------------------------- checks */
+
+{
+  const fitsIn = (piece, hole) => piece.every((p) => V.inside(p, hole)) && !hole.some((p) => V.inside(p, piece));
+  for (let d = lockDeg; d <= insertDeg; d += 0.5) if (!fitsIn(V.turn(outer.outline, d * DEG), opening)) throw new Error(`the X leaves the opening at ${d}°`);
+  const sharp = [face, spring, outer].flatMap((p, k) => [...G.sharpCorners(p.outline, false), ...p.holes.flatMap((h) => G.sharpCorners(h, true))].map((c) => `piece ${k} at ${c.at}`));
+  if (sharp.length) throw new Error(`sharp corners: ${sharp.join(', ')}`);
+  log(`checks: the X stays in the opening through the turn; no sharp corners`);
+}
+
+/* ---------------------------------------------------------------- sheets */
+
+const shape = (l) => V.asCircle(l) || l;
+const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
+const mv = (g, dx, dy) => (g.r ? { c: [g.c[0] + dx, g.c[1] + dy], r: g.r } : V.move(g, dx, dy));
+const pts = (g) => (g.r ? [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]] : g);
+// mirror: whether the sheet is drawn mirrored from the data (seen from outside, v3 = clockwise)
+const SHEETS = [
+  { file: 'v2-box-blank-1-face-white.pdf', mirror: false, what: 'face discs (white acrylic, matte side up)',
+    one: { cut: [...face.holes, face.outline] } },
+  { file: 'v2-box-blank-2-spring-black.pdf', mirror: true, what: 'spring plates (black acrylic; the engraved face is the outside of the plate, toward the clear layer)',
+    one: { fill: engrave, cut: [...spring.holes, spring.outline] } },
+  { file: 'v2-box-blank-3-x-clear.pdf', mirror: false, what: 'outer plates, the X (clear acrylic, matte side up)',
+    one: { cut: [...outer.holes, outer.outline] } },
+];
+const OUT = HERE;
+mkdirSync(OUT, { recursive: true });
+let svg = '', sy = 0;
+for (const s of SHEETS) {
+  const one = Object.fromEntries(Object.entries(s.one).map(([k, gs]) => [k, gs.map(shape).map((g) => (s.mirror ? flip(g) : g))]));
+  const b = V.bbox(one.cut.flatMap(pts));
+  const w = b[2] - b[0], h = b[3] - b[1];
+  const items = [];
+  for (let n = 0; n < COUNT; n++) {
+    const dx = MARGIN - b[0] + n * (w + GAP), dy = MARGIN - b[1];
+    if (one.fill) items.push({ fill: one.fill.map((g) => mv(g, dx, dy)) });
+    items.push({ cut: one.cut.map((g) => mv(g, dx, dy)) });
+  }
+  const W = COUNT * w + (COUNT - 1) * GAP + 2 * MARGIN, H = h + 2 * MARGIN;
+  V.writeCutPdf(`${OUT}/${s.file}`, W, H, items, { title: `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm sheet, ${COUNT} ${s.what}` });
+  log(`wrote ${s.file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm, ${COUNT} pieces${s.mirror ? ' (mirrored)' : ''}`);
+  const d = (g) => (g.r ? `M${g.c[0] + g.r} ${-g.c[1]}a${g.r} ${g.r} 0 1 0 ${-2 * g.r} 0a${g.r} ${g.r} 0 1 0 ${2 * g.r} 0z` : 'M' + g.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L') + 'Z');
+  svg += `<g transform="translate(0 ${sy + H})"><rect x="0" y="${-H}" width="${W}" height="${H}" fill="#fff" stroke="#999" stroke-width="0.3" stroke-dasharray="2 2"/>`;
+  for (const it of items) {
+    if (it.fill) svg += `<path d="${it.fill.map(d).join('')}" fill="#000" fill-opacity="0.5" fill-rule="evenodd"/>`;
+    if (it.cut) svg += it.cut.map((g) => `<path d="${d(g)}" fill="none" stroke="#d22" stroke-width="0.25"/>`).join('');
+  }
+  svg += `<text x="0" y="${-H - 2}" font-size="4" font-family="sans-serif">${s.file}</text></g>`;
+  sy += H + 12;
+}
+writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -10 400 ${sy + 10}" width="1600" style="background:#f4f4f4">${svg}</svg>\n`);
+log('wrote preview.svg');
