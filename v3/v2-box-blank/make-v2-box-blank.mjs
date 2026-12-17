@@ -147,7 +147,8 @@ const SHEETS = [
 const OUT = HERE;
 mkdirSync(OUT, { recursive: true });
 let svg = '', sy = 0;
-const d = (g) => (g.r ? `M${g.c[0] + g.r} ${-g.c[1]}a${g.r} ${g.r} 0 1 0 ${-2 * g.r} 0a${g.r} ${g.r} 0 1 0 ${2 * g.r} 0z` : 'M' + g.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L') + 'Z');
+const laid = []; // the rows cut from slugs, for the combined file below
+const d =(g) => (g.r ? `M${g.c[0] + g.r} ${-g.c[1]}a${g.r} ${g.r} 0 1 0 ${-2 * g.r} 0a${g.r} ${g.r} 0 1 0 ${2 * g.r} 0z` : 'M' + g.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L') + 'Z');
 for (const s of SHEETS) {
   const own = (gs) => gs.map(shape).map((g) => (s.mirror ? flip(g) : g));
   const one = Object.fromEntries(Object.entries(s.one).map(([k, gs]) => [k, own(gs)]));
@@ -178,6 +179,57 @@ for (const s of SHEETS) {
   }
   svg += `<text x="0" y="${-H - 2}" font-size="4" font-family="sans-serif">${files.map((f) => f[0]).join(' + ')}</text></g>`;
   sy += H + 12;
+  if (s.slug) laid.push({ jig, items, W, H, what: s.slugWhat });
+}
+
+/* ------------------------------------- middle and outer layers, one file */
+
+// Both rows above in one file, jig and pieces together: the jig's lines are blue, the pieces' black
+// (engraving black at 50%), so the laser software can run them as two passes on one board: blue,
+// drop the slugs in, then black. Same positions as the separate files, middle layer on top.
+// The shared PDF writer draws every cut black, so this one-off writer takes a colour per item.
+function writeColouredPdf(file, widthMM, heightMM, items, title) {
+  const f = (v) => (Math.round(v * 1000) / 1000).toString();
+  const pathOf = (g) => {
+    if (g.r) { const k = 0.5522847498 * g.r, [x, y] = g.c, r = g.r;
+      return `${f(x + r)} ${f(y)} m ${f(x + r)} ${f(y + k)} ${f(x + k)} ${f(y + r)} ${f(x)} ${f(y + r)} c ${f(x - k)} ${f(y + r)} ${f(x - r)} ${f(y + k)} ${f(x - r)} ${f(y)} c ` +
+        `${f(x - r)} ${f(y - k)} ${f(x - k)} ${f(y - r)} ${f(x)} ${f(y - r)} c ${f(x + k)} ${f(y - r)} ${f(x + r)} ${f(y - k)} ${f(x + r)} ${f(y)} c h`; }
+    return g.map(([x, y], i) => `${f(x)} ${f(y)} ${i ? 'l' : 'm'}`).join(' ') + ' h';
+  };
+  const ops = ['q', '2.8346457 0 0 2.8346457 0 0 cm', '1 j 1 J'];
+  for (const it of items) {
+    if (it.fill) ops.push('q /Fill gs 0 0 0 rg', ...it.fill.map(pathOf), 'f* Q');
+    if (it.cut) ops.push(`${(it.rgb || [0, 0, 0]).join(' ')} RG`, '0.001 w', ...it.cut.map((g) => `${pathOf(g)} S`));
+  }
+  ops.push('Q');
+  const content = ops.join('\n'), W = (widthMM * 72) / 25.4, H = (heightMM * 72) / 25.4;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Contents 4 0 R /Resources << /ExtGState << /Fill << /Type /ExtGState /ca 0.5 >> >> >> >>`,
+    `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
+    `<< /Title (${title.replace(/[()\\]/g, '')}) /Producer (modular-behavioral-box cut export) >>`];
+  let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+  const offs = [];
+  objs.forEach((o, i) => { offs.push(Buffer.byteLength(out, 'latin1')); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = Buffer.byteLength(out, 'latin1');
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  writeFileSync(file, Buffer.from(out, 'latin1'));
+}
+{
+  const W = Math.max(...laid.map((x) => x.W)), H = laid.reduce((s, x) => s + x.H, 0);
+  const jigs = [], pieces = [];
+  let top = H;
+  for (const x of laid) {
+    const dy = top - x.H; // rows from the top down
+    const up = (g) => mv(g, 0, dy);
+    jigs.push(...x.jig.map(up));
+    for (const it of x.items) pieces.push(Object.fromEntries(Object.entries(it).map(([k, gs]) => [k, gs.map(up)])));
+    top -= x.H;
+  }
+  const file = 'v2-box-blank-4-middle-and-outer-jig-and-pieces.pdf';
+  writeColouredPdf(`${OUT}/${file}`, W, H, [{ cut: jigs, rgb: [0, 0, 1] }, ...pieces],
+    `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm: jig (blue) and pieces (black, engraving 50% black) for ${laid.map((x) => `${COUNT} ${x.what}`).join(' and ')}`);
+  log(`wrote ${file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm (jig blue, ${jigs.length} pockets; pieces black)`);
 }
 writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -10 400 ${sy + 10}" width="1600" style="background:#f4f4f4">${svg}</svg>\n`);
 log('wrote preview.svg');
