@@ -179,14 +179,14 @@ for (const s of SHEETS) {
   }
   svg += `<text x="0" y="${-H - 2}" font-size="4" font-family="sans-serif">${files.map((f) => f[0]).join(' + ')}</text></g>`;
   sy += H + 12;
-  if (s.slug) laid.push({ jig, items, W, H, what: s.slugWhat });
+  if (s.slug) laid.push({ file: s.file, jig, items, W, H, what: s.slugWhat });
 }
 
-/* ------------------------------------- middle and outer layers, one file */
+/* -------------------------------------- jig and pieces in one file per layer */
 
-// Both rows above in one file, jig and pieces together: the jig's lines are blue, the pieces' black
-// (engraving black at 50%), so the laser software can run them as two passes on one board: blue,
-// drop the slugs in, then black. Same positions as the separate files, middle layer on top.
+// Each layer cut from slugs also as one file with its jig and pieces together: the jig's lines are
+// blue, the pieces' black (engraving black at 50%), so the laser software can run them as two
+// passes on one board: blue, drop the slugs in, then black. Same positions as the separate files.
 // The shared PDF writer draws every cut black, so this one-off writer takes a colour per item.
 function writeColouredPdf(file, widthMM, heightMM, items, title) {
   const f = (v) => (Math.round(v * 1000) / 1000).toString();
@@ -215,21 +215,11 @@ function writeColouredPdf(file, widthMM, heightMM, items, title) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   writeFileSync(file, Buffer.from(out, 'latin1'));
 }
-{
-  const W = Math.max(...laid.map((x) => x.W)), H = laid.reduce((s, x) => s + x.H, 0);
-  const jigs = [], pieces = [];
-  let top = H;
-  for (const x of laid) {
-    const dy = top - x.H; // rows from the top down
-    const up = (g) => mv(g, 0, dy);
-    jigs.push(...x.jig.map(up));
-    for (const it of x.items) pieces.push(Object.fromEntries(Object.entries(it).map(([k, gs]) => [k, gs.map(up)])));
-    top -= x.H;
-  }
-  const file = 'v2-box-blank-4-middle-and-outer-jig-and-pieces.pdf';
-  writeColouredPdf(`${OUT}/${file}`, W, H, [{ cut: jigs, rgb: [0, 0, 1] }, ...pieces],
-    `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm: jig (blue) and pieces (black, engraving 50% black) for ${laid.map((x) => `${COUNT} ${x.what}`).join(' and ')}`);
-  log(`wrote ${file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm (jig blue, ${jigs.length} pockets; pieces black)`);
+for (const x of laid) {
+  const file = x.file.replace('.pdf', '-jig-and-pieces.pdf');
+  writeColouredPdf(`${OUT}/${file}`, x.W, x.H, [{ cut: x.jig, rgb: [0, 0, 1] }, ...x.items],
+    `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm: jig (blue) and pieces (black, engraving 50% black) for ${COUNT} ${x.what}`);
+  log(`wrote ${file}: ${x.W.toFixed(1)} × ${x.H.toFixed(1)} mm (jig blue, ${x.jig.length} pockets; pieces black)`);
 }
 writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -10 400 ${sy + 10}" width="1600" style="background:#f4f4f4">${svg}</svg>\n`);
 log('wrote preview.svg');
