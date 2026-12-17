@@ -51,8 +51,9 @@ const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null,
 const view = { root: null, parts: [], stages: [] }; // the 3D box: its pieces and how they explode
 
 // Modules that were renamed: boxes saved (in this browser or as files) with the old id still open.
-// "grip", the hand-turned cover, became the standard Blank in December 2026.
-const RENAMED = { grip: 'blank' };
+// "grip", the hand-turned cover, became the standard cover (id "blank", named Cover) in December 2026, and the perforated
+// cover became the Vent.
+const RENAMED = { grip: 'blank', perforated: 'vent' };
 const renamed = (id) => RENAMED[id] ?? id;
 function normalise(b) {
   const walls = JSON.parse(JSON.stringify(b.walls || {}));
@@ -64,6 +65,7 @@ function normalise(b) {
     size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
     fill: renamed(b.fill ?? 'blank'),
     noLid: FACES.map((f) => f.name).filter((n) => (b.noLid || []).includes(n)), // walls made in one piece
+    hinges: Object.fromEntries(FACES.map((f) => [f.name, b.hinges?.[f.name]]).filter(([, e]) => G.LID_EDGES.includes(e))), // as set; else G.defaultHinge
     walls,
   };
 }
@@ -77,7 +79,8 @@ function serialise(b) {
     walls[f.name] = Object.fromEntries(keys.map((k) => [k, w[k]]));
   }
   const noLid = FACES.map((f) => f.name).filter((n) => b.noLid.includes(n));
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, ...(noLid.length ? { noLid } : {}), walls };
+  const hinges = Object.fromEntries(FACES.map((f) => [f.name, b.hinges[f.name]]).filter(([n, e]) => e && !noLid.includes(n)));
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, ...(noLid.length ? { noLid } : {}), ...(Object.keys(hinges).length ? { hinges } : {}), walls };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -108,6 +111,13 @@ function setSlot(face, key, brush) {
 function setLid(face, on) {
   const rest = state.box.noLid.filter((n) => n !== face);
   state.box.noLid = on ? rest : FACES.map((f) => f.name).filter((n) => n === face || rest.includes(n));
+  changed();
+}
+
+// The edge a wall's lid is hinged on (the latch is on the opposite one).
+const hingeOf = (face) => { const { cols, rows } = G.wallGrid(face, state.box.size); return state.box.hinges[face] ?? G.defaultHinge(face, cols, rows); };
+function setHinge(face, edge) {
+  state.box.hinges[face] = edge;
   changed();
 }
 
@@ -158,6 +168,12 @@ function initSidebar() {
   });
 
   $('#lidOn').addEventListener('change', (e) => setLid(FACES[state.face].name, e.target.checked));
+  $('#hingeT').append(...['left', 'top', 'right', 'bottom'].map((edge) => {
+    const b = el('button', { type: 'button', textContent: edge[0].toUpperCase() + edge.slice(1), title: `Hinge the lid on its ${edge} edge (seen from outside); the latch goes on the opposite edge` });
+    b.dataset.edge = edge;
+    b.addEventListener('click', () => setHinge(FACES[state.face].name, edge));
+    return b;
+  }));
   $('#wallTabs').append(...FACES.map((f, i) => {
     const b = el('button', { type: 'button' }, f.name, el('span', { className: 'n' }));
     b.setAttribute('role', 'tab');
@@ -230,9 +246,12 @@ function renderSidebar() {
   });
   const hasLid = !b.noLid.includes(FACES[state.face].name);
   $('#lidOn').checked = hasLid;
+  $('#hingeField').hidden = !hasLid;
+  const hinge = hingeOf(FACES[state.face].name);
+  for (const x of $('#hingeT').children) x.setAttribute('aria-pressed', String(x.dataset.edge === hinge));
   $('#wallNote').textContent = hasLid
-    ? 'Seen from outside. The dashed area is the removable lid.'
-    : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out or lid screws.';
+    ? `Seen from outside. The dashed area is the lid, hinged on its ${hinge} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
+    : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.';
   renderGrid();
   renderSummary();
 }
@@ -260,7 +279,7 @@ function renderGrid() {
     const a = grid.querySelector('[data-r="1"][data-c="1"]'), z = grid.querySelector(`[data-r="${rows - 2}"][data-c="${cols - 2}"]`);
     if (!a || !z) return;
     const pad = 3;
-    grid.append(el('div', { className: 'lid-frame', style: `left:${a.offsetLeft - pad}px;top:${a.offsetTop - pad}px;width:${z.offsetLeft + z.offsetWidth - a.offsetLeft + 2 * pad}px;height:${z.offsetTop + z.offsetHeight - a.offsetTop + 2 * pad}px` }));
+    grid.append(el('div', { className: `lid-frame hinge-${hingeOf(face)}`, style: `left:${a.offsetLeft - pad}px;top:${a.offsetTop - pad}px;width:${z.offsetLeft + z.offsetWidth - a.offsetLeft + 2 * pad}px;height:${z.offsetTop + z.offsetHeight - a.offsetTop + 2 * pad}px` }));
   });
 }
 
@@ -288,6 +307,18 @@ function renderSummary() {
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
   row('Slots with None', String(M.plainSlots));
   row('Lids', `${M.lids} of ${FACES.length}`);
+  // the lids' hinges and latches: printed parts and what to buy
+  const bill = new Map();
+  FACES.forEach((f, fi) => {
+    const w = M.wallFor(fi);
+    if (!w.hardware) return;
+    const { printed, bought } = G.lidBill(template, M.ctx, w.hardware);
+    for (const [name, n] of [...printed.map(([p, n]) => [`print: ${p}`, n]), ...bought]) bill.set(name, (bill.get(name) ?? 0) + n);
+  });
+  if (bill.size) {
+    row('Lid hardware', 'printed (PETG) and bought, for every lid', 'text');
+    for (const [name, n] of bill) row(`  ${n} ×`, name, 'text');
+  }
 }
 
 /* ------------------------------------------------------------------- 3D */
@@ -310,6 +341,7 @@ scene.add(hemi);
 const setFlat = flatLighting(scene, key, hemi);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+controls.zoomToCursor = true; // scroll toward what is under the pointer (small parts: hinges, latches)
 controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);

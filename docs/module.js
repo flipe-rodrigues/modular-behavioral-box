@@ -249,7 +249,7 @@ function renderSidebar() {
     `${tp.name[0].toUpperCase()}${tp.name.slice(1)}: ${tp.layer === 'back' ? 'behind the wall' : `in the wall's ${tp.layer} layer`}, ${tp.material} acrylic.`,
     o?.outline ? 'This module has its own outline for it.' : '',
     o?.note || '',
-    extra ? `The module also has ${extra} piece${extra > 1 ? 's' : ''} of its own (${m.extraPieces.map((x) => x.name).join(', ')}), kept as they are.` : '',
+    extra ? `The module also has ${extra} piece${extra > 1 ? 's' : ''} of its own (${m.extraPieces.map((x) => x.name).join(', ')}), kept as ${extra > 1 ? 'they are' : 'it is'}.` : '',
     m.components?.length ? `It holds the ${m.components.map((c) => c.name).join(' and the ')}, kept as they are${ctx().scale === 1 ? ' and shown in 3D' : `; they are bought at one size, so the 3D preview leaves them out at this sheet’s scale`}.` : '',
   ].filter(Boolean).join(' ');
 
@@ -569,6 +569,7 @@ $('#flatBtn').addEventListener('click', (e) => {
 });
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+controls.zoomToCursor = true; // scroll toward what is under the pointer (small parts: hinges, latches)
 controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);

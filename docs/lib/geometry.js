@@ -316,6 +316,11 @@ export function scaleModule(mod, k) {
 }
 // Peek hole diameter: a screw hole size (peek.fit, not scaled) or a size of its own.
 export const peekDiameter = (template, ctx) => (template.wall.peek?.fit ? ctx.screw.holes[template.wall.peek.fit] : template.wall.peek?.diameter);
+// Every size in a data object times k, except counts and printing fits (UNSCALED keys).
+const UNSCALED = new Set(['play', 'knuckles']);
+const scaleDeep = (v, k, key) => (typeof v === 'number' ? (UNSCALED.has(key) ? v : v * k)
+  : Array.isArray(v) ? v.map((x) => scaleDeep(x, k, key))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([q, x]) => [q, scaleDeep(x, k, q)])) : v);
 // The template at the sheet's scale (cached).
 const sizedCache = new WeakMap();
 export function sizedTemplate(template, ctx) {
@@ -335,7 +340,7 @@ export function sizedTemplate(template, ctx) {
       wall: {
         ...W,
         edge: { ...W.edge, cornerRadius: W.edge.cornerRadius * k },
-        lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
+        lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'hinged' ? scaleDeep(v, k) : key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
         slotHoles: Object.fromEntries(Object.entries(W.slotHoles).map(([L, v]) => [L, scalePts(v, k)])),
         ...(W.peek && { peek: { ...W.peek, ...(W.peek.diameter != null && { diameter: W.peek.diameter * k }), at: scalePts(W.peek.at, k) } }),
       },
@@ -383,11 +388,205 @@ function cornered(a, b, corner) {
   return dedupe(pts);
 }
 
+/* ----------------------------------------------------------- hinged lid */
+
+// A lid's edges seen from outside, in quarter turns from the bottom one. The hinge goes on one
+// of them (box.hinges, per wall) and the latch on the opposite one.
+export const LID_EDGES = ['bottom', 'right', 'top', 'left'];
+// The hinge edge a wall gets if the box file names none: the top edge of the top and bottom walls
+// (the lid opens away from you), the left of the others (a door); the other way round if that edge
+// is one slot long (no room for the hardware there).
+export function defaultHinge(wall, cols = BOX_SIZE.default, rows = BOX_SIZE.default) {
+  const pick = wall === 'top' || wall === 'bottom' ? 'top' : 'left';
+  const along = (e) => (e === 'top' || e === 'bottom' ? cols : rows) - 2;
+  return along(pick) >= 2 ? pick : pick === 'top' ? 'left' : 'top';
+}
+const rectPts = (a, b, cx = 0, cy = 0) => [[cx - a, cy - b], [cx + a, cy - b], [cx + a, cy + b], [cx - a, cy + b]];
+
+// The hinged lid of a wall whose lid spans half sizes (lx, ly), drawn with its hinge on the
+// bottom edge and the latch on the top one, then turned to the hinge edge. Returns per layer the
+// lid's outline and holes and the wall's lid hole and holes, and the hardware placed for the 3D
+// model and the printed parts (see lidHardware). Canonical frame: x along the hinge edge, y from
+// the hinge (-B) to the latch (+B); z from the outer face, outward. The slot pattern turns into
+// itself by quarter turns, so hardware drawn here fits every edge.
+export function hingedLid(template, ctx, lx, ly, edge = 'bottom') {
+  const H = template.wall.lid.hinged, P = template.slot.pitch, S = ctx.screw;
+  const k = LID_EDGES.indexOf(edge);
+  if (k < 0) throw new Error(`unknown lid edge: ${edge}`);
+  const [A, B] = k % 2 ? [ly, lx] : [lx, ly];
+  const g = H.gap, L = H.ledge, hg = H.hinge, la = H.latch;
+  const poly = (pts) => ({ kind: 'poly', pts: turn(pts, k) });
+  const circle = (d, [x, y]) => ({ kind: 'circle', c: turn([[x, y]], k)[0], r: d / 2 });
+  // the spots between four slots along an edge of n slots: x = -A + jP; the hinges take the ones
+  // next to the corners, the latch the one nearest the middle (a lid one slot wide has none)
+  const n = Math.round((2 * A) / P);
+  const inner = n > 1 ? [1, n - 1].map((j) => -A + j * P) : [-A + P / 2, A - P / 2];
+  const hingeXs = [...new Set(inner)];
+  const latchX = (n > 1 ? (n % 2 === 0 ? 0 : P / 2) : 0) + la.offset;
+  const [sd, sa] = hg.screws;
+  const hinges = hingeXs.map((x) => ({ x, lidScrews: [[x - sa, -B + sd], [x + sa, -B + sd]], wallScrews: [[x - sa, -B - sd], [x + sa, -B - sd]] }));
+  const yE = B - g / 2, yF = B + g / 2;
+  const housingScrews = la.housingScrews.map(([x, y]) => [latchX + x, yE - y]);
+  // the keeper: a foot either side of the bolt, wide enough for a screw's head sunk in it
+  const cw = la.bolt[0] + 2 * H.play, recess = S.holes.snug * 0.92 + 0.4;
+  const foot = Math.max((la.keeper[0] - cw) / 2, 2 * recess + 1.6), keeperWidth = cw + 2 * foot;
+  const screwY = Math.max(la.keeperScrew, 0.25 + recess + 0.8), keeperLength = Math.max(la.keeper[1], screwY + recess + 0.8);
+  const keeperScrews = [-1, 1].map((s) => [latchX + s * (cw / 2 + foot / 2), yF + screwY]);
+  const tap = S.holes.tap;
+  const layers = {};
+  for (const Ly of LAYERS) {
+    const e = Ly === 'inner' ? L : 0;
+    const lidHoles = [], frameHoles = [];
+    if (Ly === 'outer') {
+      for (const h of hinges) { lidHoles.push(...h.lidScrews.map((p) => circle(tap, p))); frameHoles.push(...h.wallScrews.map((p) => circle(tap, p))); }
+      lidHoles.push(...housingScrews.map((p) => circle(tap, p)));
+      frameHoles.push(...keeperScrews.map((p) => circle(tap, p)));
+    }
+    layers[Ly] = { lidOutline: poly(rectPts(A - g / 2 - e, B - g / 2 - e)), hole: poly(rectPts(A + g / 2 - e, B + g / 2 - e)), lidHoles, frameHoles };
+  }
+  return { layers, hardware: { edge, turns: k, A, B, hinges, latch: { x: latchX, edge: yE, wallEdge: yF, housingScrews, keeperScrews, keeperWidth, keeperLength } } };
+}
+
+// Quarter turns about z as a quaternion, times a quaternion q (both [x, y, z, w]).
+const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+// An extrusion's axis: its loops are drawn in (u, v) and pushed along the third axis.
+// z: (u, v) = (x, y); x: (u, v) = (y, z); y: (u, v) = (z, x).
+const AXIS_Q = { z: [0, 0, 0, 1], x: [0.5, 0.5, 0.5, 0.5], y: [-0.5, -0.5, -0.5, 0.5] };
+
+// The lid's hardware as extruded solids, placed on the wall: [{ name, part, attach: 'wall' | 'lid',
+// material: 'printed' | 'metal' | 'spring', key, loops, depth, translation, rotation, footprint }],
+// with translation in the wall's frame, z from the wall's outer face. part names the printed part
+// a solid belongs to (for the print files), or the bought part; footprint is its outline on the
+// wall in the lid's canonical frame (hinge at the bottom, see hingedLid).
+// A short hash of a piece's loops, to 0.01 mm: pieces drawn where they sit share a mesh only if
+// they are the same shape in the same place.
+function fingerprint(loops) {
+  let h = 2166136261;
+  for (const l of loops) for (const p of l) for (const c of p) { h ^= Math.round(c * 100); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+export function lidHardware(template, ctx, hardware) {
+  const H = template.wall.lid.hinged, hg = H.hinge, la = H.latch, pl = H.play, S = ctx.screw;
+  const { turns: k, B, hinges, latch } = hardware;
+  const out = [];
+  const circ = (c, r, n = 40) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((TAU * i) / n), c[1] + r * Math.sin((TAU * i) / n)]);
+  const rect = (u0, v0, u1, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  const round = (pts, r) => soften(pts, false, r);
+  const qk = [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)];
+  // a solid: loops in its axis' (u, v), pushed along the axis from `from` for depth
+  const edge = cornerRadius(template) / 2; // every printed edge is rounded at least this much
+  const add = (name, part, attach, material, axis, loops, from, depth, key) => {
+    if (material === 'printed') loops = loops.map((l, i) => soften(l, i > 0, edge));
+    const at = axis === 'z' ? [0, 0, from] : axis === 'x' ? [from, 0, 0] : [0, from, 0];
+    const us = loops[0].map((p) => p[0]), vs = loops[0].map((p) => p[1]);
+    const footprint = axis === 'z' ? loops[0] : axis === 'x' ? rect(from, Math.min(...us), from + depth, Math.max(...us)) : rect(Math.min(...vs), from, Math.max(...vs), from + depth);
+    out.push({ name, part, attach, material, key: `${key}|${depth}|${fingerprint(loops)}`, loops, depth, translation: turn([at], k)[0], rotation: qmul(qk, AXIS_Q[axis]), footprint });
+  };
+  // the hinges: three knuckles over the gap, the wall's leaf has the two at the ends
+  const rk = hg.knuckleDiameter / 2, nk = hg.knuckles, seg = hg.knuckleLength / nk, half = hg.length / 2, kz = hg.knuckleLength / 2;
+  const clearHole = (c) => circ(c, S.holes.clearance / 2 + pl / 2, 24);
+  const headR = S.holes.snug * 0.92, headH = S.holes.snug, nutH = S.holes.snug * 1.33, washer = 0.6;
+  for (const h of hinges) {
+    for (const [attach, sign] of [['wall', -1], ['lid', 1]]) {
+      const part = `hinge ${attach} leaf`, name = `${part} (printed)`;
+      const own = (i) => (i % 2 === 0) === (attach === 'wall');
+      // the leaf reaches the pivot under its own knuckles, and keeps clear of the rest
+      const cut = rk + pl, pts = [[h.x - half, cut]];
+      for (let i = 0; i < nk; i++) if (own(i)) { const a = h.x - kz + i * seg, b = a + seg; pts.push([a, cut], [a, 0], [b, 0], [b, cut]); }
+      pts.push([h.x + half, cut], [h.x + half, hg.leaf], [h.x - half, hg.leaf]);
+      const leaf = round(pts.map(([x, y]) => [x, -B + sign * y]), hg.cornerRadius * 0.5);
+      add(name, part, attach, 'printed', 'z', [leaf, ...(attach === 'lid' ? h.lidScrews : h.wallScrews).map(clearHole)], 0, hg.thickness, `${part}`);
+      for (let i = 0; i < nk; i++) if (own(i)) add(name, part, attach, 'printed', 'x', [circ([-B, rk], rk), circ([-B, rk], S.holes.clearance / 2 + pl / 2, 24)], h.x - kz + i * seg, seg, 'knuckle');
+    }
+    // the pin: a steel screw along the pivot, head at one end, washer and nut at the other
+    add('hinge pin screw', 'pin screw', 'wall', 'metal', 'x', [circ([-B, rk], S.holes.snug / 2 * 0.95, 24)], h.x - kz, hg.knuckleLength + washer + nutH + 1, 'pin');
+    add('hinge pin screw head', 'pin screw', 'wall', 'metal', 'x', [circ([-B, rk], headR, 24)], h.x - kz - headH, headH, 'pin head');
+    add('hinge spring washer', 'washer', 'wall', 'metal', 'x', [circ([-B, rk], headR * 1.05, 24), circ([-B, rk], S.holes.snug / 2 + 0.1, 24)], h.x + kz, washer, 'washer');
+    add('hinge nut', 'nut', 'wall', 'metal', 'x', [circ([-B, rk], headR * 1.1, 6)], h.x + kz + washer, nutH, 'nut');
+  }
+  // the latch: the bolt slides along y at x = xb
+  const [bw, bh, bl] = la.bolt, [pa, pw] = la.peg, kl = latch.keeperLength, kw = latch.keeperWidth, [f0, f1, fd] = la.flange;
+  const xb = latch.x, yE = latch.edge, yF = latch.wallEdge;
+  const cw = bw + 2 * pl, ch = bh + 2 * pl, top = la.base + ch + la.roof, hw = cw / 2 + la.wall;
+  const tip = yF + la.engage, back = tip - bl, travel = yF - yE + la.engage + 0.5;
+  const front = yE - 0.25, rear = back - la.spring - la.wall;
+  const cr = la.cornerRadius;
+  // the housing: a floor with a front flange (screwed), two sides, a roof with the peg's slot, a back
+  const floor = round([[xb + f0, front], [xb + f0, yE - fd], [xb - hw, yE - fd], [xb - hw, rear], [xb + hw, rear], [xb + hw, yE - fd], [xb + f1, yE - fd], [xb + f1, front]], cr);
+  add('latch housing (printed)', 'latch housing', 'lid', 'printed', 'z', [floor, ...latch.housingScrews.map(clearHole)], 0, la.base, 'housing floor');
+  for (const s of [-1, 1]) add('latch housing (printed)', 'latch housing', 'lid', 'printed', 'z', [s < 0 ? rect(xb - hw, rear, xb - cw / 2, front) : rect(xb + cw / 2, rear, xb + hw, front)], la.base, ch, `housing side ${s}`);
+  const slot = rect(xb - pw / 2 - pl, back - travel - pl, xb + pw / 2 + pl, back + pa + pl);
+  add('latch housing (printed)', 'latch housing', 'lid', 'printed', 'z', [rect(xb - hw, rear, xb + hw, front), slot], la.base + ch, la.roof, 'housing roof');
+  add('latch housing (printed)', 'latch housing', 'lid', 'printed', 'z', [rect(xb - cw / 2, rear, xb + cw / 2, rear + la.wall)], la.base, ch, 'housing back');
+  // the bolt, out: its side (y, z) pushed across x, and the peg
+  const [cha, chv] = la.chamfer;
+  add('latch bolt (printed)', 'latch bolt', 'lid', 'printed', 'x', [[[back, la.base], [tip - cha, la.base], [tip, la.base + chv], [tip, la.base + bh], [back, la.base + bh]]], xb - bw / 2, bw, 'bolt');
+  add('latch bolt (printed)', 'latch bolt', 'lid', 'printed', 'z', [rect(xb - pw / 2, back, xb + pw / 2, back + pa)], la.base + bh, top - la.base - bh + la.pegHeight, 'peg');
+  add('latch spring', 'spring', 'lid', 'spring', 'y', [circ([la.base + bh / 2, xb], bh / 2 - 0.2, 24), circ([la.base + bh / 2, xb], bh / 2 - 0.6, 24)], rear + la.wall, back - rear - la.wall, 'spring');
+  // the keeper: two feet (screwed, heads sunk) and a roof over the bolt's tip
+  const ky0 = yF + 0.25, ky1 = yF + kl;
+  for (const s of [-1, 1]) {
+    const foot = s < 0 ? rect(xb - kw / 2, ky0, xb - cw / 2, ky1) : rect(xb + cw / 2, ky0, xb + kw / 2, ky1);
+    const screws = latch.keeperScrews.filter(([x]) => Math.sign(x - xb) === s);
+    add('latch keeper (printed)', 'latch keeper', 'wall', 'printed', 'z', [foot, ...screws.map(clearHole)], 0, la.base, `keeper foot ${s}`);
+    add('latch keeper (printed)', 'latch keeper', 'wall', 'printed', 'z', [foot, ...screws.map((c) => circ(c, headR + 0.4, 24))], la.base, ch, `keeper foot top ${s}`);
+  }
+  add('latch keeper (printed)', 'latch keeper', 'wall', 'printed', 'z', [round(rect(xb - kw / 2, ky0, xb + kw / 2, ky1), cr), ...latch.keeperScrews.map((c) => circ(c, headR + 0.4, 24))], la.base + ch, la.roof, 'keeper roof');
+  return out;
+}
+
+// What one hinged lid takes besides its acrylic: printed parts and bought ones, as [name, count],
+// with screw lengths for this sheet (the leaf and housing screws stay in the outer layer).
+export function lidBill(template, ctx, hardware) {
+  template = sizedTemplate(template, ctx);
+  const H = template.wall.lid.hinged, hg = H.hinge, la = H.latch, T = ctx.thickness, M = ctx.screw.size;
+  const lengths = [3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 25, 30];
+  const into = (part) => lengths.filter((l) => l <= part + T).pop();
+  const pin = lengths.find((l) => l >= hg.knuckleLength + 0.6 + ctx.screw.holes.snug * 1.33 + 1);
+  const nh = hardware.hinges.length, r = (v) => Math.round(v * 10) / 10;
+  return {
+    printed: [['hinge wall leaf', nh], ['hinge lid leaf', nh], ['latch housing', 1], ['latch bolt', 1], ['latch keeper', 1]],
+    bought: [
+      [`${M} × ${into(hg.thickness)} screw (hinge leaves)`, 4 * nh],
+      [`${M} × ${into(la.base)} screw (latch housing and keeper)`, la.housingScrews.length + 2],
+      [`${M} × ${pin} steel screw (hinge pin)`, nh],
+      [`${M} conical spring washer (hinge pin)`, nh],
+      [`${M} nylon-insert nut (hinge pin)`, nh],
+      [`compression spring, ${r(la.bolt[1] - 0.4)} mm across at most, about ${r(la.spring * 1.4)} mm long free (latch)`, 1],
+    ],
+  };
+}
+
+// A hinged lid's hardware against the wall's slot openings and peek holes in the outer layer (at
+// every slot, module or not, so modules can change later): each printed part stays clear of
+// them, and each screw hole leaves a bridge of acrylic. Returns problems as text, worst first.
+export function checkLid(template, ctx, cols, rows, hinge) {
+  template = sizedTemplate(template, ctx);
+  if (!template.wall.lid.hinged) return [];
+  const w = wallLayers(template, ctx, cols, rows, new Set(), { hinge });
+  const hw = w.hardware, k = hw.turns, s = ctx.scale ?? 1;
+  const back = (pts) => turn(pts, 4 - k); // the wall's frame to the lid's canonical one
+  const peekD = template.wall.peek?.layer === 'outer' ? peekDiameter(template, ctx) : 0;
+  const openings = w.slots.flatMap((sl) => [back(template.wall.slotHoles.outer.map(([x, y]) => [x + sl.x, y + sl.y])),
+    ...(peekD ? template.wall.peek.at.map(([x, y]) => back(toPolygon({ kind: 'circle', c: [x + sl.x, y + sl.y], r: peekD / 2 }, 0.02))) : [])]);
+  const boxes = openings.map(bounds);
+  const clear = (poly) => { const bp = bounds(poly); return Math.min(Infinity, ...openings.filter((o, i) => !apart(bp, boxes[i], 10)).map((o) => (poly.some((p) => inPoly(p, o)) || o.some((p) => inPoly(p, poly)) ? -1 : gapBetween(poly, o)))); };
+  const found = new Map();
+  for (const p of lidHardware(template, ctx, hw)) if (p.material === 'printed') { const v = clear(p.footprint); if (v < 0.5 * s) found.set(p.part, Math.min(found.get(p.part) ?? Infinity, v)); }
+  const S = ctx.screw.holes.tap / 2;
+  const screws = { 'hinge screw': hw.hinges.flatMap((h) => [...h.lidScrews, ...h.wallScrews]), 'latch housing screw': hw.latch.housingScrews, 'latch keeper screw': hw.latch.keeperScrews };
+  for (const [what, list] of Object.entries(screws)) for (const c of list) { const v = clear(toPolygon({ kind: 'circle', c, r: S }, 0.02)); if (v < 1.2 * s) found.set(what, Math.min(found.get(what) ?? Infinity, v)); }
+  return [...found].sort((a, b) => a[1] - b[1]).map(([what, v]) => `the ${what} ${v < 0 ? 'overlaps a slot opening or peek hole' : `is ${v.toFixed(2)} mm from a slot opening or peek hole`} (hinged on the ${hinge})`);
+}
+
 // Every wall layer, as { frame: { outline, holes }, lid: { outline, holes } } per layer, for a
 // wall of cols × rows slots. `plain` lists "row,col" slots left solid. Holes are shapes.
 // With `lid: false` the wall is one piece per layer: every slot is in the frame, with no lid
 // cut-out and no lid screw holes, and each layer's `lid` is null.
-export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true } = {}) {
+// With the template's hinged lid (wall.lid.hinged), the lid is hinged on edge `hinge` (LID_EDGES)
+// and the result has its `hardware`; without it, the lid is screwed at its corners (v2).
+export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom' } = {}) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
   const r = Math.min(W.edge.cornerRadius, T);
@@ -401,28 +600,31 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
   const slotHole = (L, s) => poly(W.slotHoles[L].map(([x, y]) => [x + s.x, y + s.y]));
   const circle = (d, c) => ({ kind: 'circle', c, r: d / 2 });
   const out = {};
+  const hinged = lid && W.lid.hinged ? hingedLid(template, ctx, lx, ly, hinge) : null;
   LAYERS.forEach((L, k) => {
     const a = cx + (k + 1) * T, b = cy + (k + 1) * T;
     const slot = L === W.joint.slotLayer ? { ...S.jointSlot, depth: W.joint.depth * T, bearingRadius: template.edges?.nutBearingRadius ?? 0 } : null;
     const peekD = peekDiameter(template, ctx);
     const peek = (s) => (W.peek && L === W.peek.layer ? W.peek.at.map(([x, y]) => circle(peekD, [x + s.x, y + s.y])) : []);
     const frameHoles = slots.filter((s) => !s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
-    if (lid) frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
-    if (lid && L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
+    if (hinged) frameHoles.push(hinged.layers[L].hole, ...hinged.layers[L].frameHoles);
+    else if (lid) frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
+    if (lid && !hinged && L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     if (L === W.joint.headLayer) {
       // one screw per edge, through this layer into the cross slot of the wall alongside
       const am = cx + 2 * T, bm = cy + 2 * T, o = W.joint.headOffset * T; // middle layer half sizes; screw line
       for (const c of [[am / 2, -(cy + o)], [cx + o, bm / 2], [-am / 2, cy + o], [-(cx + o), -bm / 2]]) frameHoles.push(circle(S.holes.joint, c));
     }
     const lidHoles = slots.filter((s) => s.lid && !plain.has(s.key)).flatMap((s) => [slotHole(L, s), ...peek(s)]);
-    if (L === W.lid.screws.lid) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lidHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
+    if (hinged) lidHoles.push(...hinged.layers[L].lidHoles);
+    else if (L === W.lid.screws.lid) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lidHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     const R = cornerRadius(template), soft = (outline, holes) => ({ outline: softShape(outline, false, R), holes: holes.map((h) => softShape(h, true, R)) });
     out[L] = {
       frame: soft(poly(pinwheel(a, b, T, r, slot)), frameHoles),
-      lid: lid ? soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles) : null,
+      lid: hinged ? soft(hinged.layers[L].lidOutline, lidHoles) : lid ? soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles) : null,
     };
   });
-  return { layers: out, slots, inside: [cx, cy] };
+  return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }) };
 }
 
 /* ---------------------------------------------------------- peek holes */
@@ -501,6 +703,13 @@ export function checkBox(box, moduleIds, fasteners) {
   if (box.noLid !== undefined) {
     if (!Array.isArray(box.noLid)) problems.push('noLid must be a list of walls');
     else for (const wall of box.noLid) { try { wallGrid(wall, size); } catch { problems.push(`noLid: "${wall}" is not a wall`); } }
+  }
+  if (box.hinges !== undefined) {
+    if (!box.hinges || typeof box.hinges !== 'object' || Array.isArray(box.hinges)) problems.push('hinges must map walls to edges');
+    else for (const [wall, e] of Object.entries(box.hinges)) {
+      try { wallGrid(wall, size); } catch { problems.push(`hinges: "${wall}" is not a wall`); continue; }
+      if (!LID_EDGES.includes(e)) problems.push(`hinges: ${wall} is hinged on "${e}": it must be ${LID_EDGES.join(', ')}`);
+    }
   }
   const known = (id) => id === PLAIN || moduleIds.has(id);
   if (box.fill !== undefined && !known(box.fill)) problems.push(`fill "${box.fill}" is not a module`);

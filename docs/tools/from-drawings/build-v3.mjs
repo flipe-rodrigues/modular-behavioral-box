@@ -99,6 +99,9 @@ if (best.mirror) throw new Error('the walls only interlock mirrored: the templat
 
 const scene = new Scene({ ...ACRYLIC,
   back: { name: 'acrylic (module back plates)', baseColorFactor: [0.75, 0.77, 0.8, 1], metallicFactor: 0, roughnessFactor: 0.5 },
+  printed: { name: 'printed (lid hinges and latch)', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 },
+  metal: { name: 'steel', baseColorFactor: [0.64, 0.67, 0.7, 1], metallicFactor: 0.85, roughnessFactor: 0.32 },
+  spring: { name: 'spring steel', baseColorFactor: [0.72, 0.57, 0.35, 1], metallicFactor: 0.8, roughnessFactor: 0.35 },
 });
 const geoCache = new Map();
 // the modules' components (circuit boards, speakers): one mesh per colour, shared by every module
@@ -123,8 +126,9 @@ const write = (node) => {
   if (node.mesh) {
     const m = node.mesh;
     if (!geoCache.has(m.key)) {
-      // nothing sharp enough to cut a finger (see edges in template.json)
-      const sharp = m.loops.flatMap((l, k) => G.sharpCorners(l, k > 0));
+      // nothing we cut or print sharp enough to cut a finger (see edges in template.json); bought
+      // parts (screws, nuts, springs) are as they come
+      const sharp = m.material === 'metal' || m.material === 'spring' ? [] : m.loops.flatMap((l, k) => G.sharpCorners(l, k > 0));
       if (sharp.length) throw new Error(`${m.name}: ${sharp.length} sharp corner(s), e.g. at ${sharp[0].at.map((v) => v.toFixed(2))} (a Ø${2 * G.SAFE_RADIUS} mm disc stays ${sharp[0].gap.toFixed(2)} mm short of it)`);
       geoCache.set(m.key, extrude(m.loops, m.depth));
     }

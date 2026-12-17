@@ -10,6 +10,8 @@
 //   material is inner | middle | outer | back, and loops is the outline then its holes.
 import * as G from './geometry.js';
 
+const lidChecks = new Map(); // lid hardware checks, by wall size, hinge edge and sheet
+
 // Outward normal N and in-plane axes U, W (U × W = N) of each wall: U to the right and W up,
 // seen from outside the box.
 export const FACES = [
@@ -27,6 +29,8 @@ const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h
 // modules: { id: module json }. Returns { problems } if the box file is not valid, else
 // { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots, lids }.
 // Walls listed in box.noLid are one piece per layer, with their inner modules in the wall itself.
+// Every other wall has a lid, hinged on the edge box.hinges names for it (G.defaultHinge if none),
+// with its hinges and latch (G.lidHardware) on the wall and the lid.
 export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
   if (problems.length) return { problems };
@@ -51,7 +55,9 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const modules = {}, components = {};
   for (const [id, mod] of Object.entries(modFiles)) {
     if (!used.has(id)) continue; // a module that fits another sheet only may not build on this one
-    modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: NAME_BY_LAYER[p.layer] || p.name, loops: loopsOf(p.outline, p.holes) }));
+    // template pieces are named by their layer; a module's own extra pieces keep their names
+    const extra = new Set((mod.extraPieces || []).map((x) => x.id));
+    modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: (!extra.has(p.id) && NAME_BY_LAYER[p.layer]) || p.name, loops: loopsOf(p.outline, p.holes) }));
     components[id] = G.moduleComponents(mod, ctx);
   }
 
@@ -65,10 +71,24 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     const plain = new Set();
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (typeAt(f.name, `${r},${c}`) === G.PLAIN) plain.add(`${r},${c}`);
     const lid = !noLid.has(f.name);
-    const key = `${cols}x${rows}${lid ? '' : '|no lid'}|${[...plain].sort().join(';')}`;
-    if (!wallCache.has(key)) wallCache.set(key, { key, cols, rows, plain, lid, ...G.wallLayers(template, ctx, cols, rows, plain, { lid }) });
+    const hinge = box.hinges?.[f.name] ?? G.defaultHinge(f.name, cols, rows);
+    const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}|${[...plain].sort().join(';')}`;
+    if (!wallCache.has(key)) {
+      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge });
+      wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [] });
+    }
     return wallCache.get(key);
   };
+
+  // every lid's hardware must clear the slot openings and peek holes (a lid edge one slot long has no room)
+  for (const fi of FACES.keys()) {
+    const w = wallFor(fi);
+    if (!w.lid) continue;
+    const found = lidChecks.get(`${w.cols}x${w.rows}|${w.hinge}|${ctx.thickness}`) ?? G.checkLid(template, ctx, w.cols, w.rows, w.hinge);
+    lidChecks.set(`${w.cols}x${w.rows}|${w.hinge}|${ctx.thickness}`, found);
+    if (found.length) problems.push(`${FACES[fi].name} wall's lid: ${found[0]}${w.cols === 3 && w.rows === 3 ? '. A wall 3 slots each way has no room for the hinges and latch: make it without a lid' : '. Hinge it on an edge at least 4 slots long, or make the wall without a lid'}`);
+  }
+  if (problems.length) return { problems };
 
   const counts = {};
   let plainSlots = 0, lids = 0;
@@ -88,6 +108,10 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     G.LAYERS.forEach((L, li) => wn.children.push(layer('frame', L, li)));
     const lid = w.lid ? { name: 'lid', children: G.LAYERS.map((L, li) => layer('lid', L, li)) } : null;
     if (lid) { wn.children.push(lid); lids++; }
+    for (const p of w.hardwareParts) {
+      const [x, y, z] = p.translation;
+      (p.attach === 'lid' && lid ? lid : wn).children.push({ name: p.name, translation: [x, y, h + 3 * T + z], rotation: p.rotation, mesh: { key: `hw|${p.key}`, id: `hw|${p.key}`, name: p.name, material: p.material, loops: p.loops, depth: p.depth } });
+    }
     for (const s of w.slots) {
       const type = typeAt(f.name, s.key);
       if (type === G.PLAIN) continue;

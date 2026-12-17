@@ -1,4 +1,4 @@
-// Generates the blank cover's outer plate (docs/data/v3/modules/core/blank.json, pieces.outer.outline).
+// Generates the cover's outer plate (docs/data/v3/modules/core/blank.json, pieces.outer.outline).
 //
 //   node blank-v3.mjs
 //
@@ -100,7 +100,7 @@ const sharp = G.sharpCorners(outline, false);
 if (sharp.length) throw new Error(`${sharp.length} sharp corner(s) at ${sharp.map((c) => c.at.join(', ')).join('; ')}`);
 const tip = Math.max(...outline.map((p) => Math.hypot(...p)));
 
-// Write it into blank.json and perforated.json, in the data files' style.
+// Write it into blank.json and vent.json, in the data files' style.
 const pair = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number');
 const scalar = (v) => v === null || typeof v !== 'object';
 const inline = (v) => (scalar(v) ? JSON.stringify(v) : pair(v) ? `[${v[0]}, ${v[1]}]` : null);
@@ -112,8 +112,8 @@ const fmt = (v, ind = '', inArray = false) => {
   if (Array.isArray(v)) return v.length ? `[\n${v.map((x) => i2 + fmt(x, i2, true)).join(',\n')}\n${ind}]` : '[]';
   const e = Object.entries(v); return e.length ? `{\n${e.map(([k, x]) => `${i2}${JSON.stringify(k)}: ${fmt(x, i2)}`).join(',\n')}\n${ind}}` : '{}';
 };
-// The perforated cover has the same X.
-for (const id of ['blank', 'perforated']) {
+// The vent has the same X.
+for (const id of ['blank', 'vent']) {
   const file = resolve(DATA, `modules/core/${id}.json`);
   const raw = readFileSync(file, 'utf8'), nl = raw.includes('\r\n') ? '\r\n' : '\n';
   const blank = JSON.parse(raw);

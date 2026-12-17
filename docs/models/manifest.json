@@ -4,6 +4,11 @@
   "materials": [
     { "match": "circuit.board(?!s)|loudspeaker", "original": true },
     {
+      "match": "printed",
+      "color": "#d9822b",
+      "roughness": 0.6
+    },
+    {
       "match": "lock spacer",
       "color": "#ecebe4",
       "roughness": 0.6
@@ -274,14 +279,14 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes and rounds every corner. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner and hinges every lid, with 3D-printed hinges and latch (orange). This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated cover, lights and nose pokes; the two side walls have a nose poke each."
+          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a vent, lights and nose pokes; the two side walls have a nose poke each."
         },
         {
           "id": "box-layers",
@@ -294,7 +299,7 @@
           "id": "wall",
           "label": "Wall with modules",
           "group": "Walls",
-          "description": "One wall with its modules. The middle 3 × 3 slots are a lid that comes out as one piece; its outer layer is larger than the opening in the middle layer, so it sits on a ledge and is screwed down at the corners.",
+          "description": "One wall with its modules. The middle 3 × 3 slots are a lid, hinged on its left edge with two 3D-printed friction hinges and held shut on the right by a printed spring latch (orange). Its inner layer is smaller than the others, so it rests on the wall's inner layer when pushed from inside.",
           "filter": "/ wall-1 /",
           "view": "front"
         },
@@ -310,7 +315,7 @@
           "id": "lid",
           "label": "Lid",
           "group": "Walls",
-          "description": "The removable 3 × 3 lid of a wall, with its modules.",
+          "description": "The hinged 3 × 3 lid of a wall, with its modules, its half of each hinge, and the latch: a spring-loaded bolt in a housing, pulled toward the lid's middle to open.",
           "filter": "/ wall-1 / lid",
           "view": "front"
         },
@@ -324,7 +329,7 @@
         },
         {
           "id": "blank",
-          "label": "Blank cover",
+          "label": "Cover",
           "group": "Modules",
           "description": "The standard cover: a solid face disc, the spring plate glued to it through four small holes, and a clear outer plate cut into an X to twist by hand. The X's tips stop it at the lock and at the insertion angle; a hex key socket through the middle is there for a stiff lock. No back plates.",
           "filter": "/ blank module-1 /"
@@ -333,16 +338,16 @@
           "id": "light",
           "label": "Light",
           "group": "Modules",
-          "description": "Face ring with a 36 mm window and open plates behind it, holding the nose poke’s two circuit boards: the LED ring under the window’s rim, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
+          "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). It holds the nose poke’s two circuit boards: the LED ring in the cavity, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
           "filter": "/ light module-1 /",
           "view": "inside"
         },
         {
-          "id": "perforated",
-          "label": "Perforated cover",
+          "id": "vent",
+          "label": "Vent",
           "group": "Modules",
-          "description": "The blank cover with the v2 perforated module’s holes, so air passes through: five small holes in the face disc, a star-shaped cut-out over them in the spring plate, and four small holes in the hub of the clear X, which turns it by hand. Glued, with no back plates; the hex key fits the X.",
-          "filter": "/ perforated module-1 /"
+          "description": "The cover with vent holes, so air passes through: a 3 × 3 grid of small holes in the face disc, square to the box when locked, a star-shaped cut-out over them in the spring plate, and four small holes in the hub of the clear X, which turns it by hand. Glued, with no back plates; the hex key fits the X. It was the v2 perforated module, whose holes were turned 13° and had no edge holes on the face.",
+          "filter": "/ vent module-1 /"
         },
         {
           "id": "speaker",

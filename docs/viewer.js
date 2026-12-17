@@ -89,6 +89,7 @@ function applyLighting() {
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+controls.zoomToCursor = true; // scroll toward what is under the pointer (small parts: hinges, latches)
 controls.dampingFactor = 0.08;
 controls.autoRotateSpeed = 1.2;
 

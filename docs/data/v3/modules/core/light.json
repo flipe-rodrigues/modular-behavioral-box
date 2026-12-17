@@ -3,14 +3,10 @@
   "id": "light",
   "name": "Light",
   "template": "v3",
-  "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
-  "note": "As the v2 light, with the nose poke’s two circuit boards (components): the LED ring against the face disc, under its window’s rim, and the sensor board behind the first back plate. Unlike the v2 light, the Ø33.6 holes of the outer and first back plates have three notches, the nose poke’s header slots, for the ring’s socket headers.",
+  "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf; face and middle layer redone after the v1 light (v1-original/drawings/modules/light.ai)",
+  "note": "As the v1 light: the LEDs shine through a solid white face disc (as the cover’s), from a ring-shaped cavity in the black spring plate. The cavity is the spring plate’s Ø45 hole, which holds the nose poke’s LED ring circuit board, with a loose black Ø30 disc in the board’s middle (v1: a Ø36.9 ring round a Ø23.3 disc, for a 12-LED ring). Glue the disc to the face disc with the board in place: the board’s Ø31 opening centres it. The rest is the v2 light with the nose poke’s two circuit boards (components): the sensor board behind the first back plate, and the Ø33.6 holes of the outer and first back plates notched, as the nose poke’s header slots, for the ring’s socket headers.",
   "pieces": {
-    "face": {
-      "features": [
-        { "type": "circle", "d": 35.85, "at": [0, 0] }
-      ]
-    },
+    "face": {},
     "spring": {
       "outline": {
         "type": "polygon",
@@ -679,6 +675,17 @@
       ]
     }
   },
+  "extraPieces": [
+    {
+      "id": "disc",
+      "name": "middle disc",
+      "layer": "middle",
+      "material": "black",
+      "stack": 1,
+      "note": "black, cut from the spring plate’s sheet: it fills the LED ring board’s middle, so the light shows as a ring, as in v1. Glued to the face disc.",
+      "outline": { "type": "circle", "d": 30, "at": [0, 0] }
+    }
+  ],
   "components": [
     { "name": "LED ring circuit board", "model": "models/v2/pcb/poke-led-ring.glb", "z": 5, "angle": -90, "note": "ring box v1.0 (v2/ring box v1.0.step): four RGB LEDs (5050) against the face disc, which they shine through; it sits in the spring plate’s Ø45 hole, its three two-pin socket headers out through the outer plate’s three slots and on through the first back plate’s" },
     { "name": "sensor circuit board", "model": "models/v2/pcb/poke-sensor-board.glb", "z": 11, "angle": -90, "at": [-0.73, 0], "note": "rat poke simple v2.0 (v2/rat poke simple v2.0.step), with a GP1A57HR photointerrupter: its pins plug into the ring’s sockets through the first back plate (the board is moved 0.73 mm so its pins meet them), its underside on that plate, its parts and connectors facing out of the box. Its connector legs reach 1.6 mm into the plate, which has no holes for them" }

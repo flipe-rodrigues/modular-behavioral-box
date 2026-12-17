@@ -54,6 +54,13 @@
   background: var(--ink); opacity: .55;
 }
 .lid-frame { position: absolute; border: 1.5px dashed var(--muted); border-radius: 8px; pointer-events: none; }
+/* the hinge edge, solid; the latch is on the opposite edge */
+.lid-frame.hinge-left { border-left: 4px solid #d9822b; }
+.lid-frame.hinge-right { border-right: 4px solid #d9822b; }
+.lid-frame.hinge-top { border-top: 4px solid #d9822b; }
+.lid-frame.hinge-bottom { border-bottom: 4px solid #d9822b; }
+#hingeField { margin-top: 6px; }
+#hingeField[hidden] { display: none; }
 
 .problems { margin: 0 0 8px; padding: 8px 10px 8px 26px; border-radius: 8px; background: #fde8e8; color: #8a1c1c; font-size: 12.5px; }
 @media (prefers-color-scheme: dark) { .problems { background: #3a1717; color: #f3b4b4; } }
