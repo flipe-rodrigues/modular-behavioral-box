@@ -10,9 +10,16 @@
 //   some point of the turn from insertion to lock;
 // - the outer layer is the v3 X, the face disc and spring plate are the v3 blank's (hex key
 //   socket, glue holes); no back plates.
-// One PDF per material, each with one row of 5 pieces. Sheets are cut matte side up as usual.
-// The face discs and X's are drawn as for the v2 box seen from inside (matte faces in); the
-// spring plates as seen from outside, because the engraving goes on the face that is up.
+// One row of 5 pieces per material. The face discs and X's are drawn as for the v2 box seen from
+// inside (matte faces in); the spring plates as seen from outside, because the engraving goes on
+// the face that is up.
+//
+// The spring plates and X's are cut from the slugs of the wall openings they were cut in place
+// in (the offcuts of the v2 walls): each sits in its opening's shape as in the wall. Each comes as
+// two files with the same page and positions: -a-jig cuts the openings' shapes in any scrap sheet;
+// leave it on the bed, drop a slug into each pocket (the shapes are chiral, so a slug only drops in
+// the right face up: clear matte side up, black matte side down), then run -b-pieces. The face
+// disc is the inner hole's slug itself (the same Ø50 line), so those need no cutting.
 import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -105,42 +112,71 @@ log(`spring plate engraving: ${(onPlate * res * res).toFixed(0)} mm² of the pla
 
 /* ---------------------------------------------------------------- sheets */
 
+// Each piece sits where it was cut in place in its wall, so it fits inside the slug (the offcut)
+// of that wall opening: the spring plate in the middle layer's cavity at the angle with most
+// clearance, the X in the outer opening as locked.
+const cavity = ccw(G.soften(template.wall.slotHoles.middle, true, G.cornerRadius(template)));
+let springDeg = 0, springGap = -Infinity;
+for (let d = 0; d <= insertDeg; d += 0.1) {
+  const pl = V.turn(spring.outline, d * DEG);
+  const g = pl.every((p) => V.inside(p, cavity)) && !cavity.some((p) => V.inside(p, pl)) ? V.gap(pl, cavity) : -1;
+  if (g > springGap) { springDeg = d; springGap = g; }
+}
+if (!(springGap > 0)) throw new Error('the spring plate does not fit in the cavity at any angle');
+const xGap = V.gap(outer.outline, opening);
+log(`in their openings: spring plate at ${springDeg.toFixed(1)}°, ${springGap.toFixed(2)} mm from the cavity's line at the closest; the X ${xGap.toFixed(2)} mm from the outer opening's line`);
+const at = (l, d) => V.turn(l, d * DEG);
+
 const shape = (l) => V.asCircle(l) || l;
 const flip = (g) => (g.r ? { c: [-g.c[0], g.c[1]], r: g.r } : V.mirrorX(g));
 const mv = (g, dx, dy) => (g.r ? { c: [g.c[0] + dx, g.c[1] + dy], r: g.r } : V.move(g, dx, dy));
 const pts = (g) => (g.r ? [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]] : g);
-// mirror: whether the sheet is drawn mirrored from the data (seen from outside, v3 = clockwise)
+// mirror: whether the sheet is drawn mirrored from the data (seen from outside, v3 = clockwise).
+// slug: the wall opening the pieces are cut from; it is written as a jig file of its own, with the
+// same page and positions as the pieces file.
 const SHEETS = [
   { file: 'v2-box-blank-1-face-white.pdf', mirror: false, what: 'face discs (white acrylic, matte side up)',
     one: { cut: [...face.holes, face.outline] } },
   { file: 'v2-box-blank-2-spring-black.pdf', mirror: true, what: 'spring plates (black acrylic; the engraved face is the outside of the plate, toward the clear layer)',
-    one: { fill: engrave, cut: [...spring.holes, spring.outline] } },
+    slug: cavity, slugWhat: 'middle-layer cavity slugs (black), flipped: matte side down',
+    one: { fill: engrave.map((l) => at(l, springDeg)), cut: [...spring.holes, spring.outline].map((l) => at(l, springDeg)) } },
   { file: 'v2-box-blank-3-x-clear.pdf', mirror: false, what: 'outer plates, the X (clear acrylic, matte side up)',
+    slug: opening, slugWhat: 'outer-layer opening slugs (clear), matte side up',
     one: { cut: [...outer.holes, outer.outline] } },
 ];
 const OUT = HERE;
 mkdirSync(OUT, { recursive: true });
 let svg = '', sy = 0;
+const d = (g) => (g.r ? `M${g.c[0] + g.r} ${-g.c[1]}a${g.r} ${g.r} 0 1 0 ${-2 * g.r} 0a${g.r} ${g.r} 0 1 0 ${2 * g.r} 0z` : 'M' + g.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L') + 'Z');
 for (const s of SHEETS) {
-  const one = Object.fromEntries(Object.entries(s.one).map(([k, gs]) => [k, gs.map(shape).map((g) => (s.mirror ? flip(g) : g))]));
-  const b = V.bbox(one.cut.flatMap(pts));
+  const own = (gs) => gs.map(shape).map((g) => (s.mirror ? flip(g) : g));
+  const one = Object.fromEntries(Object.entries(s.one).map(([k, gs]) => [k, own(gs)]));
+  const slug = s.slug ? own([s.slug]) : [];
+  const b = V.bbox([...one.cut, ...slug].flatMap(pts));
   const w = b[2] - b[0], h = b[3] - b[1];
-  const items = [];
+  const items = [], jig = [];
   for (let n = 0; n < COUNT; n++) {
     const dx = MARGIN - b[0] + n * (w + GAP), dy = MARGIN - b[1];
     if (one.fill) items.push({ fill: one.fill.map((g) => mv(g, dx, dy)) });
     items.push({ cut: one.cut.map((g) => mv(g, dx, dy)) });
+    jig.push(...slug.map((g) => mv(g, dx, dy)));
   }
   const W = COUNT * w + (COUNT - 1) * GAP + 2 * MARGIN, H = h + 2 * MARGIN;
-  V.writeCutPdf(`${OUT}/${s.file}`, W, H, items, { title: `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm sheet, ${COUNT} ${s.what}` });
-  log(`wrote ${s.file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm, ${COUNT} pieces${s.mirror ? ' (mirrored)' : ''}`);
-  const d = (g) => (g.r ? `M${g.c[0] + g.r} ${-g.c[1]}a${g.r} ${g.r} 0 1 0 ${-2 * g.r} 0a${g.r} ${g.r} 0 1 0 ${2 * g.r} 0z` : 'M' + g.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L') + 'Z');
+  const title = `v3 blank for the v2 box (locks counterclockwise), ${THICKNESS} mm sheet, ${COUNT} ${s.what}`;
+  const files = s.slug ? [[s.file.replace('.pdf', '-a-jig.pdf'), [{ cut: jig }], `Jig for ${COUNT} ${s.slugWhat}: cut in any scrap sheet, leave it on the bed, drop the slugs in, then cut ${s.file.replace('.pdf', '-b-pieces.pdf')} without moving anything`],
+    [s.file.replace('.pdf', '-b-pieces.pdf'), items, `${title}, cut from ${s.slugWhat} in the jig`]] : [[s.file, items, title]];
+  for (const [file, its, t] of files) {
+    V.writeCutPdf(`${OUT}/${file}`, W, H, its, { title: t });
+    log(`wrote ${file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm${s.mirror ? ' (mirrored)' : ''}`);
+  }
+  // preview: the slug outlines (jig) in blue, cut lines red, engraving grey
   svg += `<g transform="translate(0 ${sy + H})"><rect x="0" y="${-H}" width="${W}" height="${H}" fill="#fff" stroke="#999" stroke-width="0.3" stroke-dasharray="2 2"/>`;
+  svg += jig.map((g) => `<path d="${d(g)}" fill="none" stroke="#27c" stroke-width="0.25"/>`).join('');
   for (const it of items) {
     if (it.fill) svg += `<path d="${it.fill.map(d).join('')}" fill="#000" fill-opacity="0.5" fill-rule="evenodd"/>`;
     if (it.cut) svg += it.cut.map((g) => `<path d="${d(g)}" fill="none" stroke="#d22" stroke-width="0.25"/>`).join('');
   }
-  svg += `<text x="0" y="${-H - 2}" font-size="4" font-family="sans-serif">${s.file}</text></g>`;
+  svg += `<text x="0" y="${-H - 2}" font-size="4" font-family="sans-serif">${files.map((f) => f[0]).join(' + ')}</text></g>`;
   sy += H + 12;
 }
 writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -10 400 ${sy + 10}" width="1600" style="background:#f4f4f4">${svg}</svg>\n`);
