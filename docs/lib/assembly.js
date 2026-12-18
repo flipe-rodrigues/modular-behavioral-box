@@ -23,6 +23,17 @@ export const FACES = [
   { name: 'bottom', N: [0, -1, 0], U: [1, 0, 0], W: [0, 0, 1] },
 ];
 
+// The rotation, as a quaternion [x, y, z, w], of a 3 × 3 matrix given by its rows.
+function quaternionOf([[a, b, c], [d, e, f], [g, h, i]]) {
+  const t = a + e + i;
+  if (t > 0) { const s = 0.5 / Math.sqrt(t + 1); return [(h - f) * s, (c - g) * s, (d - b) * s, 0.25 / s]; }
+  if (a > e && a > i) { const s = 2 * Math.sqrt(1 + a - e - i); return [0.25 * s, (b + d) / s, (c + g) / s, (h - f) / s]; }
+  if (e > i) { const s = 2 * Math.sqrt(1 + e - a - i); return [(b + d) / s, 0.25 * s, (f + h) / s, (c - g) / s]; }
+  const s = 2 * Math.sqrt(1 + i - a - e); return [(c + g) / s, (f + h) / s, 0.25 * s, (d - b) / s];
+}
+const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+const inFrame = (f, [x, y, z]) => [0, 1, 2].map((k) => f.U[k] * x + f.W[k] * y + f.N[k] * z); // a wall's local point in the box
+
 const NAME_BY_LAYER = { inner: 'inner layer', middle: 'middle layer', outer: 'outer layer' };
 const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h) => G.toPolygon(h, 0.02))];
 
@@ -46,7 +57,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   if (problems.length) return { problems };
   template = G.sizedTemplate(template, ctx);
   const T = ctx.thickness, P = template.slot.pitch;
-  const size = { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...box.size };
+  const size = G.boxSize(box);
   const fill = box.fill ?? 'blank';
   const inside = (n) => (n * P) / 2 + template.wall.edge.margin * T; // half the inside across n slots
   const half = [inside(size.wide), inside(size.tall), inside(size.deep)];
@@ -70,12 +81,12 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     const { cols, rows } = G.wallGrid(f.name, size);
     const plain = new Set();
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (typeAt(f.name, `${r},${c}`) === G.PLAIN) plain.add(`${r},${c}`);
-    const lid = !noLid.has(f.name);
+    const lid = !box.coupon && !noLid.has(f.name);
     const hinge = box.hinges?.[f.name] ?? G.defaultHinge(f.name, cols, rows);
-    const vents = !!template.wall.vents?.faces?.includes(f.name); // built-in vents (the ceiling)
+    const vents = !!(box.coupon || template.wall.vents?.faces?.includes(f.name)); // built-in vents (the ceiling; every wall of a coupon box)
     const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}${vents ? '|vents' : ''}|${[...plain].sort().join(';')}`;
     if (!wallCache.has(key)) {
-      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents });
+      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents, pins: !!box.coupon });
       wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [], joint: G.jointHardware(template, ctx, cols, rows) });
     }
     return wallCache.get(key);
@@ -94,13 +105,15 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const counts = {};
   let plainSlots = 0, lids = 0;
   const root = { name: 'v3 box', children: [] };
+  const wallNodes = FACES.map((f, fi) => ({ name: `wall-${fi + 1}`, face: f.name, basis: [f.U, f.W, f.N], children: [] }));
+  let joints = 0;
   FACES.forEach((f, fi) => {
     const h = f.N.reduce((s, n, k) => s + Math.abs(n) * half[k], 0); // distance of the inside face
     const w = wallFor(fi);
     const notes = [w.lid ? '' : 'no lid', w.plain.size ? `${w.plain.size} none` : ''].filter(Boolean);
     const tag = notes.length ? ` (${notes.join(', ')})` : '';
     plainSlots += w.plain.size;
-    const wn = { name: `wall-${fi + 1}`, face: f.name, basis: [f.U, f.W, f.N], children: [] };
+    const wn = wallNodes[fi];
     const layer = (part, L, li) => {
       const { outline, holes } = w.layers[L][part];
       const name = `${part === 'frame' ? 'wall' : 'lid'} ${L} layer`;
@@ -113,14 +126,30 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       const [x, y, z] = p.translation;
       (p.attach === 'lid' && lid ? lid : wn).children.push({ name: p.name, translation: [x, y, h + 3 * T + z], rotation: p.rotation, mesh: { key: `hw|${p.key}`, id: `hw|${p.key}`, name: p.name, material: p.material, loops: p.loops, depth: p.depth } });
     }
-    // the joint screws through this wall's outer layer, and their nuts in the walls alongside (nylon)
-    for (const p of w.joint.parts) wn.children.push({ name: p.name, translation: [p.at[0], p.at[1], h + p.z], mesh: { key: `joint|${p.key}`, id: `joint|${p.key}`, name: p.name, material: 'nylon', loops: p.loops, depth: p.depth } });
+    // The joint screws through this wall's outer layer, each one piece (shaft and head in one group,
+    // set on the outer face, so they explode together, with the outer layer), and their nuts, in
+    // the wall alongside whose slit they drop in through (they explode with that wall's middle
+    // layer: explode.js moves a "joint screw-N" or "joint nut-N" group whole, with the layer nearest
+    // its origin). Nylon.
+    const piece = (p, z = 0) => ({ name: p.name, translation: [0, 0, z], mesh: { key: `joint|${p.key}`, id: `joint|${p.key}`, name: p.name, material: 'nylon', loops: p.loops, depth: p.depth } });
+    for (let j = 0; j < 4; j++) {
+      const ps = w.joint.parts.filter((p) => p.joint === j), [x, y] = ps[0].at, n = ++joints, top = h + 3 * T;
+      wn.children.push({ name: `joint screw-${n}`, translation: [x, y, top], children: ps.filter((p) => p.kind === 'screw').map((p) => piece(p, h + p.z - top)) });
+      // the nut, in the frame of the wall alongside: the one whose outward normal is this edge's outward direction
+      const nut = ps.find((p) => p.kind === 'nut'), out = inFrame(f, [...nut.out, 0]);
+      const ai = FACES.findIndex((g) => dot(g.N, out) > 0.5), A = FACES[ai];
+      const at = inFrame(f, [x, y, h + nut.z]), basis = [f.U, f.W, f.N];
+      wallNodes[ai].children.push({ name: `joint nut-${n}`, translation: [dot(A.U, at), dot(A.W, at), dot(A.N, at)],
+        rotation: quaternionOf([A.U, A.W, A.N].map((r) => basis.map((c) => dot(r, c)))), children: [piece(nut)] });
+    }
     for (const s of w.slots) {
       const type = typeAt(f.name, s.key);
       if (type === G.PLAIN) continue;
       counts[type] = (counts[type] || 0) + 1;
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
+        // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
+        ...(() => { const k = G.moduleTurn(modFiles[type], f.name, s.x, s.y); return k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}; })(),
         children: [
           ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T } })),
           ...componentNodes(type, components[type], h),

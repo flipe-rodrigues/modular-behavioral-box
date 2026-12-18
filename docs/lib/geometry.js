@@ -367,7 +367,7 @@ const dedupe = (pts) => pts.filter((p, i) => { const q = pts[(i + pts.length - 1
 // Outline of one wall layer: a w × h rectangle (half sizes a, b) whose edges are half tab,
 // half recessed by one sheet thickness, turning like a pinwheel so that four walls meeting
 // at a corner interlock. Seen from outside, each edge's tab is its first half going
-// anticlockwise. Optional cross slots (screw + square nut) are cut into each edge's tab.
+// anticlockwise. Optional cross slots (screw + hex nut) are cut into each edge's tab.
 function pinwheel(a, b, T, r, slot) {
   const edge = (A, B) => { // the bottom edge for half sizes A (along) and B (across), anticlockwise
     const pts = arc([-A + T + r, -B + r], r, Math.PI, 1.5 * Math.PI);
@@ -600,8 +600,9 @@ export function checkLid(template, ctx, cols, rows, hinge) {
 // With the template's hinged lid (wall.lid.hinged), the lid is hinged on edge `hinge` (LID_EDGES)
 // and the result has its `hardware`; without it, the lid is screwed at its corners (v2).
 // With `vents` (and the template's wall.vents), the wall gets built-in vents (placeVents), listed
-// in the result's `vents`.
-export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom', vents = false } = {}) {
+// in the result's `vents`. With `pins` (the test coupon), it gets four holes through every layer
+// to pin or screw the layers together (placePins), listed in the result's `pins`.
+export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom', vents = false, pins = false } = {}) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
   const r = Math.min(W.edge.cornerRadius, T);
@@ -641,17 +642,19 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
     };
   });
   const ventList = vents && W.vents ? placeVents(template, ctx, out, cols, rows, [cx, cy], hinged) : [];
-  return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }), vents: ventList };
+  const pinList = pins ? placePins(template, ctx, out, [cx, cy]) : [];
+  return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }), vents: ventList, pins: pinList };
 }
 
 // The wall joints' screws and nuts, in the frame of the wall whose outer layer the screws pass
 // (z from its inside face, outward): through each joint hole (wall.joint.headLayer), head on the
-// outer face, into the cross slot of the wall alongside, and the square nut in that slot's pocket,
-// bearing on the pocket's face nearest the edge (where tightening pulls it), resting on the
-// middle layer of the wall the screw passes. The screw is the shortest stock length
-// (fasteners' lengths) that passes the nut by a millimetre and stays in the slot. Returns
-// { length, parts: [{ name, kind: 'screw' | 'nut', key, at: [x, y], loops (relative to at), z, depth }] }:
-// parts with the same key have the same loops.
+// outer face, into the cross slot of the wall alongside, and the thin hex nut in that slot's
+// pocket, bearing on the pocket's face nearest the edge (where tightening pulls it), with a flat
+// resting on the middle layer of the wall the screw passes and its corners along the edge
+// (fasteners' nutSize). The screw is the shortest stock length (fasteners' lengths) that passes
+// the nut by a millimetre and stays in the slot. Returns { length, parts: [{ name, kind: 'screw' |
+// 'nut', joint (0–3, one per edge), out (the edge's outward direction, [x, y]), key, at: [x, y],
+// loops (relative to at), z, depth }] }: parts with the same key have the same loops.
 export function jointHardware(template, ctx, cols, rows) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw, js = S.jointSlot, nut = S.nutSize;
@@ -666,14 +669,30 @@ export function jointHardware(template, ctx, cols, rows) {
   for (const [x, y, u] of [[(cx + 2 * T) / 2, -(cy + o), [0, -1]], [cx + o, (cy + 2 * T) / 2, [1, 0]], [-(cx + 2 * T) / 2, cy + o, [0, 1]], [-(cx + o), -(cy + 2 * T) / 2, [-1, 0]]]) {
     const v = [-u[1], u[0]], inside = u[0] ? cx : cy, along = x * v[0] + y * v[1];
     const at = (s, t) => [u[0] * s + v[0] * t - x, u[1] * s + v[1] * t - y]; // relative to the hole
-    const n0 = inside + T, n1 = n0 + nut.side, h = nut.side / 2; // from the middle layer of this wall outward
-    const square = [at(n0, along - h), at(n0, along + h), at(n1, along + h), at(n1, along - h)];
-    const k = `${T}|${length}`;
-    parts.push({ name: 'joint screw', kind: 'screw', key: `screw|${k}`, at: [x, y], loops: [circ([0, 0], (Math.min(S.holes.joint, js.width) / 2) * 0.95)], z: 3 * T - length, depth: length });
-    parts.push({ name: 'joint screw head', kind: 'screw', key: `head|${k}`, at: [x, y], loops: [circ([0, 0], headR)], z: 3 * T, depth: headH });
-    parts.push({ name: 'joint nut', kind: 'nut', key: `nut|${k}|${u}`, at: [x, y], loops: [square, circ([0, 0], S.holes.tap / 2)], z: 2 * T - js.nutFromEdge - nut.thickness, depth: nut.thickness });
+    // the hexagon: a flat on this wall's middle layer (n0, outward from the middle of the wall),
+    // its corners along the edge, cut back to the nut's real width across corners
+    const n0 = inside + T, f = nut.acrossFlats / 2, e = Math.min(nut.acrossCorners ?? Infinity, (2 * nut.acrossFlats) / Math.sqrt(3)) / 2, c = n0 + f;
+    const k = `${T}|${length}`, j = parts.length / 3;
+    parts.push({ name: 'joint screw', kind: 'screw', joint: j, out: u, key: `screw|${k}`, at: [x, y], loops: [circ([0, 0], (Math.min(S.holes.joint, js.width) / 2) * 0.95)], z: 3 * T - length, depth: length });
+    parts.push({ name: 'joint screw head', kind: 'screw', joint: j, out: u, key: `head|${k}`, at: [x, y], loops: [circ([0, 0], headR)], z: 3 * T, depth: headH });
+    parts.push({ name: 'joint nut', kind: 'nut', joint: j, out: u, key: `nut|${k}|${u}`, at: [x, y], loops: [hexNut(c, along, f, e).map(([s, t]) => at(s, t)), circ([0, 0], S.holes.tap / 2)], z: 2 * T - js.nutFromEdge - nut.thickness, depth: nut.thickness });
   }
   return { length, parts };
+}
+
+// A hex nut's outline (anticlockwise) centred at (s, t), flats f from the centre across s, corners
+// along t cut back to e from the centre (a real nut's rounded corners).
+function hexNut(s, t, f, e) {
+  const R = (2 * f) / Math.sqrt(3), pts = [];
+  for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; pts.push([R * Math.cos(a), R * Math.sin(a)]); } // corners at ±s first…
+  // …turned a quarter so the corners lie along t, then the two corners clipped at |t| = e
+  const turned = pts.map(([a, b]) => [-b, a]), out = [];
+  for (let i = 0; i < 6; i++) {
+    const p = turned[i], q = turned[(i + 1) % 6], inP = Math.abs(p[1]) <= e + 1e-9, inQ = Math.abs(q[1]) <= e + 1e-9;
+    if (inP) out.push(p);
+    if (inP !== inQ) { const lim = Math.sign(inP ? q[1] : p[1]) * e, k = (lim - p[1]) / (q[1] - p[1]); out.push([p[0] + k * (q[0] - p[0]), lim]); }
+  }
+  return out.map(([a, b]) => [s + a, t + b]);
 }
 
 // Built-in vents (template.wall.vents): air passes through the wall but not straight through,
@@ -724,6 +743,31 @@ function placeVents(template, ctx, layers, cols, rows, [cx, cy], hinged) {
   return found;
 }
 
+// Four holes through every layer of a wall without a lid (the test coupon), for the sheet's
+// screws, to pin its layers in line while they are glued or to clamp them without glue: as far
+// out as they fit, a quarter turn apart (as the stepped edges are, so every coupon is the same),
+// each clear of the edges and of every other hole in every layer by wall.pins.web (scaled).
+// The holes are added to `layers`; returns their centres.
+function placePins(template, ctx, layers, [cx, cy]) {
+  const r = ctx.screw.holes.lid / 2, need = r + (template.wall.pins?.web ?? 2) * (ctx.scale ?? 1), step = 0.5;
+  const parts = LAYERS.map((L) => {
+    const holes = layers[L].frame.holes.map((h) => toPolygon(h, 0.05));
+    return { outline: toPolygon(layers[L].frame.outline, 0.05), holes, boxes: holes.map(bounds) };
+  });
+  const clear = (c) => parts.every((x) => insidePoly(c, x.outline) && edgeDist(c, x.outline) >= need
+    && x.holes.every((h, i) => apart([c[0] - need, c[1] - need, c[0] + need, c[1] + need], x.boxes[i], 0) || (!insidePoly(c, h) && edgeDist(c, h) >= need)));
+  const quarter = (c, k) => { let [x, y] = c; for (let i = 0; i < k; i++) [x, y] = [-y, x]; return [x, y]; };
+  const spots = [];
+  const T = ctx.thickness; // the inner layer reaches T past the inside
+  for (let x = 0; x <= cx + T; x += step) for (let y = 0; y <= cy + T; y += step) spots.push([x, y]);
+  spots.sort((a, b) => Math.hypot(...b) - Math.hypot(...a));
+  const c = spots.find((p) => [0, 1, 2, 3].every((k) => clear(quarter(p, k))));
+  if (!c) throw new Error('test coupon: no room for its pin holes');
+  const at = [0, 1, 2, 3].map((k) => quarter(c, k));
+  for (const L of LAYERS) layers[L].frame.holes.push(...at.map((p) => ({ kind: 'circle', c: p, r })));
+  return at;
+}
+
 /* ---------------------------------------------------------- peek holes */
 
 const insidePoly = ([x, y], l) => {
@@ -772,10 +816,30 @@ export function peekPoints(spring, cavity, opening, reach = 4) {
 
 /* ---------------------------------------------------------------- boxes */
 
+// How many quarter turns (anticlockwise seen from outside) a module is turned in its slot, so that
+// its cable leaves the way the box wants: a module's `cable` is the direction, in the module's own
+// frame, its cable connector faces (the sensor board's Ethernet socket). On the side walls the cable
+// points down; on the floor and the ceiling it points away from the middle of the wall, along the
+// slot's larger offset (along the wall's height axis on a diagonal), and down the wall's frame in
+// the middle slot. The twist-lock and the peek holes turn into themselves by quarter turns, so a
+// module locks the same in any of the four. Modules without `cable` are not turned.
+export function moduleTurn(mod, face, x, y) {
+  const c = mod?.cable;
+  if (!c) return 0;
+  const want = face === 'top' || face === 'bottom'
+    ? (Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 ? [0, -1] : Math.abs(x) > Math.abs(y) + 1e-6 ? [Math.sign(x), 0] : [0, Math.sign(y)])
+    : [0, -1];
+  const ang = Math.atan2(want[1], want[0]) - Math.atan2(c[1], c[0]);
+  return ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4;
+}
+
 // Walls made without a lid when the box file has no noLid: the floor, which nobody opens.
 export const DEFAULT_NO_LID = ['bottom'];
 export const noLidOf = (box) => box.noLid ?? DEFAULT_NO_LID;
 export const BOX_SIZE = { min: 3, max: 7, default: 5 }; // slots per side
+// A box file's size in slots. A test coupon box (box.coupon) is six test coupons: one slot per
+// wall, no lids, vents in every wall, and pin holes (see v3/test-coupon).
+export const boxSize = (box) => ({ ...(box.coupon ? { wide: 1, deep: 1, tall: 1 } : { wide: BOX_SIZE.default, deep: BOX_SIZE.default, tall: BOX_SIZE.default }), ...(box.size || {}) });
 export const PLAIN = 'plain'; // a slot with no module: the wall is left solid there
 
 // Slots across and down each wall, from the box size (wide × deep × tall), seen from outside.
@@ -796,9 +860,11 @@ export function checkBox(box, moduleIds, fasteners) {
   if (!(sheet.thickness > 0)) problems.push('sheet.thickness is missing');
   else if (fasteners && !fasteners.bySheetThickness[String(sheet.thickness)]) problems.push(`sheet.thickness is ${sheet.thickness} mm: no screw is set for it (fasteners.json has ${Object.keys(fasteners.bySheetThickness).join(', ')} mm)`);
   for (const k of ['width', 'height']) if (sheet[k] !== undefined && !(sheet[k] > 0)) problems.push(`sheet.${k} must be a size in mm`);
-  const size = { wide: BOX_SIZE.default, deep: BOX_SIZE.default, tall: BOX_SIZE.default, ...(box.size || {}) };
+  const size = boxSize(box);
+  if (box.coupon !== undefined && typeof box.coupon !== 'boolean') problems.push('coupon must be true or false');
   for (const [k, v] of Object.entries(size)) {
-    if (!Number.isInteger(v) || v < BOX_SIZE.min || v > BOX_SIZE.max) problems.push(`size.${k} is ${v}: it must be a whole number from ${BOX_SIZE.min} to ${BOX_SIZE.max}`);
+    if (box.coupon) { if (v !== 1) problems.push(`size.${k} is ${v}: a test coupon box has one slot per wall`); }
+    else if (!Number.isInteger(v) || v < BOX_SIZE.min || v > BOX_SIZE.max) problems.push(`size.${k} is ${v}: it must be a whole number from ${BOX_SIZE.min} to ${BOX_SIZE.max}`);
   }
   if (box.noLid !== undefined) {
     if (!Array.isArray(box.noLid)) problems.push('noLid must be a list of walls');

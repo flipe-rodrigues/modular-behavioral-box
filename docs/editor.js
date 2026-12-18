@@ -243,7 +243,7 @@ function renderSidebar() {
   $('#sheetH').value = b.sheet.height;
   let c = null;
   try { c = sheetCtx(); } catch { /* reported in the summary */ }
-  $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and square nuts; every screw hole and nut slot is sized for them.` : '';
+  $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and thin hex nuts; every screw hole and nut slot is sized for them.` : '';
   for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
   $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${c ? +pitch().toFixed(2) : '?'} mm apart.`;
   for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
@@ -331,7 +331,7 @@ function renderSummary() {
   if (joints) {
     row('Joint hardware', 'nylon: the nuts drop in through the slits once the walls stand together', 'text');
     row(`  ${joints} ×`, `${M.ctx.screw.size} × ${M.wallFor(0).joint.length} screw`, 'text');
-    row(`  ${joints} ×`, `${M.ctx.screw.size} ${M.ctx.screw.nut.replace(/^square/, 'square nut')}`, 'text');
+    row(`  ${joints} ×`, `${M.ctx.screw.size} ${M.ctx.screw.nut.replace(/^hex, thin,/, 'thin hex nut,')}`, 'text');
   }
   if (bill.size) {
     row('Lid hardware', 'printed (PETG) and bought, for every lid', 'text');

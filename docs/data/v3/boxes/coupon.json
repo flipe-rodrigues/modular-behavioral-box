@@ -1,0 +1,13 @@
+{
+  "schema": "mbb-box/1",
+  "name": "Test coupon box",
+  "note": "Six test coupons (v3/test-coupon) closed into a box: one slot per wall, no lids, vents in every wall, and four pin holes through each wall's layers. Every wall is the same coupon; only the modules differ.",
+  "sheet": { "thickness": 5, "width": 600, "height": 450 },
+  "coupon": true,
+  "fill": "blank",
+  "walls": {
+    "front": { "0,0": "poke" },
+    "right": { "0,0": "light" },
+    "left": { "0,0": "speaker" }
+  }
+}

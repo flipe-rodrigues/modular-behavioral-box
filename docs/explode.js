@@ -25,6 +25,11 @@ const NEST = [ // outermost first; each level is a stage, after the walls
   { key: 'M', node: / module-\d+$/i },
 ];
 const WALL_NODE = /^wall-\d+$/i;
+// Hardware that never comes apart (a screw's shaft and head): the group moves whole, with the
+// wall layer nearest the group's origin (assembly.js sets a joint screw's on the outer face, a
+// joint nut's in the middle layer of the wall it drops into). The loader may number repeats.
+const RIGID = /^joint (screw|nut)-\d+(_\d+)?$/i;
+const LAYER = / layer$/i;
 const nameOf = (o) => (o.userData && o.userData.name) || o.name || '';
 
 // Works out how every part moves; returns the stages, for applyExplode. root: the model, at
@@ -46,7 +51,8 @@ export function prepareExplode(root, parts) {
     if (!wall) return { part: obj, c };
     const n = new THREE.Vector3().setFromMatrixColumn(wall.matrixWorld, 2).normalize();
     const groups = Object.fromEntries(NEST.map((l) => [l.key, ancestor(obj, l.node)]));
-    return { part: obj, c, wall, n, p: c.dot(n), groups };
+    const rigid = ancestor(obj, RIGID);
+    return { part: obj, c, wall, n, p: c.dot(n), groups, rigid, at: rigid && new THREE.Vector3().setFromMatrixPosition(rigid.matrixWorld).dot(n) };
   });
   const walled = info.filter((i) => i.wall);
   if (!walled.length) { // radial fallback
@@ -62,7 +68,10 @@ export function prepareExplode(root, parts) {
   // per group (a lid, a module): where it starts
   const base = new Map(), top = new Map();
   const lower = (k, v) => base.set(k, Math.min(base.get(k) ?? Infinity, v));
+  const layers = new Map(); // per wall: where its layers' middles are
   for (const i of walled) {
+    if (LAYER.test(nameOf(i.part)) && !isModule(i)) layers.set(i.wall, [...(layers.get(i.wall) || []), i.p]);
+    if (i.rigid) continue;
     lower(i.wall, i.p);
     if (!isModule(i)) top.set(i.wall, Math.max(top.get(i.wall) ?? -Infinity, i.p));
     for (const l of NEST) if (i.groups[l.key]) lower(i.groups[l.key], i.p);
@@ -88,7 +97,8 @@ export function prepareExplode(root, parts) {
     }
     // S: wall and lid layers stretch from the wall's inner layer; a module's pieces spread
     // from its first piece.
-    by.S = isModule(i) ? (L + EXPLODE.piece) * (i.p - base.get(i.groups.M)) : L * (i.p - p0);
+    const near = i.rigid && (layers.get(i.wall) || [p0]).reduce((a, b) => (Math.abs(b - i.at) < Math.abs(a - i.at) ? b : a));
+    by.S = isModule(i) ? (L + EXPLODE.piece) * (i.p - base.get(i.groups.M)) : L * ((i.rigid ? near : i.p) - p0);
     i.part.userData.explode = { dir: i.n, by };
   }
   return [...['W', ...NEST.map((l) => l.key)].filter((k) => active.has(k)), 'S'].map((k) => [k, EXPLODE.share[k]]);

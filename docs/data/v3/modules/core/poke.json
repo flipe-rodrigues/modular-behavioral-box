@@ -594,6 +594,7 @@
       }
     }
   ],
+  "cable": [1, 0],
   "components": [
     { "name": "LED ring circuit board", "model": "models/v2/pcb/poke-led-ring.glb", "z": 5, "angle": -90, "note": "ring box v1.0 (v2/ring box v1.0.step): four RGB LEDs (5050) against the face disc, which they shine through; it sits in the spring plate’s Ø45 hole, its three two-pin socket headers out through the outer plate’s three slots and on through the first back plate’s" },
     { "name": "sensor circuit board", "model": "models/v2/pcb/poke-sensor-board.glb", "z": 11, "angle": -90, "at": [-0.73, 0], "note": "rat poke simple v2.0 (v2/rat poke simple v2.0.step), with a GP1A57HR photointerrupter: its pins plug into the ring’s sockets through the first back plate (the board is moved 0.73 mm so its pins meet them), its underside on that plate, its parts and connectors facing out of the box. Its connector legs reach 1.6 mm into the plate, which has no holes for them" }

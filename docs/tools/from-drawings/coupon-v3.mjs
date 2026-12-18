@@ -1,5 +1,6 @@
-// One-slot test coupon for the v3 wall and spring twist-lock, as laser-ready PDFs, for any
-// sheet thickness that fasteners.json lists.
+// The v3 test coupon, as laser-ready PDFs, for any sheet thickness that fasteners.json lists: one
+// coupon that tests the twist-lock, the built-in vents and the wall joints at once, six of which
+// close into a box with one module per wall (docs/data/v3/boxes/coupon.json shows it in 3D).
 //
 //   cd docs/tools/from-drawings && SHEET=3 node coupon-v3.mjs     (default 5)
 //
@@ -14,8 +15,12 @@
 //   So a cut sheet seen from above is the wall seen from inside. The sheets are mirrored
 //   if needed so that, seen from outside, a module locks by turning clockwise.
 //
-// The coupon: a 100 mm square of each wall layer around one slot, with holes at the corners
-// for the sheet's screws to clamp the layers together, and one blank module cut in place:
+// The coupon is a wall one slot wide and one slot tall, made by the same code as the box's walls
+// (G.wallLayers): its edges stepped as theirs, with the joint slots, nut slits and screw holes,
+// and with no lid. It also has the ceiling's vents (four, at the corners) and four pin holes
+// through every layer, to hold the layers in line while they are glued or to clamp them with
+// the sheet's screws without glue. All six walls of a cube are the same wall, so six coupons close
+// into a box. One blank module is cut in place in the slot:
 // - inner (white): slot hole; the face disc is its slug (cut in place, as the first coupon
 //   showed fits best);
 // - middle (black): cavity, and the spring plate in place at the angle with most clearance;
@@ -40,8 +45,7 @@ const REPO = process.argv[2] || resolve(HERE, '../../..');
 const THICKNESS = Number(process.env.SHEET || 5);
 const OUT = process.argv[3] || resolve(REPO, `v3/test-coupon/${THICKNESS}mm`);
 const DATA = resolve(REPO, 'docs/data/v3');
-const COUPON = 100;                 // coupon side (mm), on 5 mm sheet: scaled with the box
-const BOLT_AT = 42;                 // clamp screws at the corners, this far from the centre (also scaled)
+const RASTER = 100;                 // side of the square the engraving is worked out in (mm, 5 mm sheet; scaled)
 const MARGIN = 5;                   // page margin and spacing between pieces (mm)
 const DEG = Math.PI / 180;
 const log = (...a) => console.log(...a);
@@ -53,9 +57,12 @@ const ctx = G.sheetContext({ thickness: THICKNESS }, json('fasteners.json'));
 // the template at this sheet's scale: drawn for 5 mm (rat), × 3/5 on 3 mm (mouse); screw holes keep their size
 const template = G.sizedTemplate(json('template.json'), ctx);
 const blank = json('modules/core/blank.json');
-const SIDE = +(COUPON * ctx.scale).toFixed(2);
-log(`${THICKNESS} mm sheet (${ctx.animal ?? 'no animal set'}): ${ctx.screw.size} screws, everything else at scale ${ctx.scale}; coupon ${SIDE} mm`);
-const BOLT = { r: ctx.screw.holes.lid / 2, at: BOLT_AT * ctx.scale };
+const SIDE = +(RASTER * ctx.scale).toFixed(2);
+// the coupon: a 1 × 1 wall without a lid, with vents and pin holes (the template unsized: wallLayers sizes it)
+const coupon = G.wallLayers(json('template.json'), ctx, 1, 1, new Set(), { lid: false, vents: true, pins: true });
+const joint = G.jointHardware(json('template.json'), ctx, 1, 1);
+log(`${THICKNESS} mm sheet (${ctx.animal ?? 'no animal set'}): ${ctx.screw.size} screws, everything else at scale ${ctx.scale}; coupon ${G.LAYERS.map((L) => V.size(G.toPolygon(coupon.layers[L].frame.outline, 0.01))[0].toFixed(0)).join(' / ')} mm across (inner / middle / outer)`);
+log(`coupon: ${coupon.vents.length} vents, pin holes at ${coupon.pins.map((p) => `(${p.join(', ')})`).join(' ')}, joints ${ctx.screw.size} × ${joint.length} with thin hex nuts`);
 // Shapes as fine polygons: circles come back as true circles when written (V.asCircle).
 const loop = (s) => G.toPolygon(s, 0.002);
 const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
@@ -154,7 +161,6 @@ const engrave = engraving();
 // Cut through the outer layer over each spring arm's tip when locked; positions and size from
 // the template, so the coupon has the same holes as the walls.
 const PEEK = { ...template.wall.peek, diameter: G.peekDiameter(template, ctx) };
-const peekHoles = PEEK.at.map((c) => ({ c, r: PEEK.diameter / 2 }));
 {
   const spare = Math.min(...PEEK.at.map((c) => (V.inside(c, spring.outline) ? V.gap([c], spring.outline) : -Infinity))) - PEEK.diameter / 2;
   const inCavity = PEEK.at.every((c) => V.inside(c, wall.middle) && !V.inside(c, wall.outer) && V.gap([c], wall.middle) > PEEK.diameter / 2 && V.gap([c], wall.outer) > PEEK.diameter / 2);
@@ -164,18 +170,34 @@ const peekHoles = PEEK.at.map((c) => ({ c, r: PEEK.diameter / 2 }));
 
 /* ---------------------------------------------------------------- sheets */
 
-// the coupon's edge, with corners as round as the box's walls (no sharp corners to cut a finger)
-const square = (s, r = template.wall.edge.cornerRadius) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], k) =>
-  Array.from({ length: 13 }, (_, i) => { const a = (k + i / 12) * Math.PI / 2; return [sx * (s / 2 - r) + r * Math.cos(a), sy * (s / 2 - r) + r * Math.sin(a)]; }));
-const bolts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ c: [sx * BOLT.at, sy * BOLT.at], r: BOLT.r }));
 const shape = (l) => V.asCircle(l) || l;                        // circles become true curves
 const placed = (p, d, dx = 0) => ({ outline: V.move(V.turn(p.outline, d * DEG), dx, 0), holes: p.holes.map((h) => V.move(V.turn(h, d * DEG), dx, 0)) });
-// Inside-out cut order: module holes, module outline, wall opening, bolt holes, coupon edge.
-const couponCuts = (opening, piece) => [...(piece ? [...piece.holes, piece.outline] : []), opening].map(shape).concat(bolts, [square(SIDE)]);
+// each layer of the coupon wall: its edge, and its holes (slot opening, peek holes, vents, joint
+// slits and screw holes, pin holes) as true circles where they are circles
+const layer = Object.fromEntries(G.LAYERS.map((L) => {
+  const { outline, holes } = coupon.layers[L].frame;
+  return [L, { outline: ccw(loop(outline)), holes: holes.map((h) => (h.kind === 'circle' ? { c: h.c, r: h.r } : loop(h))) }];
+}));
+// Inside-out cut order: module holes, module outline, the wall's holes, the wall's edge.
+const couponCuts = (L, piece) => [...(piece ? [...piece.holes, piece.outline] : []).map(shape), ...layer[L].holes.map((h) => (h.r ? h : shape(h))), layer[L].outline];
 
-// nothing sharp enough to cut a finger: wall openings, module pieces and the coupon edge
+// The acrylic left between holes, and between a hole and the edge, in each layer of the coupon wall.
 {
-  const sharp = [...G.LAYERS.map((L) => [`${L} opening`, wall[L], true]), ...stack.flatMap((p, k) => [[`module piece ${k}`, p.outline, false], ...p.holes.map((h) => [`module piece ${k} hole`, h, true])]), ['coupon edge', square(SIDE), false]]
+  const asLoop = (h) => (h.r ? Array.from({ length: 72 }, (_, i) => [h.c[0] + h.r * Math.cos((i * Math.PI) / 36), h.c[1] + h.r * Math.sin((i * Math.PI) / 36)]) : h);
+  for (const L of G.LAYERS) {
+    const hs = layer[L].holes.map(asLoop), where = (h) => V.centre(h).map((v) => v.toFixed(1)).join(', ');
+    let min = { v: Infinity };
+    hs.forEach((a, i) => {
+      const e = V.gap(a, layer[L].outline); if (e < min.v) min = { v: e, what: `the hole at (${where(a)}) and the edge` };
+      for (let k = i + 1; k < hs.length; k++) { const g = V.gap(a, hs[k]); if (g < min.v) min = { v: g, what: `the holes at (${where(a)}) and (${where(hs[k])})` }; }
+    });
+    log(`${L} layer: ${hs.length} holes; the narrowest web is ${min.v.toFixed(2)} mm, between ${min.what}${min.v < G.MIN_WEB ? ` (under ${G.MIN_WEB} mm)` : ''}`);
+  }
+}
+
+// nothing sharp enough to cut a finger: wall openings, module pieces and the coupon's edges and holes
+{
+  const sharp = [...G.LAYERS.flatMap((L) => [[`${L} edge`, layer[L].outline, false], ...layer[L].holes.filter((h) => !h.r).map((h) => [`${L} hole`, h, true])]), ...stack.flatMap((p, k) => [[`module piece ${k}`, p.outline, false], ...p.holes.map((h) => [`module piece ${k} hole`, h, true])])]
     .flatMap(([what, l, isHole]) => G.sharpCorners(l, isHole).map((c) => `${what} at ${c.at.map((v) => v.toFixed(2))} (${c.gap.toFixed(2)} mm short)`));
   if (sharp.length) throw new Error(`sharp corners, out of reach of a Ø${2 * G.SAFE_RADIUS} mm disc:\n  ${sharp.join('\n  ')}`);
   log(`edges: a Ø${2 * G.SAFE_RADIUS} mm disc reaches every corner (none sharp)`);
@@ -192,11 +214,11 @@ const backRow = (() => { let x = 0; return backs.map((p) => { const w = V.size(p
 }
 const SHEETS = [
   { file: 'coupon-1-inner-white.pdf', title: `Test coupon, ${THICKNESS} mm sheet, inner layer (white acrylic, matte side up)`,
-    items: [{ cut: [...face.holes.map(shape), ...couponCuts(wall.inner, null)] }] }, // the hole's line is the disc's too
+    items: [{ cut: [...face.holes.map(shape), ...couponCuts('inner', null)] }] }, // the slot hole's line is the disc's too
   { file: 'coupon-2-middle-black.pdf', title: `Test coupon, ${THICKNESS} mm sheet, middle layer (black acrylic, matte side up)`,
-    items: [{ cut: couponCuts(wall.middle, placed(spring, best.d)) }] },
+    items: [{ cut: couponCuts('middle', placed(spring, best.d)) }] },
   { file: 'coupon-3-outer-clear.pdf', title: `Test coupon, ${THICKNESS} mm sheet, outer layer (clear acrylic, matte side up; engraved side faces the middle layer)`,
-    items: [{ fill: engrave }, { cut: [...peekHoles, ...couponCuts(wall.outer, placed(outerPlate, 0))] }] },
+    items: [{ fill: engrave }, { cut: couponCuts('outer', placed(outerPlate, 0)) }] }, // the peek holes are the wall's
   ...(backs.length ? [{ file: 'coupon-4-back-plates.pdf', title: `Test coupon, module back plates (any ${THICKNESS} mm acrylic)`,
     items: [{ cut: backRow.flatMap((p) => [...p.holes, p.outline].map(shape)) }] }] : []),
 ];
@@ -257,5 +279,6 @@ for (const [file, cells, what] of [
   V.writeCutPdf(`${OUT}/${file}`, W, H, items, { title: `Test coupon, ${THICKNESS} mm sheet, ${what} on one piece (scraps, any acrylic, matte side up): ${cells.map((x) => x.file.replace('.pdf', '')).join(', ')}` });
   log(`wrote ${file}: ${W.toFixed(1)} × ${H.toFixed(1)} mm (${cells.map((x) => x.file.replace('.pdf', '')).join(', ')})`);
 }
-writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -130 ${sx + 5} 140" width="${Math.round((sx + 10) * 4)}" style="background:#f4f4f4">${svg}</svg>\n`);
+const top = Math.max(...laid.map((x) => x.h)) + 10;
+writeFileSync(`${OUT}/preview.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 ${-top} ${sx + 5} ${top + 10}" width="${Math.round((sx + 10) * 4)}" style="background:#f4f4f4">${svg}</svg>\n`);
 log(`wrote preview.svg`);
