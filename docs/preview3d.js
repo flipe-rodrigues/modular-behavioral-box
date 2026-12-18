@@ -18,6 +18,7 @@ export const MATERIALS = {
   back: physical('#c9ccd1', { roughness: 0.5 }),
   opal: physical('#f4f3ee', { roughness: 0.3, transparent: true, opacity: 0.8 }), // the nose poke's lens
   printed: physical('#d9822b', { roughness: 0.6, clearcoat: 0 }), // the lid's printed hinges and latch
+  nylon: physical('#ecebe4', { roughness: 0.6, clearcoat: 0 }), // the wall joints' screws and nuts
   metal: physical('#a3aab2', { roughness: 0.32, metalness: 0.85, clearcoat: 0 }),
   spring: physical('#b8925a', { roughness: 0.35, metalness: 0.8, clearcoat: 0 }),
 };

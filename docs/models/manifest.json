@@ -25,6 +25,11 @@
       "roughness": 0.6
     },
     {
+      "match": "joint (screw|nut)",
+      "color": "#ecebe4",
+      "roughness": 0.6
+    },
+    {
       "match": "screw|nut|spacer|standoff|bolt|washer|insert",
       "color": "#a3aab2",
       "metalness": 0.85,
@@ -290,7 +295,7 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), and builds vents into the ceiling. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ nylon joint screws and nuts. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {

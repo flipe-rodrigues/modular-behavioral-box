@@ -18,6 +18,8 @@
         "lid": 3.2
       },
       "nut": "square, DIN 562 (5.5 × 1.8 mm)",
+      "nutSize": { "side": 5.5, "thickness": 1.8 },
+      "lengths": [4, 5, 6, 8, 10, 12, 16, 20, 25],
       "jointSlot": { "width": 2.79, "nutWidth": 6.17, "nutThickness": 2.15, "nutFromEdge": 2.65 }
     },
     "M2": {
@@ -30,6 +32,8 @@
         "lid": 2.2
       },
       "nut": "square, DIN 562 (4 × 1.2 mm)",
+      "nutSize": { "side": 4, "thickness": 1.2 },
+      "lengths": [3, 4, 5, 6, 8, 10, 12, 16, 20],
       "jointSlot": { "width": 1.86, "nutWidth": 4.67, "nutThickness": 1.55, "nutFromEdge": 1.77 }
     }
   },
@@ -38,6 +42,7 @@
     "snug": "a close fit that holds the screw straight (module outer plate)",
     "clearance": "the screw passes freely (module back plates)",
     "joint": "wall edge joint: through the outer layer into the next wall's cross slot",
-    "lid": "lid screws, at the lid's corners (outer lid and middle frame)"
+    "lid": "lid screws, at the lid's corners (outer lid and middle frame)",
+    "lengths": "stock screw lengths (mm); the wall joints take the shortest that passes the nut by a millimetre and stays in the cross slot"
   }
 }

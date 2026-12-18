@@ -70,3 +70,24 @@ The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 
 4. **Glue:** the spring plate now has no central hole, so it glues to the face disc over most of the disc. Does it hold better?
 5. **Peek holes:** still Ø2 over the arm tips, as on the first coupon. Fully black when locked; and stop the turn just short of the click: is the white easy to see?
 6. **Engraving:** the PDFs draw it at 50% black; check the laser still reads it as engraving at the depth you want.
+
+## Vent and joint coupons
+
+Two more small coupons in each folder, made by [`joint-vent-coupon-v3.mjs`](../../docs/tools/from-drawings/joint-vent-coupon-v3.mjs) from the same data (`SHEET=3 node joint-vent-coupon-v3.mjs` for 3 mm). `vent-and-joint-preview.svg` shows them.
+
+**Vent** (`vent-*.pdf`): one of the ceiling's built-in vents in a 40 mm square of each layer (24 mm on 3 mm), with clamp holes at the corners: five Ø3 holes in a plus in the white layer, the Ø18 pocket in the black, four Ø3 holes in an X in the clear, off the white layer's (Ø1.8 and Ø10.8 on 3 mm). To check: does air pass freely, and how much light gets through (hold it against a lamp, black layer included)?
+
+**Joint** (`joint-*.pdf`): the corner where two walls meet, a 40 × 30 mm strip of each wall's three layers (24 × 18 mm on 3 mm), each pair with two clamp holes. Wall A (left on each sheet) is the half of the edge that reaches out: its layers reach 1, 2 and 3 thicknesses past the line of the box's inside, its black layer has the cross slot and its clear layer the slit over the nut's pocket. Wall B (right) is the half that stays back: 0, 1 and 2 thicknesses, with the screw hole in its clear layer. Clamp each wall's layers, stand B on A with the stepped edges together, drop a square nut in through A's slit, and screw an M3 × 12 (M2 × 8 on 3 mm) through B into it. To check:
+- Does the nut drop in through the slit and stand in its pocket, and does the screw find it?
+- The nut is taller than the black layer is thick (5.5 mm in 5 mm; 4 mm in 3 mm): it rests on B's black layer and stands 0.5 mm (1 mm) up into the slit. Does it sit straight, and does it stay put while the screw goes in?
+- Does the nut hold when tightened, bearing on the pocket's face nearest the edge?
+
+| File | Material | Contents |
+|---|---|---|
+| `vent-1-inner-white.pdf` | white | the vent's five holes |
+| `vent-2-middle-black.pdf` | black | the vent's pocket |
+| `vent-3-outer-clear.pdf` | clear | the vent's four holes |
+| `joint-1-inner-white.pdf` | white | A's and B's inner layers |
+| `joint-2-middle-black.pdf` | black | A's middle layer with the cross slot, B's middle layer |
+| `joint-3-outer-clear.pdf` | clear | A's outer layer with the nut slit, B's with the screw hole |
+| `vent-and-joint-one-piece.pdf` | any one acrylic | the six files above in one row, for scraps (435 × 55 mm on 5 mm, 291 × 37 mm on 3 mm) |

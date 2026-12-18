@@ -326,6 +326,13 @@ function renderSummary() {
     const { printed, bought } = G.lidBill(template, M.ctx, w.hardware);
     for (const [name, n] of [...printed.map(([p, n]) => [`print: ${p}`, n]), ...bought]) bill.set(name, (bill.get(name) ?? 0) + n);
   });
+  // the wall joints: a screw through each wall's outer layer into the next wall's cross slot, and its nut
+  const joints = FACES.reduce((n, f, fi) => n + M.wallFor(fi).joint.parts.filter((p) => p.name === 'joint nut').length, 0);
+  if (joints) {
+    row('Joint hardware', 'nylon: the nuts drop in through the slits once the walls stand together', 'text');
+    row(`  ${joints} ×`, `${M.ctx.screw.size} × ${M.wallFor(0).joint.length} screw`, 'text');
+    row(`  ${joints} ×`, `${M.ctx.screw.size} ${M.ctx.screw.nut.replace(/^square/, 'square nut')}`, 'text');
+  }
   if (bill.size) {
     row('Lid hardware', 'printed (PETG) and bought, for every lid', 'text');
     for (const [name, n] of bill) row(`  ${n} ×`, name, 'text');

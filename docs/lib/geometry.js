@@ -644,6 +644,38 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
   return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }), vents: ventList };
 }
 
+// The wall joints' screws and nuts, in the frame of the wall whose outer layer the screws pass
+// (z from its inside face, outward): through each joint hole (wall.joint.headLayer), head on the
+// outer face, into the cross slot of the wall alongside, and the square nut in that slot's pocket,
+// bearing on the pocket's face nearest the edge (where tightening pulls it), resting on the
+// middle layer of the wall the screw passes. The screw is the shortest stock length
+// (fasteners' lengths) that passes the nut by a millimetre and stays in the slot. Returns
+// { length, parts: [{ name, kind: 'screw' | 'nut', key, at: [x, y], loops (relative to at), z, depth }] }:
+// parts with the same key have the same loops.
+export function jointHardware(template, ctx, cols, rows) {
+  template = sizedTemplate(template, ctx);
+  const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw, js = S.jointSlot, nut = S.nutSize;
+  const cx = (cols * P) / 2 + W.edge.margin * T, cy = (rows * P) / 2 + W.edge.margin * T, o = W.joint.headOffset * T;
+  const need = T + js.nutFromEdge + nut.thickness + 1, most = T + W.joint.depth * T - 0.5;
+  const length = (S.lengths || []).find((l) => l >= need && l <= most);
+  if (!length) throw new Error(`no ${S.size} screw length from ${need.toFixed(1)} to ${most.toFixed(1)} mm for the wall joints`);
+  const circ = (c, r, n = 24) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((2 * Math.PI * i) / n), c[1] + r * Math.sin((2 * Math.PI * i) / n)]);
+  const headR = S.holes.snug * 0.92, headH = S.holes.snug;
+  const parts = [];
+  // the head holes, as wallLayers cuts them, with the outward direction of their edge
+  for (const [x, y, u] of [[(cx + 2 * T) / 2, -(cy + o), [0, -1]], [cx + o, (cy + 2 * T) / 2, [1, 0]], [-(cx + 2 * T) / 2, cy + o, [0, 1]], [-(cx + o), -(cy + 2 * T) / 2, [-1, 0]]]) {
+    const v = [-u[1], u[0]], inside = u[0] ? cx : cy, along = x * v[0] + y * v[1];
+    const at = (s, t) => [u[0] * s + v[0] * t - x, u[1] * s + v[1] * t - y]; // relative to the hole
+    const n0 = inside + T, n1 = n0 + nut.side, h = nut.side / 2; // from the middle layer of this wall outward
+    const square = [at(n0, along - h), at(n0, along + h), at(n1, along + h), at(n1, along - h)];
+    const k = `${T}|${length}`;
+    parts.push({ name: 'joint screw', kind: 'screw', key: `screw|${k}`, at: [x, y], loops: [circ([0, 0], (Math.min(S.holes.joint, js.width) / 2) * 0.95)], z: 3 * T - length, depth: length });
+    parts.push({ name: 'joint screw head', kind: 'screw', key: `head|${k}`, at: [x, y], loops: [circ([0, 0], headR)], z: 3 * T, depth: headH });
+    parts.push({ name: 'joint nut', kind: 'nut', key: `nut|${k}|${u}`, at: [x, y], loops: [square, circ([0, 0], S.holes.tap / 2)], z: 2 * T - js.nutFromEdge - nut.thickness, depth: nut.thickness });
+  }
+  return { length, parts };
+}
+
 // Built-in vents (template.wall.vents): air passes through the wall but not straight through,
 // so no direct line runs through the holes: holes in the inner layer (`inner`), a pocket
 // through the middle layer over them (`pocket`, its diameter) and holes in the outer layer

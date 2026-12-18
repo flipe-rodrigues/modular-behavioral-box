@@ -76,7 +76,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}${vents ? '|vents' : ''}|${[...plain].sort().join(';')}`;
     if (!wallCache.has(key)) {
       const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents });
-      wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [] });
+      wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [], joint: G.jointHardware(template, ctx, cols, rows) });
     }
     return wallCache.get(key);
   };
@@ -113,6 +113,8 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       const [x, y, z] = p.translation;
       (p.attach === 'lid' && lid ? lid : wn).children.push({ name: p.name, translation: [x, y, h + 3 * T + z], rotation: p.rotation, mesh: { key: `hw|${p.key}`, id: `hw|${p.key}`, name: p.name, material: p.material, loops: p.loops, depth: p.depth } });
     }
+    // the joint screws through this wall's outer layer, and their nuts in the walls alongside (nylon)
+    for (const p of w.joint.parts) wn.children.push({ name: p.name, translation: [p.at[0], p.at[1], h + p.z], mesh: { key: `joint|${p.key}`, id: `joint|${p.key}`, name: p.name, material: 'nylon', loops: p.loops, depth: p.depth } });
     for (const s of w.slots) {
       const type = typeAt(f.name, s.key);
       if (type === G.PLAIN) continue;
