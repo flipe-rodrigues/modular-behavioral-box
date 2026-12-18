@@ -132,7 +132,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     // layer: explode.js moves a "joint screw-N" or "joint nut-N" group whole, with the layer nearest
     // its origin). Nylon.
     const piece = (p, z = 0) => ({ name: p.name, translation: [0, 0, z], mesh: { key: `joint|${p.key}`, id: `joint|${p.key}`, name: p.name, material: 'nylon', loops: p.loops, depth: p.depth } });
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < w.joint.parts.length / 3; j++) {
       const ps = w.joint.parts.filter((p) => p.joint === j), [x, y] = ps[0].at, n = ++joints, top = h + 3 * T;
       wn.children.push({ name: `joint screw-${n}`, translation: [x, y, top], children: ps.filter((p) => p.kind === 'screw').map((p) => piece(p, h + p.z - top)) });
       // the nut, in the frame of the wall alongside: the one whose outward normal is this edge's outward direction

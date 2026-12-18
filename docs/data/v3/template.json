@@ -1027,7 +1027,8 @@
       "depth": 2,
       "headOffset": 1.5,
       "slitLayer": "outer",
-      "note": "one screw per edge: through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
+      "perEdge": 4,
+      "note": "perEdge screws along each edge where two walls meet (4; v2 had 2, v1 more), spread evenly: each wall has half of them, cross slots on the half of its edge that reaches out and screw holes on the half that stays back. Each screw goes through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
     },
     "lid": {
       "screws": {
@@ -1036,10 +1037,12 @@
       },
       "note": "a lid is the inner (rows − 2) × (cols − 2) slots; its outer layer has ears with screws at the lid corners into the middle frame",
       "hinged": {
-        "note": "Every lid is hinged; this replaces the screwed ears below, which are the v2 lid as drawn, kept for the v2 check only. The lid is a plain rectangle in each layer; its inner layer is ledge smaller on every edge, so the wall's inner layer reaches under the lid's middle layer and the lid cannot be pushed into the box. gap: between lid and wall in every layer (opening, the far edge's inner corner swings about 0.4 mm toward the wall before it rises clear). All the hardware is printed and screwed onto the outer layers, where there is room between the slot openings (the middle layer has little: the spring plates' cavities); every screw is tapped into the outer layer only. Sizes are for the rat box (5 mm sheet) and scale with the sheet, except play (the printed parts' fit) and the screws (from fasteners.json).",
+        "note": "Every lid is hinged; this replaces the screwed ears below, which are the v2 lid as drawn, kept for the v2 check only. The lid is a plain rectangle in each layer; its inner layer is ledge smaller on every edge, so the wall's inner layer reaches under the lid's middle layer and the lid cannot be pushed into the box. gap: between lid and wall in every layer (opening, the far edge's inner corner swings about 0.4 mm toward the wall before it rises clear). All the hardware is printed and screwed onto the outer layers, where there is room between the slot openings. Each screw passes the outer layer into a thin hex nut in the middle layer, in a channel from the lid opening’s edge (nutLayer): with the lid open, the nut slides in from the opening, its flats against the channel’s sides so it cannot turn, to the channel’s end under the screw. Wall-side screws get channels out of the wall’s opening, lid-side ones into the lid’s edge; nutPlay is the channel’s play a side (not scaled). On 3 mm sheet the M2 nut’s channel does not fit between the spring plates’ cavities (fasteners lidNuts: false): there the screws are tapped into the outer layer. Sizes are for the rat box (5 mm sheet) and scale with the sheet, except play (the printed parts' fit) and the screws (from fasteners.json).",
         "gap": 0.75,
         "ledge": 3,
         "play": 0.2,
+        "nutLayer": "middle",
+        "nutPlay": 0.15,
         "hinge": {
           "note": "Printed in two leaves that sit on the outer layers, the pivot over the gap, centred on a spot between four slots (where the outer layer has most room: the slot openings' lobes and the peek holes leave a cross-shaped patch about 20 mm across). One at each end of the hinge edge, on the spots next to its corners (one in the middle if the edge is two slots long). The knuckles alternate (the wall's leaf has the two end ones); a steel screw of the box's size is the pin, clamped by a conical spring washer and a nylon-insert nut, so the lid stays where it is left: tighten the nut for more friction. To take the lid off, take out the pins. length: the leaves along the edge; leaf: from the pivot to a leaf's edge; knuckleLength: the knuckles together; screws: [from the pivot, either side of the middle], two per leaf; cornerRadius: the leaves' corners.",
           "length": 20,
@@ -1064,7 +1067,7 @@
           "wall": 1.6,
           "roof": 1.6,
           "flange": [-11.5, 10, 7.5],
-          "housingScrews": [[-8.5, 4], [7, 4]],
+          "housingScrews": [[-8, 4], [7, 4]],
           "keeper": [22, 8],
           "keeperScrew": 4.5,
           "cornerRadius": 1.5

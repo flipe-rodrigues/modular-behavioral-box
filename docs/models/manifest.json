@@ -28,7 +28,7 @@
       "roughness": 0.6
     },
     {
-      "match": "joint (screw|nut)",
+      "match": "joint (screw|nut)|\\(nylon\\)",
       "color": "#d9822b",
       "roughness": 0.6
     },
@@ -88,7 +88,7 @@
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls, 150 modules and 600 twist-locks. The module layout is only an example: any module fits any slot. The front wall has speakers, a microphone, a camera, a DHT11 sensor, lights, nose pokes and a landmark; the top has two vents."
+          "description": "All six walls, 150 modules and 600 twist-locks. The module layout is only an example: any module fits any slot. The front wall has speakers, a microphone, a camera, a DHT11 sensor, lights, pokes and a landmark; the top has two vents."
         },
         {
           "id": "box-layers",
@@ -122,9 +122,9 @@
         },
         {
           "id": "poke",
-          "label": "Nose poke",
+          "label": "Poke",
           "group": "Modules",
-          "description": "Nose-poke port: a 20 mm opening in the inner layer, with mountings for its electronics in the middle and outer layers.",
+          "description": "Poke port: a 20 mm opening in the inner layer, with mountings for its electronics in the middle and outer layers.",
           "filter": "/ poke module-1 /"
         },
         {
@@ -196,7 +196,7 @@
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated module, lights and nose pokes; the two side walls have a nose poke each."
+          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a perforated module, lights and pokes; the two side walls have a poke each."
         },
         {
           "id": "box-layers",
@@ -231,7 +231,7 @@
         },
         {
           "id": "poke",
-          "label": "Nose poke",
+          "label": "Poke",
           "group": "Modules",
           "description": "Face disc with a round opening. Behind it: the spring plate, then plates with rectangular cut-outs and a solid back. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
           "filter": "/ poke module-1 /",
@@ -241,7 +241,7 @@
           "id": "blank",
           "label": "Blank",
           "group": "Modules",
-          "description": "Solid face disc. The plates behind it match the nose poke's.",
+          "description": "Solid face disc. The plates behind it match the poke's.",
           "filter": "/ blank module-1 /",
           "view": "inside"
         },
@@ -271,16 +271,16 @@
         },
         {
           "id": "poke-boards",
-          "label": "Nose poke with its boards",
+          "label": "Poke with its boards",
           "group": "Circuit boards",
-          "description": "The nose poke with both boards in place. The LED ring sits in the spring plate's Ø45 hole, its LEDs against the white face disc; its three socket headers stand out through the outer plate's slots. The sensor board plugs into them, its pins through the slots of the first back plate, and takes the second back plate's place (the drawing has the board's outline there). The first back plate is turned 90° from the drawing so that its slots meet the headers. The connector legs under the sensor board reach 1.6 mm into the first back plate, which has no holes for them. Built by docs/tools/step/poke-boards.html.",
+          "description": "The poke with both boards in place. The LED ring sits in the spring plate's Ø45 hole, its LEDs against the white face disc; its three socket headers stand out through the outer plate's slots. The sensor board plugs into them, its pins through the slots of the first back plate, and takes the second back plate's place (the drawing has the board's outline there). The first back plate is turned 90° from the drawing so that its slots meet the headers. The connector legs under the sensor board reach 1.6 mm into the first back plate, which has no holes for them. Built by docs/tools/step/poke-boards.html.",
           "source": "models/v2/poke-boards.glb"
         },
         {
           "id": "poke-sensor-board",
           "label": "Poke sensor board",
           "group": "Circuit boards",
-          "description": "The nose poke's circuit board (rat poke simple v2.0): a GP1A57HR slotted photointerrupter that sees the snout break its beam, with its connectors, small parts and pin headers. Shown in its CAD colours, from the STEP file in v2/.",
+          "description": "The poke's circuit board (rat poke simple v2.0): a GP1A57HR slotted photointerrupter that sees the snout break its beam, with its connectors, small parts and pin headers. Shown in its CAD colours, from the STEP file in v2/.",
           "source": "models/v2/pcb/poke-sensor-board.glb",
           "look": "original"
         },
@@ -288,7 +288,7 @@
           "id": "poke-led-ring",
           "label": "Poke LED ring",
           "group": "Circuit boards",
-          "description": "A ring board for the nose poke (ring box v1.0): four RGB LEDs (5050) and sixteen 0402 parts on one side, three two-pin headers on the other. Shown in its CAD colours, from the STEP file in v2/.",
+          "description": "A ring board for the poke (ring box v1.0): four RGB LEDs (5050) and sixteen 0402 parts on one side, three two-pin headers on the other. Shown in its CAD colours, from the STEP file in v2/.",
           "source": "models/v2/pcb/poke-led-ring.glb",
           "look": "original"
         }
@@ -298,14 +298,14 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ joint screws and thin hex nuts (nylon, drawn orange). This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ joint screws and thin hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, lights and nose pokes; the two side walls have a nose poke each. The ceiling has its vents built in, round its edge and between the lid's slots."
+          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, lights and pokes; the two side walls have a poke each. The ceiling has its vents built in, round its edge and between the lid's slots."
         },
         {
           "id": "box-layers",
@@ -319,7 +319,7 @@
           "label": "Test coupon box",
           "group": "Assembly",
           "source": "models/v3/coupon-box.glb",
-          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a nose poke, a light and a speaker, and covers on the other three. The joint screws and thin hex nuts (orange) hold the edges. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
+          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a poke, a light and a speaker, and covers on the other three. The joint screws and thin hex nuts (orange) hold the edges. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
         },
         {
           "id": "wall",
@@ -347,9 +347,9 @@
         },
         {
           "id": "poke",
-          "label": "Nose poke",
+          "label": "Poke",
           "group": "Modules",
-          "description": "As the v2 nose poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. In the ring’s middle sits the opal lens, through which the IR emitter and receiver see each other across the poke hole, with two black crescents in its slots to keep the LEDs’ light from the receiver. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "description": "As the v2 poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. In the ring’s middle sits the opal lens, through which the IR emitter and receiver see each other across the poke hole, with two black crescents in its slots to keep the LEDs’ light from the receiver. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
           "filter": "/ poke module-1 /",
           "view": "inside"
         },
@@ -364,7 +364,7 @@
           "id": "light",
           "label": "Light",
           "group": "Modules",
-          "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). It holds the nose poke’s two circuit boards: the LED ring in the cavity, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
+          "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). It holds the poke’s two circuit boards: the LED ring in the cavity, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
           "filter": "/ light module-1 /",
           "view": "inside"
         },

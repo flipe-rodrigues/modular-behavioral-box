@@ -1,10 +1,10 @@
 {
   "schema": "mbb-module/1",
   "id": "poke",
-  "name": "Nose poke",
+  "name": "Poke",
   "template": "v3",
   "origin": "core, imported from v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf",
-  "note": "As the v2 nose poke, with its two circuit boards (components). The sensor board takes the place of the drawing’s second back plate, which has the board’s outline: it is not cut. The first back plate is turned 90° from the drawing to meet the boards. The drawing’s 30 mm piece is the opal lens in the LED ring board’s middle, with two black crescents in its slots.",
+  "note": "As the v2 poke, with its two circuit boards (components). The sensor board takes the place of the drawing’s second back plate, which has the board’s outline: it is not cut. The first back plate is turned 90° from the drawing to meet the boards. The drawing’s 30 mm piece is the opal lens in the LED ring board’s middle, with two black crescents in its slots.",
   "pieces": {
     "face": {
       "features": [
@@ -53,7 +53,7 @@
         { "type": "rect", "w": 4.97, "h": 4.3, "at": [0, -12.66] },
         { "type": "rect", "w": 2.65, "h": 5.75, "at": [0, -19] }
       ],
-      "note": "turned 90° clockwise from the drawing so that its header slots, and the cut-outs it shares with the outer plate, line up with the outer plate’s and the circuit boards’ (as in the v2 nose poke with its boards)."
+      "note": "turned 90° clockwise from the drawing so that its header slots, and the cut-outs it shares with the outer plate, line up with the outer plate’s and the circuit boards’ (as in the v2 poke with its boards)."
     }
   },
   "extraPieces": [

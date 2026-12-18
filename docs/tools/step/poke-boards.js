@@ -1,4 +1,4 @@
-// Builds models/v2/poke-boards.glb: the v2 nose poke module with its two circuit boards in place.
+// Builds models/v2/poke-boards.glb: the v2 poke module with its two circuit boards in place.
 // See README.md in this folder.
 //
 // The module's pieces come from models/v2/box.glb (the first poke module, in its own frame: its

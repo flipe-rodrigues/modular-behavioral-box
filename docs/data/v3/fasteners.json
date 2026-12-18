@@ -33,6 +33,7 @@
       },
       "nut": "hex, thin, DIN 439 (4 mm across flats × 1.2 mm)",
       "nutSize": { "acrossFlats": 4, "acrossCorners": 4.32, "thickness": 1.2 },
+      "lidNuts": false,
       "lengths": [3, 4, 5, 6, 8, 10, 12, 16, 20],
       "jointSlot": { "width": 1.86, "nutWidth": 4.67, "nutThickness": 1.55, "nutFromEdge": 1.77 }
     }
@@ -43,7 +44,8 @@
     "clearance": "the screw passes freely (module back plates)",
     "joint": "wall edge joint: through the outer layer into the next wall's cross slot",
     "lid": "lid screws, at the lid's corners (outer lid and middle frame)",
-    "nutSize": "the joint nut: across flats, across corners (the smallest the standard allows, as the corners are rounded off) and thickness (mm). It lies in its pocket with a flat on the middle layer of the wall the screw passes and its corners along the edge, into the pocket's width",
+    "lidNuts": "false: the lid hardware's screws (hinge leaves, latch housing and keeper) are tapped into the outer layer instead of passing it into a nut in the middle layer. On 3 mm sheet the M2 nut's channel does not fit between the spring plates' cavities, which shrink with the box while the nut does not",
+    "nutSize": "the joint nut (and the lid hardware's): across flats, across corners (the smallest the standard allows, as the corners are rounded off) and thickness (mm). It lies in its pocket with a flat on the middle layer of the wall the screw passes and its corners along the edge, into the pocket's width",
     "lengths": "stock screw lengths (mm); the wall joints take the shortest that passes the nut by a millimetre and stays in the cross slot"
   }
 }

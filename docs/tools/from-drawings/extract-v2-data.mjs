@@ -79,7 +79,7 @@ function describe(loop) {
 /* -------------------------------------------------------------- template */
 
 const NAMES = ['poke', 'blank', 'light', 'perforated', 'speaker'];
-const LABELS = { poke: 'Nose poke', blank: 'Blank', light: 'Light', perforated: 'Perforated', speaker: 'Speaker' };
+const LABELS = { poke: 'Poke', blank: 'Blank', light: 'Light', perforated: 'Perforated', speaker: 'Speaker' };
 const PIECES = [ // sheet rows, in stacking order from the inside of the box
   { id: 'face', name: 'face disc', layer: 'inner', material: 'white' },
   { id: 'spring', name: 'spring plate', layer: 'middle', material: 'black' },

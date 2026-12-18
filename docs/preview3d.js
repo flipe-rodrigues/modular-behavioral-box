@@ -16,7 +16,7 @@ export const MATERIALS = {
   middle: physical('#16171a', { roughness: 0.28 }),
   outer: physical('#cfe8ef', { roughness: 0.06, transparent: true, opacity: 0.4 }),
   back: physical('#c9ccd1', { roughness: 0.5 }),
-  opal: physical('#f4f3ee', { roughness: 0.3, transparent: true, opacity: 0.8 }), // the nose poke's lens
+  opal: physical('#f4f3ee', { roughness: 0.3, transparent: true, opacity: 0.8 }), // the poke's lens
   printed: physical('#d9822b', { roughness: 0.6, clearcoat: 0 }), // the lid's printed hinges and latch
   nylon: physical('#d9822b', { roughness: 0.6, clearcoat: 0 }), // the wall joints' screws and nuts: coloured as the printed hinges and latch
   metal: physical('#a3aab2', { roughness: 0.32, metalness: 0.85, clearcoat: 0 }),
