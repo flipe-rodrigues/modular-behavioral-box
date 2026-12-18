@@ -1026,7 +1026,8 @@
       "headLayer": "outer",
       "depth": 2,
       "headOffset": 1.5,
-      "note": "one screw per edge: through the outer layer of one wall into a cross slot (screw and square nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses"
+      "slitLayer": "outer",
+      "note": "one screw per edge: through the outer layer of one wall into a cross slot (screw and square nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
     },
     "lid": {
       "screws": {
@@ -1680,6 +1681,16 @@
         [-23.72, -29.91],
         [-23.44, -30.34]
       ]
+    },
+    "vents": {
+      "faces": ["top"],
+      "pocket": 18,
+      "web": 1.5,
+      "hole": 3,
+      "inner": [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]],
+      "outer": [[4.25, 4.25], [-4.25, 4.25], [-4.25, -4.25], [4.25, -4.25]],
+      "reach": 8,
+      "note": "built-in vents, in the ceiling only (faces): air passes through, but not straight through. At each vent the inner layer has five Ø3 holes in a plus, the middle layer a Ø18 pocket over them, and the outer layer four Ø3 holes in an X, off the inner ones, so the pocket joins them. Vents go at every slot junction and along the wall's edges and corners where the pocket, with 1.5 mm (web) of acrylic round it, clears every hole and edge in all three layers and the lid's hinges and latch: not on the lid's edges. Edge and corner vents move inward by up to 8 mm (reach) until they fit. Sizes in mm on the rat box; they scale with the sheet. The outer layer is clear, so light still reaches the pocket through it: dimmer, not dark"
     },
     "peek": {
       "layer": "outer",

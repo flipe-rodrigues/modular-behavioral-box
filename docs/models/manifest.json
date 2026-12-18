@@ -9,6 +9,17 @@
       "roughness": 0.6
     },
     {
+      "match": "lens|opal",
+      "color": "#f4f3ee",
+      "opacity": 0.8,
+      "roughness": 0.3
+    },
+    {
+      "match": "crescent",
+      "color": "#16171a",
+      "roughness": 0.28
+    },
+    {
       "match": "lock spacer",
       "color": "#ecebe4",
       "roughness": 0.6
@@ -279,14 +290,14 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner and hinges every lid, with 3D-printed hinges and latch (orange). This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the nose poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), and builds vents into the ceiling. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls with their lids and 150 modules. The module layout is only an example: the front wall has speakers, a vent, lights and nose pokes; the two side walls have a nose poke each."
+          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, lights and nose pokes; the two side walls have a nose poke each. The ceiling has its vents built in, round its edge and between the lid's slots."
         },
         {
           "id": "box-layers",
@@ -323,7 +334,7 @@
           "id": "poke",
           "label": "Nose poke",
           "group": "Modules",
-          "description": "As the v2 nose poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "description": "As the v2 nose poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. In the ring’s middle sits the opal lens, through which the IR emitter and receiver see each other across the poke hole, with two black crescents in its slots to keep the LEDs’ light from the receiver. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
           "filter": "/ poke module-1 /",
           "view": "inside"
         },
@@ -341,13 +352,6 @@
           "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). It holds the nose poke’s two circuit boards: the LED ring in the cavity, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
           "filter": "/ light module-1 /",
           "view": "inside"
-        },
-        {
-          "id": "vent",
-          "label": "Vent",
-          "group": "Modules",
-          "description": "The cover with vent holes, so air passes through: a 3 × 3 grid of small holes in the face disc, square to the box when locked, a star-shaped cut-out over them in the spring plate, and four small holes in the hub of the clear X, which turns it by hand. Glued, with no back plates; the hex key fits the X. It was the v2 perforated module, whose holes were turned 13° and had no edge holes on the face.",
-          "filter": "/ vent module-1 /"
         },
         {
           "id": "speaker",

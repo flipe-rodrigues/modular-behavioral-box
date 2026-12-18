@@ -595,7 +595,7 @@ function build3d() {
     name: 'module preview',
     children: [{ name: 'wall-0', children: [{ name: `${id} module-1`, children: parts.map((p) => {
       const loops = [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))];
-      return { name: `${id} module ${p.name}`, translation: [0, 0, p.z], mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: p.layer, loops, depth: T } };
+      return { name: `${id} module ${p.name}`, translation: [0, 0, p.z], mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: G.lookOf(p), loops, depth: T } };
     }).concat(componentNodes(id, G.moduleComponents(mod, ctx()))) }] }],
   };
   world.clear();

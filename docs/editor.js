@@ -52,8 +52,8 @@ const view = { root: null, parts: [], stages: [] }; // the 3D box: its pieces an
 
 // Modules that were renamed: boxes saved (in this browser or as files) with the old id still open.
 // "grip", the hand-turned cover, became the standard cover (id "blank", named Cover) in December 2026, and the perforated
-// cover became the Vent.
-const RENAMED = { grip: 'blank', perforated: 'vent' };
+// cover became the Vent, which was then retired for the ceiling's built-in vents: those slots get the Cover.
+const RENAMED = { grip: 'blank', perforated: 'blank', vent: 'blank' };
 const renamed = (id) => RENAMED[id] ?? id;
 function normalise(b) {
   const walls = JSON.parse(JSON.stringify(b.walls || {}));
@@ -64,7 +64,7 @@ function normalise(b) {
     sheet: { thickness: 5, width: 600, height: 450, ...(b.sheet || {}) },
     size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
     fill: renamed(b.fill ?? 'blank'),
-    noLid: FACES.map((f) => f.name).filter((n) => (b.noLid || []).includes(n)), // walls made in one piece
+    noLid: FACES.map((f) => f.name).filter((n) => G.noLidOf(b).includes(n)), // walls made in one piece (the floor unless the file says)
     hinges: Object.fromEntries(FACES.map((f) => [f.name, b.hinges?.[f.name]]).filter(([, e]) => G.LID_EDGES.includes(e))), // as set; else G.defaultHinge
     walls,
   };
@@ -80,7 +80,8 @@ function serialise(b) {
   }
   const noLid = FACES.map((f) => f.name).filter((n) => b.noLid.includes(n));
   const hinges = Object.fromEntries(FACES.map((f) => [f.name, b.hinges[f.name]]).filter(([n, e]) => e && !noLid.includes(n)));
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, ...(noLid.length ? { noLid } : {}), ...(Object.keys(hinges).length ? { hinges } : {}), walls };
+  // noLid is always written: an empty list gives every wall its lid, the floor included
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, ...(Object.keys(hinges).length ? { hinges } : {}), walls };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -224,6 +225,16 @@ function renderPalette() {
   if (state.box) fill.value = state.box.fill;
 }
 
+// What the wall being edited has: its lid, and its built-in vents once the box is built.
+function renderWallNote() {
+  const face = FACES[state.face].name, hasLid = !state.box.noLid.includes(face), M = state.model;
+  const vents = M && !M.problems.length ? M.wallFor(state.face).vents.length : 0;
+  $('#wallNote').textContent = (hasLid
+    ? `Seen from outside. The dashed area is the lid, hinged on its ${hingeOf(face)} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
+    : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.')
+    + (vents ? ` Built in: ${vents} vents at the slot junctions and along the edges, where they fit (not on the lid's edges): holes in the inner and outer layers, off each other, joined by a pocket in the middle layer.` : '');
+}
+
 function renderSidebar() {
   const b = state.box;
   $('#boxName').value = b.name;
@@ -249,9 +260,7 @@ function renderSidebar() {
   $('#hingeField').hidden = !hasLid;
   const hinge = hingeOf(FACES[state.face].name);
   for (const x of $('#hingeT').children) x.setAttribute('aria-pressed', String(x.dataset.edge === hinge));
-  $('#wallNote').textContent = hasLid
-    ? `Seen from outside. The dashed area is the lid, hinged on its ${hinge} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
-    : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.';
+  renderWallNote();
   renderGrid();
   renderSummary();
 }
@@ -307,6 +316,8 @@ function renderSummary() {
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
   row('Slots with None', String(M.plainSlots));
   row('Lids', `${M.lids} of ${FACES.length}`);
+  const vents = FACES.reduce((n, f, fi) => n + M.wallFor(fi).vents.length, 0);
+  if (vents) row('Vents', `${vents}, built into the ${FACES.filter((f, fi) => M.wallFor(fi).vents.length).map((f) => (f.name === 'top' ? 'ceiling' : `${f.name} wall`)).join(', ')}`);
   // the lids' hinges and latches: printed parts and what to buy
   const bill = new Map();
   FACES.forEach((f, fi) => {
@@ -357,6 +368,7 @@ function build(refit) {
   try { M = boxModel({ template, fasteners, modules, box: state.box }); } catch (err) { state.error = err.message; console.error(err); }
   if (M) state.model = M;
   renderSummary();
+  renderWallNote();
   if (!M || M.problems.length) return;
   world.clear();
   view.parts = [];

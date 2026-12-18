@@ -28,7 +28,7 @@ const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h
 
 // modules: { id: module json }. Returns { problems } if the box file is not valid, else
 // { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots, lids }.
-// Walls listed in box.noLid are one piece per layer, with their inner modules in the wall itself.
+// Walls listed in box.noLid (the floor if the box file has none) are one piece per layer, with their inner modules in the wall itself.
 // Every other wall has a lid, hinged on the edge box.hinges names for it (G.defaultHinge if none),
 // with its hinges and latch (G.lidHardware) on the wall and the lid.
 export function boxModel({ template, fasteners, modules: modFiles, box }) {
@@ -63,7 +63,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
 
   const layout = box.walls || {};
   const typeAt = (face, key) => layout[face]?.[key] ?? fill;
-  const noLid = new Set(box.noLid || []);
+  const noLid = new Set(G.noLidOf(box));
   const wallCache = new Map();
   const wallFor = (fi) => {
     const f = FACES[fi];
@@ -72,9 +72,10 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (typeAt(f.name, `${r},${c}`) === G.PLAIN) plain.add(`${r},${c}`);
     const lid = !noLid.has(f.name);
     const hinge = box.hinges?.[f.name] ?? G.defaultHinge(f.name, cols, rows);
-    const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}|${[...plain].sort().join(';')}`;
+    const vents = !!template.wall.vents?.faces?.includes(f.name); // built-in vents (the ceiling)
+    const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}${vents ? '|vents' : ''}|${[...plain].sort().join(';')}`;
     if (!wallCache.has(key)) {
-      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge });
+      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents });
       wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [] });
     }
     return wallCache.get(key);
@@ -119,7 +120,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
         children: [
-          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: p.layer, loops: p.loops, depth: T } })),
+          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T } })),
           ...componentNodes(type, components[type], h),
         ],
       });

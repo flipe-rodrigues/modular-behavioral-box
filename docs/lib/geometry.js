@@ -248,6 +248,10 @@ export function keepArmWidth(outline, arm, k) {
   });
   return { ...outline, points };
 }
+// How a piece is drawn in 3D: by its layer's acrylic, unless it is cut from a sheet of its own
+// (the nose poke's opal lens).
+export const OWN_LOOKS = ['opal'];
+export const lookOf = (p) => (OWN_LOOKS.includes(p.material) ? p.material : p.layer);
 export function moduleParts(template, mod, ctx) {
   template = sizedTemplate(template, ctx);
   mod = scaleModule(mod, ctx.scale ?? 1);
@@ -342,6 +346,7 @@ export function sizedTemplate(template, ctx) {
         edge: { ...W.edge, cornerRadius: W.edge.cornerRadius * k },
         lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'hinged' ? scaleDeep(v, k) : key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
         slotHoles: Object.fromEntries(Object.entries(W.slotHoles).map(([L, v]) => [L, scalePts(v, k)])),
+        ...(W.vents && { vents: scaleDeep(W.vents, k) }),
         ...(W.peek && { peek: { ...W.peek, ...(W.peek.diameter != null && { diameter: W.peek.diameter * k }), at: scalePts(W.peek.at, k) } }),
       },
     });
@@ -378,6 +383,14 @@ function pinwheel(a, b, T, r, slot) {
     return pts;
   };
   return dedupe([...edge(a, b), ...turn(edge(b, a), 1), ...turn(edge(a, b), 2), ...turn(edge(b, a), 3)]);
+}
+
+// The nut pockets of the four joint slots (as pinwheel cuts them in a layer of half sizes a, b),
+// as rectangles: cut through the wall's outer layer too, they let the nuts drop in from outside
+// once the walls stand together (wall.joint.slitLayer).
+function nutSlits(a, b, slot) {
+  const pocket = (A, B) => { const x = -A / 2, nw = slot.nutWidth / 2; return rectPts(nw, slot.nutThickness / 2, x, -B + slot.nutFromEdge + slot.nutThickness / 2); };
+  return [pocket(a, b), turn(pocket(b, a), 1), turn(pocket(a, b), 2), turn(pocket(b, a), 3)];
 }
 
 // A rectangle of half sizes (a, b) with the same corner drawn at all four corners; the corner
@@ -586,7 +599,9 @@ export function checkLid(template, ctx, cols, rows, hinge) {
 // cut-out and no lid screw holes, and each layer's `lid` is null.
 // With the template's hinged lid (wall.lid.hinged), the lid is hinged on edge `hinge` (LID_EDGES)
 // and the result has its `hardware`; without it, the lid is screwed at its corners (v2).
-export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom' } = {}) {
+// With `vents` (and the template's wall.vents), the wall gets built-in vents (placeVents), listed
+// in the result's `vents`.
+export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom', vents = false } = {}) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
   const r = Math.min(W.edge.cornerRadius, T);
@@ -610,6 +625,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
     if (hinged) frameHoles.push(hinged.layers[L].hole, ...hinged.layers[L].frameHoles);
     else if (lid) frameHoles.push(poly(cornered(lx, ly, W.lid[L].hole)));
     if (lid && !hinged && L === W.lid.screws.frame) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) frameHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
+    if (L === W.joint.slitLayer) frameHoles.push(...nutSlits(cx + 2 * T, cy + 2 * T, S.jointSlot).map(poly)); // over the middle layer's nut pockets
     if (L === W.joint.headLayer) {
       // one screw per edge, through this layer into the cross slot of the wall alongside
       const am = cx + 2 * T, bm = cy + 2 * T, o = W.joint.headOffset * T; // middle layer half sizes; screw line
@@ -624,7 +640,56 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
       lid: hinged ? soft(hinged.layers[L].lidOutline, lidHoles) : lid ? soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles) : null,
     };
   });
-  return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }) };
+  const ventList = vents && W.vents ? placeVents(template, ctx, out, cols, rows, [cx, cy], hinged) : [];
+  return { layers: out, slots, inside: [cx, cy], ...(hinged && { hardware: hinged.hardware }), vents: ventList };
+}
+
+// Built-in vents (template.wall.vents): air passes through the wall but not straight through,
+// so no direct line runs through the holes: holes in the inner layer (`inner`), a pocket
+// through the middle layer over them (`pocket`, its diameter) and holes in the outer layer
+// (`outer`), off the inner ones, all relative to the vent's centre. Vents go where they fit:
+// at every slot junction and along the wall's edges and corners (moved inward by up to `reach`
+// until they fit), wherever the pocket, with `web` of acrylic round it, clears every hole and
+// edge in all three layers, lies in the frame or in the lid in all of them, inside the box, and
+// clears the lid's printed hinges and latch. The vents' holes are added to `layers`; returns
+// [{ at, part }].
+function placeVents(template, ctx, layers, cols, rows, [cx, cy], hinged) {
+  const V = template.wall.vents, P = template.slot.pitch, s = ctx.scale ?? 1;
+  const need = V.pocket / 2 + V.web;
+  const parts = LAYERS.map((L) => ['frame', 'lid'].filter((part) => layers[L][part]).map((part) => {
+    const holes = layers[L][part].holes.map((h) => toPolygon(h, 0.05));
+    return { part, outline: toPolygon(layers[L][part].outline, 0.05), holes, boxes: holes.map(bounds) };
+  }));
+  const printed = hinged ? lidHardware(template, ctx, hinged.hardware).filter((p) => p.material === 'printed').map((p) => turn(p.footprint, hinged.hardware.turns)) : [];
+  const clearOf = (c, poly) => !insidePoly(c, poly) && edgeDist(c, poly) >= need;
+  const fits = (c) => {
+    if (Math.abs(c[0]) + need > cx || Math.abs(c[1]) + need > cy) return null;
+    const box = [c[0] - need, c[1] - need, c[0] + need, c[1] + need];
+    let where = null;
+    for (const list of parts) {
+      const q = list.find((x) => insidePoly(c, x.outline) && !x.holes.some((h, i) => !apart(box, x.boxes[i], 0) && insidePoly(c, h)));
+      if (!q || (where && q.part !== where) || edgeDist(c, q.outline) < need) return null;
+      where = q.part;
+      if (q.holes.some((h, i) => !apart(box, q.boxes[i], 0) && !clearOf(c, h))) return null;
+    }
+    return printed.every((f) => clearOf(c, f)) ? where : null;
+  };
+  const line = (n) => Array.from({ length: n + 1 }, (_, k) => (k - n / 2) * P);
+  const found = [];
+  line(cols).forEach((x, i) => line(rows).forEach((y, j) => {
+    const d = [i === 0 ? 1 : i === cols ? -1 : 0, j === 0 ? 1 : j === rows ? -1 : 0], n = Math.hypot(...d);
+    for (let t = 0; t <= (n ? V.reach : 0) + 1e-9; t += 0.5 * s) {
+      const at = n ? [x + (d[0] / n) * t, y + (d[1] / n) * t] : [x, y], part = fits(at);
+      if (part) { found.push({ at, part }); return; }
+    }
+  }));
+  const circle = (d, [x, y], [ox, oy]) => ({ kind: 'circle', c: [x + ox, y + oy], r: d / 2 });
+  for (const { at, part } of found) {
+    layers.inner[part].holes.push(...V.inner.map((o) => circle(V.hole, at, o)));
+    layers.middle[part].holes.push(circle(V.pocket, at, [0, 0]));
+    layers.outer[part].holes.push(...V.outer.map((o) => circle(V.hole, at, o)));
+  }
+  return found;
 }
 
 /* ---------------------------------------------------------- peek holes */
@@ -675,6 +740,9 @@ export function peekPoints(spring, cavity, opening, reach = 4) {
 
 /* ---------------------------------------------------------------- boxes */
 
+// Walls made without a lid when the box file has no noLid: the floor, which nobody opens.
+export const DEFAULT_NO_LID = ['bottom'];
+export const noLidOf = (box) => box.noLid ?? DEFAULT_NO_LID;
 export const BOX_SIZE = { min: 3, max: 7, default: 5 }; // slots per side
 export const PLAIN = 'plain'; // a slot with no module: the wall is left solid there
 
