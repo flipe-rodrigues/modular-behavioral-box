@@ -948,6 +948,10 @@ export function moduleTurn(mod, face, x, y) {
 // Walls made without a lid when the box file has no noLid: the floor, which nobody opens.
 export const DEFAULT_NO_LID = ['bottom'];
 export const noLidOf = (box) => box.noLid ?? DEFAULT_NO_LID;
+// Walls with built-in vents (template wall.vents) when the box file has no vents list: the
+// ceiling. A test coupon box has them in every wall.
+export const DEFAULT_VENTS = ['top'];
+export const ventsOf = (box) => box.vents ?? DEFAULT_VENTS;
 export const BOX_SIZE = { min: 3, max: 7, default: 5 }; // slots per side
 // A box file's size in slots. A test coupon box (box.coupon) is six test coupons: one slot per
 // wall, no lids, vents in every wall, and pin holes (see v3/test-coupon).
@@ -981,6 +985,10 @@ export function checkBox(box, moduleIds, fasteners) {
   if (box.noLid !== undefined) {
     if (!Array.isArray(box.noLid)) problems.push('noLid must be a list of walls');
     else for (const wall of box.noLid) { try { wallGrid(wall, size); } catch { problems.push(`noLid: "${wall}" is not a wall`); } }
+  }
+  if (box.vents !== undefined) {
+    if (!Array.isArray(box.vents)) problems.push('vents must be a list of walls');
+    else for (const wall of box.vents) { try { wallGrid(wall, size); } catch { problems.push(`vents: "${wall}" is not a wall`); } }
   }
   if (box.hinges !== undefined) {
     if (!box.hinges || typeof box.hinges !== 'object' || Array.isArray(box.hinges)) problems.push('hinges must map walls to edges');

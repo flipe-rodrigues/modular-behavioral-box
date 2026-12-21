@@ -65,6 +65,7 @@ function normalise(b) {
     size: { wide: G.BOX_SIZE.default, deep: G.BOX_SIZE.default, tall: G.BOX_SIZE.default, ...(b.size || {}) },
     fill: renamed(b.fill ?? 'blank'),
     noLid: FACES.map((f) => f.name).filter((n) => G.noLidOf(b).includes(n)), // walls made in one piece (the floor unless the file says)
+    vents: FACES.map((f) => f.name).filter((n) => G.ventsOf(b).includes(n)), // walls with built-in vents (the ceiling unless the file says)
     hinges: Object.fromEntries(FACES.map((f) => [f.name, b.hinges?.[f.name]]).filter(([, e]) => G.LID_EDGES.includes(e))), // as set; else G.defaultHinge
     walls,
   };
@@ -80,8 +81,10 @@ function serialise(b) {
   }
   const noLid = FACES.map((f) => f.name).filter((n) => b.noLid.includes(n));
   const hinges = Object.fromEntries(FACES.map((f) => [f.name, b.hinges[f.name]]).filter(([n, e]) => e && !noLid.includes(n)));
-  // noLid is always written: an empty list gives every wall its lid, the floor included
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, ...(Object.keys(hinges).length ? { hinges } : {}), walls };
+  const vents = FACES.map((f) => f.name).filter((n) => b.vents.includes(n));
+  // noLid and vents are always written: an empty list gives every wall its lid, the floor
+  // included, and no wall vents
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -112,6 +115,13 @@ function setSlot(face, key, brush) {
 function setLid(face, on) {
   const rest = state.box.noLid.filter((n) => n !== face);
   state.box.noLid = on ? rest : FACES.map((f) => f.name).filter((n) => n === face || rest.includes(n));
+  changed();
+}
+
+// A wall's built-in vents on or off.
+function setVents(face, on) {
+  const rest = state.box.vents.filter((n) => n !== face);
+  state.box.vents = FACES.map((f) => f.name).filter((n) => rest.includes(n) || (on && n === face));
   changed();
 }
 
@@ -169,6 +179,7 @@ function initSidebar() {
   });
 
   $('#lidOn').addEventListener('change', (e) => setLid(FACES[state.face].name, e.target.checked));
+  $('#ventsOn').addEventListener('change', (e) => setVents(FACES[state.face].name, e.target.checked));
   $('#hingeT').append(...['left', 'top', 'right', 'bottom'].map((edge) => {
     const b = el('button', { type: 'button', textContent: edge[0].toUpperCase() + edge.slice(1), title: `Hinge the lid on its ${edge} edge (seen from outside); the latch goes on the opposite edge` });
     b.dataset.edge = edge;
@@ -227,11 +238,12 @@ function renderPalette() {
 
 // What the wall being edited has: its lid, and its built-in vents once the box is built.
 function renderWallNote() {
-  const face = FACES[state.face].name, hasLid = !state.box.noLid.includes(face), M = state.model;
+  const face = FACES[state.face].name, hasLid = !state.box.noLid.includes(face), M = state.model, wantVents = state.box.vents.includes(face);
   const vents = M && !M.problems.length ? M.wallFor(state.face).vents.length : 0;
   $('#wallNote').textContent = (hasLid
     ? `Seen from outside. The dashed area is the lid, hinged on its ${hingeOf(face)} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
     : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.')
+    + (wantVents && M && !M.problems.length && !vents ? ' Vents: none fit in this wall.' : '')
     + (vents ? ` Built in: ${vents} vents at the slot junctions and along the edges, where they fit (not on the lid's edges): slots in the inner layer, a black plug with slots glued into the outer layer turned 45° (off the inner ones), and the pocket it leaves in the middle layer joining them.` : '');
 }
 
@@ -253,10 +265,11 @@ function renderSidebar() {
     btn.classList.toggle('active', i === state.face);
     btn.setAttribute('aria-selected', String(i === state.face));
     btn.querySelector('.n').textContent = `${cols}×${rows}`;
-    btn.title = b.noLid.includes(FACES[i].name) ? 'No lid: this wall is cut in one piece' : '';
+    btn.title = [b.noLid.includes(FACES[i].name) ? 'No lid: this wall is cut in one piece' : '', b.vents.includes(FACES[i].name) ? 'Built-in vents' : ''].filter(Boolean).join('. ');
   });
   const hasLid = !b.noLid.includes(FACES[state.face].name);
   $('#lidOn').checked = hasLid;
+  $('#ventsOn').checked = b.vents.includes(FACES[state.face].name);
   $('#hingeField').hidden = !hasLid;
   const hinge = hingeOf(FACES[state.face].name);
   for (const x of $('#hingeT').children) x.setAttribute('aria-pressed', String(x.dataset.edge === hinge));

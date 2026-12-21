@@ -83,7 +83,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (typeAt(f.name, `${r},${c}`) === G.PLAIN) plain.add(`${r},${c}`);
     const lid = !box.coupon && !noLid.has(f.name);
     const hinge = box.hinges?.[f.name] ?? G.defaultHinge(f.name, cols, rows);
-    const vents = !!(box.coupon || template.wall.vents?.faces?.includes(f.name)); // built-in vents (the ceiling; every wall of a coupon box)
+    const vents = !!template.wall.vents && (!!box.coupon || G.ventsOf(box).includes(f.name)); // built-in vents (box.vents, the ceiling unless it says; every wall of a coupon box)
     const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}${vents ? '|vents' : ''}|${[...plain].sort().join(';')}`;
     if (!wallCache.has(key)) {
       const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents, pins: !!box.coupon });

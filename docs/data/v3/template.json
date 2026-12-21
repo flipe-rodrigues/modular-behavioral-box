@@ -1687,7 +1687,6 @@
     },
     "pins": { "web": 2, "note": "The test coupon only (a box file with coupon: true): four holes through every layer for the sheet’s screws, to pin the layers in line while they are glued or clamp them without glue; at least web mm (scaled) clear of the edges and every other hole." },
     "vents": {
-      "faces": ["top"],
       "hole": 2,
       "slot": 4,
       "slotAt": 5,
@@ -1696,7 +1695,7 @@
       "glue": 2.5,
       "web": 1.5,
       "reach": 8,
-      "note": "built-in vents, in the ceiling only (faces): air passes through, but not straight through, and no light comes straight in through the clear outer layer. Inner layer: four slots, two joined Ø2 circles each (hole across, slot long), pointing out from the vent's centre, their middles slotAt from it. Middle layer: a plug cut out, a Ø16 circle (body) with four rounded legs between the slots (leg: 3 mm wide, reaching 2.5 mm past the circle), with the same four slots cut in it. Outer layer: the plug's shape turned 45°, with a Ø2.5 glue hole at each leg's tip. The black plug is glued into the outer layer turned 45°: its slots fall between the inner ones (1.06 mm apart at their closest, so light has to bounce to get through), its legs keep it from turning, and its hole in the middle layer is the pocket the air crosses. Glue it through the glue holes, which open onto the middle layer under the legs. Vents go at every slot junction and along the wall's edges and corners where every layer's cut, with 1.5 mm (web) of acrylic round it, clears every hole and edge and the lid's hinges and latch: not on the lid's edges. Edge and corner vents move inward by up to 8 mm (reach) until they fit; each vent is tried as drawn, then turned 45°. Sizes in mm on the rat box; they scale with the sheet."
+      "note": "built-in vents, in the walls a box file lists (vents; the ceiling if it lists none, DEFAULT_VENTS in geometry.js): air passes through, but not straight through, and no light comes straight in through the clear outer layer. Inner layer: four slots, two joined Ø2 circles each (hole across, slot long), pointing out from the vent's centre, their middles slotAt from it. Middle layer: a plug cut out, a Ø16 circle (body) with four rounded legs between the slots (leg: 3 mm wide, reaching 2.5 mm past the circle), with the same four slots cut in it. Outer layer: the plug's shape turned 45°, with a Ø2.5 glue hole at each leg's tip. The black plug is glued into the outer layer turned 45°: its slots fall between the inner ones (1.06 mm apart at their closest, so light has to bounce to get through), its legs keep it from turning, and its hole in the middle layer is the pocket the air crosses. Glue it through the glue holes, which open onto the middle layer under the legs. Vents go at every slot junction and along the wall's edges and corners where every layer's cut, with 1.5 mm (web) of acrylic round it, clears every hole and edge and the lid's hinges and latch: not on the lid's edges. Edge and corner vents move inward by up to 8 mm (reach) until they fit; each vent is tried as drawn, then turned 45°. Sizes in mm on the rat box; they scale with the sheet."
     },
     "peek": {
       "layer": "outer",
