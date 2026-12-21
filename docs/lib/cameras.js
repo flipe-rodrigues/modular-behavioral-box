@@ -70,6 +70,9 @@ export function plannerBox({ template, fasteners, modules, box }) {
   const animal = ANIMALS[ctx.animal] ?? ANIMALS.rat;
   const hole = (modules[CAMERA].pieces.face.features[0].d * k) / 2;
   const disc = (tpl.pieces.find((p) => p.id === 'outer').outline.d) / 2; // the outer plate's disc (sized)
+  // each plate's inscribed radius about its centre: face, spring, outer (where a bore may go)
+  const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy); };
+  const plates = G.moduleParts(template, modules[CAMERA], ctx).slice(0, 3).map((p) => { const o = G.toPolygon(p.outline, 0.05); let m = Infinity; for (let i = 0; i < o.length; i++) m = Math.min(m, segD([0, 0], o[i], o[(i + 1) % o.length])); return m; });
   const fill = box.fill ?? 'blank';
   const typeAt = (wall, key) => box.walls?.[wall]?.[key] ?? fill;
   const slots = [];
@@ -93,50 +96,109 @@ export function plannerBox({ template, fasteners, modules, box }) {
     const x = -half[0] + m + ((2 * (half[0] - m)) * i) / (n - 1), z = -half[2] + m + ((2 * (half[2] - m)) * j) / (n - 1);
     pts.push({ p: [x, -half[1] + y, z], w: animal.weights[hi], level: hi });
   });
-  return { ctx, T, P, k, size, half, animal, hole, disc, slots, pts, cap: CAP * (animal === ANIMALS.mouse ? 0.5 : 1) };
+  return { ctx, T, P, k, size, half, animal, hole, disc, plates, slots, pts, cap: CAP * (animal === ANIMALS.mouse ? 0.5 : 1) };
 }
 
 // Where a camera is and where it looks, from its slot, lens and aim point (box frame):
 // { F (lens front centre), C (pupil), v (looking), xc, yc (image right and down = the camera's
-// bottom), tilt (deg), s (how far the lens front stands out from the inner face, along the axis) }
-// in the box frame, or null if the lens can't sit in the opening at that tilt.
+// bottom), tilt (deg), s (how far the lens front stands out from the inner face, along the axis;
+// negative: in the box), N, S0 (the slot's centre on the inner face), A0 (where the axis crosses
+// the inner face), mode, rb } in the box frame, or null if the camera can't sit there.
+// Two ways to hold it (mode):
+// - 'bore': the printed module's opening is a bore along the camera's axis, as wide as the lens
+//   and 0.8 mm more (rb), crossing the module's mid-plane at its centre, wherever that fits in
+//   the face, spring and outer plates (each keeping BORE_WEB). Out of reach, the lens reaches into
+//   the box until its pupil is at the inner face, so the opening crops nothing.
+// - 'hole': else, a straight opening (the module file's, Ø44 on the rat box), with the lens
+//   outside it, or as far into it as it goes at that tilt; the opening crops the view.
 const sCache = new Map();
+const BORE_WEB = 1.2;
 export function cameraPose(pb, slot, cam, lens, aim) {
-  const f = FACES.find((g) => g.name === slot.wall);
-  const A0 = slot.at; // the opening's centre on the inner face
-  let v = norm(add(aim, A0, -1));
-  const N = f.N, cosT = -dot(v, N);
-  if (cosT < Math.cos(MAX_TILT * D2R) - 1e-9) return null;
-  const tilt = Math.acos(Math.min(1, cosT)) / D2R;
-  // the camera's bottom: across the axis, away from the wall (toward where it looks)
-  let up = add(v, N, cosT); // the in-plane part of v: the tilt direction t (times sin θ)
-  if (Math.hypot(...up) < 1e-6) up = toBox(f, [1, 0, 0]);
-  // b = N sinθ + t cosθ (the side away from the wall), made exactly ⟂ v
-  const t = norm(up), yc = norm(add(add(scl(N, Math.sin(tilt * D2R)), t, Math.cos(tilt * D2R)), v, -dot(add(scl(N, Math.sin(tilt * D2R)), t, Math.cos(tilt * D2R)), v)));
-  const xc = cross(yc, v);
-  // how far out the lens front must stand so the lens stays in the opening (bisection, cached by tilt)
-  const ck = `${lens.id}|${pb.T}|${pb.hole}|${Math.round(tilt * 4)}`;
+  const f = FACES.find((g) => g.name === slot.wall), N = f.N, T = pb.T, depth = 3 * T;
+  const frameOf = (from) => {
+    const v = norm(add(aim, from, -1)), cosT = -dot(v, N);
+    if (cosT < Math.cos(MAX_TILT * D2R) - 1e-9) return null;
+    const tilt = Math.acos(Math.min(1, cosT)) / D2R, sn = Math.sin(tilt * D2R), cs = Math.cos(tilt * D2R);
+    // the camera's bottom: across the axis, away from the wall (toward where it looks)
+    let up = add(v, N, cosT); // the in-plane part of v: the tilt direction t (times sin θ)
+    if (Math.hypot(...up) < 1e-6) up = toBox(f, [1, 0, 0]);
+    const t = norm(up), b = add(scl(N, sn), t, cs), yc = norm(add(b, v, -dot(b, v)));
+    return { v, tilt, t, yc, xc: cross(yc, v), sn, cs };
+  };
+  const half = 14.5, L = lens.length, rb = lens.diameter / 2 + 0.8;
+  const bodyOut = (F, fr) => { // the camera's body clear of the module's outer face
+    let zmin = Infinity;
+    for (const a of [L + cam.barrel, L + cam.barrel + cam.length]) for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) zmin = Math.min(zmin, dot(add(add(add(F, fr.v, -a), fr.xc, u * half), fr.yc, w * half), N) - dot(slot.at, N));
+    return zmin - (depth + 0.5);
+  };
+  // the bore, if it fits: its section in each plate stays inside that plate's outline
+  const mid = add(slot.at, N, depth / 2), fb = frameOf(mid);
+  if (fb) {
+    const tn = Math.tan(fb.tilt * D2R), ext = (z) => Math.abs(depth / 2 - z) * tn + rb / fb.cs;
+    const fitsBore = pb.plates.every((r, i) => Math.max(ext(i * T), ext((i + 1) * T)) <= r - BORE_WEB);
+    if (fitsBore) {
+      const A0 = add(mid, fb.v, depth / 2 / fb.cs); // where the axis meets the inner face
+      let F = add(A0, fb.v, PUPIL), s = -PUPIL;
+      const short = bodyOut(F, fb);
+      if (short < 0) { F = add(F, fb.v, short / fb.cs); s -= short / fb.cs; }
+      return { F, C: add(F, fb.v, -PUPIL), v: fb.v, xc: fb.xc, yc: fb.yc, tilt: fb.tilt, s, N, S0: slot.at, A0, mode: 'bore', rb, t: fb.t };
+    }
+  }
+  const fr = frameOf(slot.at);
+  if (!fr) return null;
+  // the straight opening: how far the lens front must stand out so the lens stays in it (bisection, cached by tilt)
+  const ck = `${lens.id}|${cam.id}|${pb.T}|${pb.hole}|${Math.round(fr.tilt * 4)}`;
   let s = sCache.get(ck);
   if (s === undefined) {
-    const r = lens.diameter / 2, depth = 3 * pb.T, th = (Math.round(tilt * 4) / 4) * D2R;
+    const th = (Math.round(fr.tilt * 4) / 4) * D2R;
     // in the wall's frame with the opening's centre at the origin: v = (sin, 0, -cos), x' = (0,1,0), y' = (cos, 0, sin)
     const vv = [Math.sin(th), 0, -Math.cos(th)], ax = [0, 1, 0], ay = [Math.cos(th), 0, Math.sin(th)];
+    const ring = (s0, a, r, n = 24) => Array.from({ length: n }, (_, i) => { const q = (i / n) * 2 * Math.PI; return add(add(scl(vv, -(s0 + a)), ax, r * Math.cos(q)), ay, r * Math.sin(q)); });
     const fits = (s0) => {
-      for (let a = 0; a <= lens.length; a += Math.min(3, lens.length)) for (let i = 0; i < 24; i++) {
-        const q = (i / 24) * 2 * Math.PI, p = add(add(scl(vv, -(s0 + a)), ax, r * Math.cos(q)), ay, r * Math.sin(q));
-        if (p[2] < 1) return false;                                                   // into the box
-        if (p[2] < depth + 0.5 && Math.hypot(p[0], p[1]) > pb.hole - 0.8) return false; // into the module
+      const round = [];
+      for (let a = 0; a <= L; a += Math.min(3, L)) round.push(...ring(s0, a, lens.diameter / 2));
+      for (let a = L; a <= L + cam.barrel; a += 2) round.push(...ring(s0, a, Math.min(half - 1.5, 13)));
+      for (const p of round) if (p[2] > -0.5 && p[2] < depth + 0.5 && Math.hypot(p[0], p[1]) > pb.hole - 0.8) return false; // into the module
+      for (const a of [L + cam.barrel, L + cam.barrel + cam.length]) for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        if (add(add(scl(vv, -(s0 + a)), ax, u * half), ay, w * half)[2] < depth + 0.5) return false; // the body clear of the module
       }
       return true;
     };
-    let lo = 0, hi = 120;
-    if (!fits(hi)) s = null;
-    else { for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; } s = hi; }
+    if (fits(-PUPIL)) s = -PUPIL;
+    else if (!fits(160)) s = null;
+    else { let lo = -PUPIL, hi = 160; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; } s = hi; }
     sCache.set(ck, s);
   }
   if (s == null) return null;
-  const F = add(A0, v, -s), C = add(F, v, -PUPIL);
-  return { F, C, v, xc, yc, tilt, s, N, A0 };
+  const F = add(slot.at, fr.v, -s);
+  return { F, C: add(F, fr.v, -PUPIL), v: fr.v, xc: fr.xc, yc: fr.yc, tilt: fr.tilt, s, N, S0: slot.at, A0: slot.at, mode: 'hole', rb: pb.hole, t: fr.t };
+}
+
+// A camera's bore, as each plate's hole: the hull of the bore's sections at the plate's two
+// faces, in the slot's frame (x along the wall's U, y along W, from the slot's centre), turned
+// back by the module's quarter turns. null for a straight opening.
+export function boreHoles(pb, placed, turns = 0) {
+  const { pose, slot } = placed;
+  if (pose.mode !== 'bore') return null;
+  const f = FACES.find((g) => g.name === slot.wall), T = pb.T, depth = 3 * T;
+  const tw = toWall(f, pose.t), t2 = norm([tw[0], tw[1], 0]), n2 = [-t2[1], t2[0], 0];
+  const tn = Math.tan(pose.tilt * D2R), cs = Math.cos(pose.tilt * D2R);
+  const q = ((turns % 4) + 4) % 4, rot = ([x, y]) => { for (let i = 0; i < q; i++) [x, y] = [y, -x]; return [x, y]; };
+  const section = (z) => Array.from({ length: 48 }, (_, i) => {
+    const a = (i / 48) * 2 * Math.PI, off = (depth / 2 - z) * tn; // the axis moves toward t going into the box
+    return rot([t2[0] * (off + (pose.rb / cs) * Math.cos(a)) + n2[0] * pose.rb * Math.sin(a), t2[1] * (off + (pose.rb / cs) * Math.cos(a)) + n2[1] * pose.rb * Math.sin(a)]);
+  });
+  return [0, 1, 2].map((i) => hull2([...section(i * T), ...section((i + 1) * T)]).map(([x, y]) => [+x.toFixed(3), +y.toFixed(3)]));
+}
+
+// The module file for one camera's mount: the Camera module with its opening replaced by the
+// camera's bore (in the module's frame; already at the box's scale), or as it is.
+export function mountModule(pb, modules, placed, turns = 0) {
+  const mod = modules[CAMERA], holes = boreHoles(pb, placed, turns);
+  if (!holes) return mod;
+  const pieces = {};
+  ['face', 'spring', 'outer'].forEach((id, i) => { pieces[id] = { ...mod.pieces[id], features: [{ type: 'polygon', points: holes[i], scale: false }] }; });
+  return { ...mod, pieces };
 }
 
 // What one camera adds at each point: the 6 numbers of JᵀJ (pixels²/mm²), or null where it doesn't see.
@@ -144,7 +206,7 @@ export function viewInfo(pb, pose, cam, lens) {
   const S = sensorOf(cam), rc = lens.imageCircle / 2;
   const pe = Math.max(cam.pixel, lens.minPixel ?? 0) / 1000; // the finer of pixel and lens, mm
   const out = new Array(pb.pts.length);
-  const { C, v, xc, yc, N, A0 } = pose, d0 = 3 * pb.T, a = pb.hole;
+  const { C, v, xc, yc, N, A0 } = pose, d0 = 3 * pb.T, a = pb.hole, bore = pose.mode === 'bore';
   const cz = dot(add(C, A0, -1), N); // pupil's height over the inner face (> 0: outside)
   for (let i = 0; i < pb.pts.length; i++) {
     const X = pb.pts[i].p, d = add(X, C, -1), z = dot(d, v);
@@ -155,7 +217,9 @@ export function viewInfo(pb, pose, cam, lens) {
     // through the opening: at the outer face (height d0) and the inner face (0)
     const dz = dot(d, N); // < 0: toward the box
     let blocked = false;
-    for (const hz of [d0, 0]) {
+    if (bore) { // within the bore where the ray leaves it, at the inner face
+      if (cz > 1e-6) { const tt = -cz / dz, q = add(add(C, d, tt), C, -1); if (Math.hypot(...add(q, v, -dot(q, v))) > pose.rb) blocked = true; }
+    } else for (const hz of [d0, 0]) {
       if (cz <= hz) continue; // the pupil is already below this plane (lens inside the module)
       const tt = (hz - cz) / dz, q = add(add(C, d, tt), A0, -1), rr = add(q, N, -dot(q, N));
       if (Math.hypot(...rr) > a) { blocked = true; break; }
@@ -307,54 +371,98 @@ export const floorCameras = (box) => Object.entries(box.walls?.bottom || {}).fil
 // camera in turn (greedy), then small changes, from three starts. Two cameras closer than CLEAR
 // cost CAP each (reported in clashes) rather than ruling the layout out, since the slots are
 // yours. Returns { camera, cams, clashes: [[i, j]], ...scoreViews detail } or null.
-export function planSlots(pb, catalogue, cam, slots, { seed = 1, iterations = 300, restarts = 2 } = {}) {
+export function planSlots(pb, catalogue, cam, slots, { seed = 1, iterations = 300, restarts = 2, symmetric = true } = {}) {
   const lenses = lensesFor(catalogue, cam);
   if (!lenses.length || !slots.length) return null;
   const rand = rng(seed), aims = aimGrid(pb, 4), span = Math.max(pb.half[0], pb.half[2]);
   const clashes = (cs) => { const out = []; cs.forEach((a, i) => cs.forEach((b, j) => { if (j > i && clash(a, b)) out.push([i, j]); })); return out; };
   const scoreOf = (cs) => scoreViews(pb, cs.map((c) => c.view)) + pb.cap * clashes(cs).length;
-  // a camera that fits nowhere else looks straight out of its wall
+  // Cameras the box's symmetries map onto each other are one group, mounted the same way: one
+  // lens, one tilt, aims mapped by the symmetry. The group's first camera stands for it.
+  const groups = symmetric ? slotGroups(pb, slots) : slots.map((_, i) => ({ rep: i, members: [{ i, g: ID }], stab: [ID] }));
+  const repAim = (gr, a) => { const m = gr.stab.map((h) => h(a)); return clampAim(pb, [0, 1, 2].map((k) => m.reduce((t, q) => t + q[k], 0) / m.length)); };
+  // a group's cameras from its lens and aim, or null if any doesn't fit
+  const expand = (gr, lens, aim) => {
+    const a = repAim(gr, aim), out = [];
+    for (const { i, g } of gr.members) { const c = place(pb, catalogue, cam, slots[i], lens, g(a)); if (!c) return null; out.push([i, c]); }
+    return out;
+  };
   const straight = (slot) => add(slot.at, FACES.find((f) => f.name === slot.wall).N, -Math.min(...pb.half));
-  const firstFit = (slot, lens) => place(pb, catalogue, cam, slot, lens, straight(slot));
-  const best = (cs, slot, i) => {
+  // a camera that fits nowhere else looks straight out of its wall
+  const fallback = (gr) => { for (const lens of lenses) { const e = expand(gr, lens, straight(slots[gr.rep])); if (e) return { lens, aim: straight(slots[gr.rep]), e }; } return null; };
+  const camsOf = (st) => { const cs = []; st.forEach((x) => x && x.e.forEach(([i, c]) => { cs[i] = c; })); return cs; };
+  const scoreSt = (st) => scoreOf(camsOf(st).filter(Boolean));
+  const best = (st, gi) => {
     let b = null, bs = Infinity;
     for (const lens of lenses) for (const aim of aims) {
-      const c = place(pb, catalogue, cam, slot, lens, aim);
-      if (!c) continue;
-      const next = cs.slice(); next[i] = c;
-      const sc = scoreOf(next.filter(Boolean));
-      if (sc < bs) { bs = sc; b = c; }
+      const e = expand(groups[gi], lens, aim);
+      if (!e) continue;
+      const next = st.slice(); next[gi] = { lens, aim, e };
+      const sc = scoreSt(next);
+      if (sc < bs) { bs = sc; b = next[gi]; }
     }
-    return b ?? firstFit(slot, lenses[0]);
+    return b ?? fallback(groups[gi]);
   };
-  const local = (cs) => {
-    let cur = scoreOf(cs);
+  const local = (st) => {
+    let cur = scoreSt(st);
     for (let it = 0; it < iterations; it++) {
-      const i = Math.floor(rand() * cs.length), c = cs[i], r = rand();
-      let lens = c.lens, aim = c.aim;
+      const gi = Math.floor(rand() * st.length), x = st[gi], r = rand();
+      let lens = x.lens, aim = x.aim;
       if (r < 0.6) { const j = 0.35 * span * (1 - it / iterations) + 5; aim = clampAim(pb, [aim[0] + (rand() * 2 - 1) * j, aim[1] + (rand() * 2 - 1) * j * 0.5, aim[2] + (rand() * 2 - 1) * j]); }
       else if (r < 0.8) lens = lenses[Math.floor(rand() * lenses.length)];
       else aim = aims[Math.floor(rand() * aims.length)];
-      const d = place(pb, catalogue, cam, c.slot, lens, aim);
-      if (!d) continue;
-      const next = cs.slice(); next[i] = d;
-      const sc = scoreOf(next);
-      if (sc < cur) { cs = next; cur = sc; }
+      const e = expand(groups[gi], lens, aim);
+      if (!e) continue;
+      const next = st.slice(); next[gi] = { lens, aim, e };
+      const sc = scoreSt(next);
+      if (sc < cur) { st = next; cur = sc; }
     }
-    return cs;
+    return st;
   };
   let top = null, ts = Infinity;
   for (let r = 0; r <= restarts; r++) {
-    let cs = [];
-    if (r === 0) slots.forEach((slot, i) => { cs[i] = best(cs, slot, i); });
-    else cs = slots.map((slot) => place(pb, catalogue, cam, slot, lenses[Math.floor(rand() * lenses.length)], aims[Math.floor(rand() * aims.length)]) ?? firstFit(slot, lenses[0]));
-    if (cs.some((c) => !c)) continue;
-    cs = local(cs);
-    const sc = scoreOf(cs);
-    if (sc < ts) { ts = sc; top = cs; }
+    let st = [];
+    if (r === 0) groups.forEach((_, gi) => { st[gi] = best(st, gi); });
+    else st = groups.map((gr) => { const lens = lenses[Math.floor(rand() * lenses.length)], aim = aims[Math.floor(rand() * aims.length)], e = expand(gr, lens, aim); return e ? { lens, aim, e } : fallback(gr); });
+    if (st.some((x) => !x)) continue;
+    st = local(st);
+    const sc = scoreSt(st);
+    if (sc < ts) { ts = sc; top = st; }
   }
   if (!top) return null;
-  return { camera: cam, cams: top, clashes: clashes(top), ...scoreViews(pb, top.map((c) => c.view), true) };
+  const cams = camsOf(top);
+  return { camera: cam, cams, groups: groups.map((gr) => gr.members.map((m) => m.i)), clashes: clashes(cams), ...scoreViews(pb, cams.map((c) => c.view), true) };
+}
+
+// The box's symmetries (mirrors across its middle, and turns and diagonal mirrors when it is
+// square) that map the given camera slots onto themselves, and the groups of slots they map
+// onto each other: [{ rep, members: [{ i, g }] (g takes rep's frame to i's), stab (those that
+// keep rep where it is) }]. Points are in the box frame, y up.
+const ID = (p) => p;
+// The same, as lists of indexes into slots.
+export const symmetryGroups = (pb, slots) => slotGroups(pb, slots).map((g) => g.members.map((m) => m.i));
+function slotGroups(pb, slots) {
+  const sq = Math.abs(pb.half[0] - pb.half[2]) < 0.5;
+  const maps = [[1, 0, 0, 1], [-1, 0, 0, 1], [1, 0, 0, -1], [-1, 0, 0, -1]];
+  if (sq) maps.push([0, 1, 1, 0], [0, -1, 1, 0], [0, 1, -1, 0], [0, -1, -1, 0]);
+  const fn = ([a, b, c, d]) => (p) => [a * p[0] + b * p[2], p[1], c * p[0] + d * p[2]];
+  const find = (q) => slots.findIndex((s) => Math.hypot(s.at[0] - q[0], s.at[1] - q[1], s.at[2] - q[2]) < 1);
+  // those that keep the set of camera slots
+  const syms = maps.map((m) => { const g = fn(m), perm = slots.map((s) => find(g(s.at))); return { g, perm }; }).filter((x) => x.perm.every((j) => j >= 0));
+  const seen = new Set(), groups = [];
+  slots.forEach((_, i) => {
+    if (seen.has(i)) return;
+    const members = [], stab = [];
+    for (const { g, perm } of syms) {
+      const j = perm[i];
+      if (j === i) stab.push(g);
+      if (!members.some((m) => m.i === j)) members.push({ i: j, g });
+      seen.add(j);
+    }
+    members.sort((a, b) => (a.i === i ? -1 : b.i === i ? 1 : a.i - b.i));
+    groups.push({ rep: i, members, stab });
+  });
+  return groups;
 }
 
 // Every camera model's best (fastest to slowest model), and the best of them.
@@ -407,13 +515,16 @@ export function placedCameras(pb, catalogue, entry) {
 // side away from the wall, so the camera never leans over it).
 function cradleSection(pb, catalogue, placed) {
   const { pose, cam, lens } = placed;
-  const { F, v, yc, N, A0 } = pose;
+  const { F, v, yc, N } = pose, A0 = pose.S0;
   const half = catalogue.case.width / 2, aCF = lens.length + cam.barrel, aCB = aCF + cam.length;
   // the web keeps 1 mm off the lens; under a lens wider than the camera the plate is thicker, to meet it
   const o0 = half + CRADLE.stand, oi = Math.max(o0, lens.diameter / 2 + 1), o1 = Math.max(o0 + CRADLE.plate, oi + 2), depth = 3 * pb.T;
   const t = norm(add(yc, N, -dot(yc, N)));
-  const ww = Math.min(CRADLE.web, 0.6 * pb.disc), rMax = Math.sqrt(pb.disc ** 2 - (ww / 2) ** 2) - 0.3, rMin = pb.hole + 0.5;
-  const land = [rMin, rMax].flatMap((r) => [depth - 1, depth].map((hz) => { const d = add(add(add(A0, N, hz), t, r), F, -1); return [-dot(d, v), dot(d, yc)]; }));
+  // past the opening on that side, at the outer face: the bore's far edge there, or the hole's
+  const ww = Math.min(CRADLE.web, 0.6 * pb.disc), rMax = Math.sqrt(pb.disc ** 2 - (ww / 2) ** 2) - 0.3;
+  const rMin = (pose.mode === 'bore' ? pose.rb / Math.cos(pose.tilt * D2R) - (depth / 2) * Math.tan(pose.tilt * D2R) : pb.hole) + 0.5;
+  // the foot sinks 2.5 mm into the module it is printed with (thick enough to round, untilted)
+  const land = [rMin, rMax].flatMap((r) => [depth - 2.5, depth].map((hz) => { const d = add(add(add(A0, N, hz), t, r), F, -1); return [-dot(d, v), dot(d, yc)]; }));
   const plate = [[aCF, o0], [aCB, o0], [aCB, o1], [aCF, o1]];
   // a foot on the disc, up to the lens's radius (on 3 mm sheet the disc is narrower than the
   // lens), and an arm from it to the plate, clear of the lens
@@ -505,7 +616,7 @@ export function mountSolids({ template, fasteners, modules, box, catalogue }, wa
   if (!placed) return null;
   const mod = modules[CAMERA], s = placed.slot;
   const k = (G.moduleTurn(mod, wall, s.x, s.y) + G.slotTurnOf(box, wall, key) / 90) % 4;
-  const solids = G.moduleParts(template, mod, pb.ctx).map((p) => ({ name: p.name, loops: [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))], depth: pb.T, translation: [0, 0, p.z], rotation: [0, 0, 0, 1] }));
+  const solids = G.moduleParts(template, mountModule(pb, modules, placed, k), pb.ctx).map((p) => ({ name: p.name, loops: [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))], depth: pb.T, translation: [0, 0, p.z], rotation: [0, 0, 0, 1] }));
   for (const p of cradleParts(pb, catalogue, placed, k).filter((q) => q.printed)) solids.push({ ...p, translation: [p.translation[0], p.translation[1], p.translation[2] - s.h] });
   return { solids, placed };
 }

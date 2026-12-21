@@ -167,14 +167,21 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
       // and then as much more as the box file turns that slot (G.slotTurnOf)
       const k = (G.moduleTurn(modFiles[type], f.name, s.x, s.y) + G.slotTurnOf(box, f.name, s.key) / 90) % 4;
       counts[type] = (counts[type] || 0) + 1;
+      // a camera's module, bored along its camera's axis (lib/cameras.js), is its own
+      const cat = camerasAt.get(`${f.name}|${s.key}`);
+      const bored = cat && cat.c.pose.mode === 'bore';
+      const parts = bored
+        ? G.moduleParts(template, CAM.mountModule(cat.pb, modFiles, cat.c, k), ctx).map((p) => ({ ...p, name: NAME_BY_LAYER[p.layer] || p.name, loops: loopsOf(p.outline, p.holes) }))
+        : modules[type];
+      const meshKey = bored ? `${type}|${f.name}|${s.key}` : type;
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
         mech: { kind: 'lock', angle: template.lock.insertAngle }, // see mechanisms.js
         ...(k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}),
         children: [
-          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
+          ...parts.map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${meshKey}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
-          ...cameraNodes(camerasAt.get(`${f.name}|${s.key}`), catalogue, k),
+          ...cameraNodes(cat, catalogue, k),
         ],
       });
     }

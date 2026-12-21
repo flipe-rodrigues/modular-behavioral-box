@@ -16,6 +16,8 @@ import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { SectionCaps } from './section-caps.js';
 import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
 import { camerasPanel } from './cameras-panel.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RODENTS, loadRodent } from './lib/rodent.js';
 
 const DATA = 'data/v3/';
 const STORE = 'mbb-editor-box-v3';
@@ -420,6 +422,9 @@ controls.zoomToCursor = true; // scroll toward what is under the pointer (small 
 controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);
+// an animal to scale on the floor: outside `world`, so picking ignores it; the cameras' views show it
+const animal = { group: new THREE.Group(), kind: null, made: {}, loader: new GLTFLoader() };
+scene.add(animal.group);
 // the Cameras panel, on the right (cameras-panel.js); its views leave out the section's caps
 const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed(), scene, hideForViews: () => caps.caps });
 
@@ -450,6 +455,7 @@ function build(refit) {
   if (state.flat) setFlat(true, view.root);
   if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
   cams.draw(world);
+  placeAnimal();
   updateSection();
   cams.views();
   if (refit) fit();
@@ -461,6 +467,32 @@ function usedIds() {
   ids.delete(G.PLAIN);
   return [...ids];
 }
+// The animal in the middle of the floor's inner face, nose toward +x.
+function placeAnimal() {
+  const a = animal.kind && animal.made[animal.kind];
+  animal.group.clear();
+  if (!a || !state.model?.half) return;
+  a.position.set(0, 0, 0);
+  a.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(a);
+  a.position.set(-(b.min.x + b.max.x) / 2, -state.model.half[1], -(b.min.z + b.max.z) / 2);
+  animal.group.add(a);
+}
+async function showAnimal(kind) {
+  animal.kind = kind;
+  document.querySelectorAll('[data-animal]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.animal === kind)));
+  const cr = $('#animalCredit');
+  cr.hidden = !kind;
+  if (kind) {
+    const c = RODENTS[kind].credit;
+    cr.innerHTML = `${c.what}: <a href="${c.href}" target="_blank" rel="noopener">${c.title}</a> by ${c.by}, <a href="${c.licenseHref}" target="_blank" rel="noopener">${c.license}</a>, ${c.changed}`;
+    animal.made[kind] ||= await loadRodent(kind, animal.loader);
+    if (animal.kind !== kind) return; // another click has taken over
+  }
+  placeAnimal();
+  cams.views();
+}
+document.querySelectorAll('[data-animal]').forEach((b) => b.addEventListener('click', () => showAnimal(animal.kind === b.dataset.animal ? null : b.dataset.animal)));
 function applyLids() {
   world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; });
   $('#lidControl').hidden = !view.mech.some((m) => m.mech.kind === 'lid') || state.hideLids;

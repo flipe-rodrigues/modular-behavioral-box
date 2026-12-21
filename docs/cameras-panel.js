@@ -142,6 +142,13 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       }
       table.append(body);
     }
+    // cameras the box's symmetry maps onto each other, mounted the same way
+    const twin = new Map();
+    for (const g of C.symmetryGroups(pbNow, placed.map((c) => c.slot))) g.slice(1).forEach((j) => twin.set(j, g[0]));
+    const mountText = (c) => c.pose.mode === 'bore'
+      ? `Its lens reaches ${fmt(-c.pose.s, 0)} mm into the box, through a bore along its axis printed in the module.`
+      : c.pose.s < 0 ? `Its lens reaches ${fmt(-c.pose.s, 0)} mm into the box, through the module's opening.`
+      : `Its lens is ${fmt(c.pose.s, 0)} mm out of the box, too wide to tilt through the module's opening.`;
     $('#camList').replaceChildren(...placed.map((c, i) => {
       const fo = C.focusOf(pbNow, c, c.cam), S = C.sensorOf(c.cam);
       const stl = el('button', { type: 'button', className: 'small-btn', textContent: 'STL', title: 'Download this camera\'s mount to print (PETG): the module and its cradle, face down, in mm' });
@@ -154,7 +161,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       return el('li', { className: 'cam-card' },
         el('div', { className: 'cam-head' }, dot, el('strong', { textContent: `${i + 1}. ${WALL_NAME[c.slot.wall]} ${c.slot.key}` }), stl),
         canvas,
-        el('p', { className: 'cam-text', textContent: `${c.lens.name}, ${c.lens.f} mm. Tilted ${Math.round(c.pose.tilt)}° from straight in. Focus at ${Math.round(fo?.focus ?? 0)} mm; f/${fmt(fo?.fNumber, 1)} keeps ${Math.round(fo?.near ?? 0)}–${Math.round(fo?.far ?? 0)} mm sharp${fo && fo.fNumber > 16 ? ' (past f/16: focus on the floor)' : ''}.` }));
+        el('p', { className: 'cam-text', textContent: `${twin.has(i) ? `Mounted as camera ${twin.get(i) + 1}, by the box's symmetry. ` : ''}${c.lens.name}, ${c.lens.f} mm. Tilted ${Math.round(c.pose.tilt)}° from straight in. ${mountText(c)} Focus at ${Math.round(fo?.focus ?? 0)} mm; f/${fmt(fo?.fNumber, 1)} keeps ${Math.round(fo?.near ?? 0)}–${Math.round(fo?.far ?? 0)} mm sharp${fo && fo.fNumber > 16 ? ' (past f/16: focus on the floor)' : ''}.` }));
     }));
     views();
   }

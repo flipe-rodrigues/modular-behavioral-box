@@ -9,7 +9,10 @@ export const RODENTS = {
     name: 'Rat', body: 220, tail: 190, // adult Long-Evans, about 350 g
     fur: '#b9aa9a', ear: 0.055, eye: 0.012, girth: 0.19, note: 'adult Long-Evans rat, about 350 g: 22 cm head and body',
     model: 'models/animals/rat-long-evans.glb',
-    credit: { what: 'Rat', title: 'Lab Rat', by: 'victorberdugo1', href: 'https://sketchfab.com/3d-models/lab-rat-9f1e720a87ac40e7bda7096d760cced7', license: 'CC BY 4.0', licenseHref: 'https://creativecommons.org/licenses/by/4.0/', changed: 'Long-Evans coat added' },
+    // its tail, straight out behind in the model, is curled round its rump and along its left
+    // side (curlTail) so that it fits a 5-slot box: it starts at x = -112 mm
+    curl: { base: -112, radius: 26, lead: 14 },
+    credit: { what: 'Rat', title: 'Lab Rat', by: 'victorberdugo1', href: 'https://sketchfab.com/3d-models/lab-rat-9f1e720a87ac40e7bda7096d760cced7', license: 'CC BY 4.0', licenseHref: 'https://creativecommons.org/licenses/by/4.0/', changed: 'Long-Evans coat added, tail curled' },
   },
   mouse: {
     name: 'Mouse', body: 90, tail: 85, // adult C57BL/6, about 25 g
@@ -28,6 +31,8 @@ export async function loadRodent(kind, loader) {
     rodent.name = sp.name;
     rodent.add(gltf.scene);
     rodent.updateMatrixWorld(true);
+    if (sp.curl) gltf.scene.traverse((o) => { if (o.isMesh) curlTail(o.geometry, sp.curl); });
+    rodent.updateMatrixWorld(true);
     gltf.scene.position.y -= new THREE.Box3().setFromObject(rodent).min.y;
     rodent.userData = { kind, note: sp.note, credit: sp.credit };
     return rodent;
@@ -37,6 +42,64 @@ export async function loadRodent(kind, loader) {
   }
 }
 const PINK = '#d8a19c';
+
+// Curls a tail that runs straight out behind (toward -x from x = base) round the rump and
+// forward along the animal's side, in the ground's plane: its centre line keeps its length and
+// its height, its section keeps its shape. The line leaves the base straight for lead mm, turns
+// half round on a circle of the given radius, and runs forward. Changes the geometry in place.
+export function curlTail(geo, { base, radius, lead }) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  if (!pos) return;
+  // the tail's centre line: the middle of its section, every 3 mm along x
+  const STEP = 3, bins = new Map();
+  let xmin = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    if (x >= base) continue;
+    xmin = Math.min(xmin, x);
+    const b = Math.floor((base - x) / STEP), m = bins.get(b) ?? { lo: Infinity, hi: -Infinity };
+    m.lo = Math.min(m.lo, pos.getZ(i)); m.hi = Math.max(m.hi, pos.getZ(i));
+    bins.set(b, m);
+  }
+  if (!isFinite(xmin)) return;
+  const nb = Math.floor((base - xmin) / STEP) + 1, zc = [];
+  for (let b = 0; b < nb; b++) { const m = bins.get(b); zc.push(m ? (m.lo + m.hi) / 2 : zc[b - 1] ?? 0); }
+  const smooth = zc.map((_, b) => { let t = 0, n = 0; for (let k = b - 2; k <= b + 2; k++) if (zc[k] != null) { t += zc[k]; n++; } return t / n; });
+  const zAt = (x) => { const f = (base - x) / STEP, b = Math.min(nb - 1, Math.max(0, Math.floor(f))), c = Math.min(nb - 1, b + 1), t = f - b; return smooth[b] * (1 - t) + smooth[c] * t; };
+  const z0 = smooth[0];
+  // length along the centre line, from the base: u(x)
+  const uAt = [0];
+  for (let b = 1; b < nb; b++) uAt.push(uAt[b - 1] + Math.hypot(STEP, smooth[b] - smooth[b - 1]));
+  const lenAt = (x) => { const f = (base - x) / STEP, b = Math.min(nb - 2, Math.max(0, Math.floor(f))); return uAt[b] + (f - b) * (uAt[b + 1] - uAt[b]); };
+  // the curled line: heading from -x (angle π) turning toward -z, then forward (+x)
+  const D = 0.5, total = uAt[nb - 1] + STEP, path = [];
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), RAMP = 12;
+  let x = base, z = z0, turn = 0, downAt = null;
+  for (let u = 0; u <= total + D; u += D) {
+    path.push([x, z, turn]);
+    let k = ease((u - lead) / RAMP) / radius;
+    if (downAt == null && turn >= Math.PI - RAMP / 2 / radius) downAt = u;
+    if (downAt != null) k *= 1 - ease((u - downAt) / RAMP);
+    turn += k * D;
+    x += Math.cos(Math.PI + turn) * D; z += Math.sin(Math.PI + turn) * D;
+  }
+  const at = (u) => { const f = Math.min(path.length - 1.001, Math.max(0, u / D)), i = Math.floor(f), t = f - i, a = path[i], b = path[i + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+  for (let i = 0; i < pos.count; i++) {
+    const x0 = pos.getX(i);
+    if (x0 >= base) continue;
+    const u = lenAt(x0), [cx, cz, phi] = at(u);
+    // the offset across the line (at the base, from the line's start: no seam with the rump)
+    const w = 1 - ease(u / lead), d = pos.getZ(i) - zAt(x0) + w * (zAt(x0) - z0);
+    const c = Math.cos(phi), s = Math.sin(phi);
+    pos.setX(i, cx - d * s);
+    pos.setZ(i, cz + d * c);
+    if (nor) { const nx = nor.getX(i), nz = nor.getZ(i); nor.setX(i, nx * c - nz * s); nor.setZ(i, nx * s + nz * c); }
+  }
+  pos.needsUpdate = true;
+  if (nor) nor.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
 
 // The stand-in: a rodent of head-and-body length 1 is built, then scaled to its size.
 export function makeRodent(kind) {
