@@ -100,8 +100,9 @@ if (best.mirror) throw new Error('the walls only interlock mirrored: the templat
 const scene = new Scene({ ...ACRYLIC,
   back: { name: 'acrylic (module back plates)', baseColorFactor: [0.75, 0.77, 0.8, 1], metallicFactor: 0, roughnessFactor: 0.5 },
   opal: { name: 'acrylic opal (poke lens)', baseColorFactor: [0.95, 0.95, 0.93, 0.8], metallicFactor: 0, roughnessFactor: 0.3, alphaMode: 'BLEND', doubleSided: true },
-  printed: { name: 'printed (lid hinges and latch)', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 },
+  printed: { name: 'printed (lid hinges and latches)', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 },
   nylon: { name: 'nylon (wall joint screws and nuts)', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 }, // as the printed parts
+  score: { name: 'scored line (frosted acrylic)', baseColorFactor: [0.97, 0.97, 0.96, 0.85], metallicFactor: 0, roughnessFactor: 0.95, alphaMode: 'BLEND' },
   metal: { name: 'steel', baseColorFactor: [0.64, 0.67, 0.7, 1], metallicFactor: 0.85, roughnessFactor: 0.32 },
   spring: { name: 'spring steel', baseColorFactor: [0.72, 0.57, 0.35, 1], metallicFactor: 0.8, roughnessFactor: 0.35 },
 });

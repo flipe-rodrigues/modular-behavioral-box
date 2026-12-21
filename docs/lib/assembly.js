@@ -34,6 +34,8 @@ function quaternionOf([[a, b, c], [d, e, f], [g, h, i]]) {
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 const inFrame = (f, [x, y, z]) => [0, 1, 2].map((k) => f.U[k] * x + f.W[k] * y + f.N[k] * z); // a wall's local point in the box
 
+// A piece's scores, as thin bands on its outer face (children of the piece's node, so they move with it).
+export const scoreNodes = (name, p, T) => (p.scores || []).map((P, i) => ({ name: `${name} score${i ? ` ${i + 1}` : ''}`, translation: [0, 0, T - 0.08], mesh: { key: `score|${name}|${i}`, id: `${name} score ${i + 1}`, name: `${name} score`, material: 'score', loops: G.scoreBand(P), depth: 0.1 } }));
 const NAME_BY_LAYER = { inner: 'inner layer', middle: 'middle layer', outer: 'outer layer' };
 const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h) => G.toPolygon(h, 0.02))];
 
@@ -41,7 +43,7 @@ const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h
 // { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots, lids }.
 // Walls listed in box.noLid (the floor if the box file has none) are one piece per layer, with their inner modules in the wall itself.
 // Every other wall has a lid, hinged on the edge box.hinges names for it (G.defaultHinge if none),
-// with its hinges and latch (G.lidHardware) on the wall and the lid.
+// with its hinges and two latches (G.lidHardware) on the wall and the lid.
 export function boxModel({ template, fasteners, modules: modFiles, box }) {
   const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
   if (problems.length) return { problems };
@@ -98,7 +100,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     if (!w.lid) continue;
     const found = lidChecks.get(`${w.cols}x${w.rows}|${w.hinge}|${ctx.thickness}`) ?? G.checkLid(template, ctx, w.cols, w.rows, w.hinge);
     lidChecks.set(`${w.cols}x${w.rows}|${w.hinge}|${ctx.thickness}`, found);
-    if (found.length) problems.push(`${FACES[fi].name} wall's lid: ${found[0]}${w.cols === 3 && w.rows === 3 ? '. A wall 3 slots each way has no room for the hinges and latch: make it without a lid' : '. Hinge it on an edge at least 4 slots long, or make the wall without a lid'}`);
+    if (found.length) problems.push(`${FACES[fi].name} wall's lid: ${found[0]}${w.cols === 3 && w.rows === 3 ? '. A wall 3 slots each way has no room for the hinges and latches: make it without a lid' : '. Hinge it on an edge at least 4 slots long, or make the wall without a lid'}`);
   }
   if (problems.length) return { problems };
 
@@ -156,7 +158,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
         // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
         ...(() => { const k = G.moduleTurn(modFiles[type], f.name, s.x, s.y); return k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}; })(),
         children: [
-          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T } })),
+          ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
         ],
       });

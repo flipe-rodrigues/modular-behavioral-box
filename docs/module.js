@@ -11,7 +11,7 @@ import { addOrientation } from './orient.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as G from './lib/geometry.js';
 import { toThree, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
-import { componentNodes } from './lib/assembly.js';
+import { componentNodes, scoreNodes } from './lib/assembly.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { readMine, writeMine, onMineChange } from './mymodules.js';
 
@@ -595,7 +595,7 @@ function build3d() {
     name: 'module preview',
     children: [{ name: 'wall-0', children: [{ name: `${id} module-1`, children: parts.map((p) => {
       const loops = [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))];
-      return { name: `${id} module ${p.name}`, translation: [0, 0, p.z], mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: G.lookOf(p), loops, depth: T } };
+      return { name: `${id} module ${p.name}`, translation: [0, 0, p.z], mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: G.lookOf(p), loops, depth: T }, children: scoreNodes(`${id} module ${p.name}`, { scores: (p.scores || []) }, T).map((n) => ({ ...n, mesh: { ...n.mesh, key: `${n.mesh.key}|${hash(JSON.stringify(n.mesh.loops))}` } })) };
     }).concat(componentNodes(id, G.moduleComponents(mod, ctx()))) }] }],
   };
   world.clear();

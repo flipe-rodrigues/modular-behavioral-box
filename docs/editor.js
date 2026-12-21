@@ -125,7 +125,7 @@ function setVents(face, on) {
   changed();
 }
 
-// The edge a wall's lid is hinged on (the latch is on the opposite one).
+// The edge a wall's lid is hinged on (the two latches are on the opposite one).
 const hingeOf = (face) => { const { cols, rows } = G.wallGrid(face, state.box.size); return state.box.hinges[face] ?? G.defaultHinge(face, cols, rows); };
 function setHinge(face, edge) {
   state.box.hinges[face] = edge;
@@ -181,7 +181,7 @@ function initSidebar() {
   $('#lidOn').addEventListener('change', (e) => setLid(FACES[state.face].name, e.target.checked));
   $('#ventsOn').addEventListener('change', (e) => setVents(FACES[state.face].name, e.target.checked));
   $('#hingeT').append(...['left', 'top', 'right', 'bottom'].map((edge) => {
-    const b = el('button', { type: 'button', textContent: edge[0].toUpperCase() + edge.slice(1), title: `Hinge the lid on its ${edge} edge (seen from outside); the latch goes on the opposite edge` });
+    const b = el('button', { type: 'button', textContent: edge[0].toUpperCase() + edge.slice(1), title: `Hinge the lid on its ${edge} edge (seen from outside); the two latches go on the opposite edge. The lid has the same screw holes on every edge` });
     b.dataset.edge = edge;
     b.addEventListener('click', () => setHinge(FACES[state.face].name, edge));
     return b;
@@ -241,7 +241,7 @@ function renderWallNote() {
   const face = FACES[state.face].name, hasLid = !state.box.noLid.includes(face), M = state.model, wantVents = state.box.vents.includes(face);
   const vents = M && !M.problems.length ? M.wallFor(state.face).vents.length : 0;
   $('#wallNote').textContent = (hasLid
-    ? `Seen from outside. The dashed area is the lid, hinged on its ${hingeOf(face)} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
+    ? `Seen from outside. The dashed area is the lid, hinged on its ${hingeOf(face)} edge (solid line) with printed hinges, and latched by two latches on the opposite edge: pull both pegs toward the lid's middle and lift. The lid itself has the same screw holes on every edge, so it fits whichever edge you hinge.`
     : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.')
     + (wantVents && M && !M.problems.length && !vents ? ' Vents: none fit in this wall.' : '')
     + (vents ? ` Built in: ${vents} vents at the slot junctions and along the edges, where they fit (not on the lid's edges): slots in the inner layer, a black plug with slots glued into the outer layer turned 45° (off the inner ones), and the pocket it leaves in the middle layer joining them.` : '');

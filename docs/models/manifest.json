@@ -12,6 +12,12 @@
       "roughness": 0.6
     },
     {
+      "match": "score",
+      "color": "#f7f7f4",
+      "opacity": 0.85,
+      "roughness": 0.95
+    },
+    {
       "match": "lens|opal",
       "color": "#f4f3ee",
       "opacity": 0.8,
@@ -60,7 +66,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle|vent plug",
+      "match": "middle|vent plug|slug",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -298,7 +304,7 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
@@ -325,7 +331,7 @@
           "id": "wall",
           "label": "Wall with modules",
           "group": "Walls",
-          "description": "One wall with its modules. The middle 3 × 3 slots are a lid, hinged on its left edge with two 3D-printed friction hinges and held shut on the right by a printed spring latch (orange). Its inner layer is smaller than the others, so it rests on the wall's inner layer when pushed from inside.",
+          "description": "One wall with its modules. The middle 3 × 3 slots are a lid, hinged on its left edge with two 3D-printed friction hinges and held shut on the right by two printed spring latches (orange), all screwed on with nylon screws. The lid has the same screw holes on all four edges, so it fits whichever edge is hinged. Its inner layer is smaller than the others, so it rests on the wall's inner layer when pushed from inside.",
           "filter": "/ wall-1 /",
           "view": "front"
         },
@@ -341,7 +347,7 @@
           "id": "lid",
           "label": "Lid",
           "group": "Walls",
-          "description": "The hinged 3 × 3 lid of a wall, with its modules, its half of each hinge, and the latch: a spring-loaded bolt in a housing, pulled toward the lid's middle to open.",
+          "description": "The hinged 3 × 3 lid of a wall, with its modules, its half of each hinge, and the two latches: each a spring-loaded bolt in a housing, pulled toward the lid's middle to open. Every edge has the same two pairs of screw holes, so the lid is symmetric: the hinges and latches use two edges' holes, and the other two edges' stay free.",
           "filter": "/ wall-1 / lid",
           "view": "front"
         },
@@ -380,7 +386,7 @@
           "id": "landmark",
           "label": "Landmark",
           "group": "Modules",
-          "description": "A visual landmark, from v1: the cover with a 10 × 37.5 mm slot in its white face disc, upright when locked, so the black spring plate shows as a bar. The spring plate has no key socket (no light comes through the slot) and its four glue holes sit off the slot's line; the hex key turns it by the clear X's socket.",
+          "description": "A visual landmark, from v1: the cover with the 10 × 37.5 mm slot in its white face disc, upright when locked, filled flush by a black slug, so the animal sees a black bar. From outside, the slot is scored small on the clear X's hub, over the slot and turned with it: it marks the module as a landmark and shows which way the bar stands. Otherwise it is the cover: same spring plate, same X, turned by hand or by the hex key.",
           "filter": "/ landmark module-1 /",
           "view": "inside"
         },

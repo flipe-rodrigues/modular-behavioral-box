@@ -19,6 +19,7 @@ export const MATERIALS = {
   opal: physical('#f4f3ee', { roughness: 0.3, transparent: true, opacity: 0.8 }), // the poke's lens
   printed: physical('#d9822b', { roughness: 0.6, clearcoat: 0 }), // the lid's printed hinges and latch
   nylon: physical('#d9822b', { roughness: 0.6, clearcoat: 0 }), // the wall joints' screws and nuts: coloured as the printed hinges and latch
+  score: physical('#f7f7f4', { roughness: 0.95, clearcoat: 0, transparent: true, opacity: 0.85 }), // a line scored on clear acrylic: frosted
   metal: physical('#a3aab2', { roughness: 0.32, metalness: 0.85, clearcoat: 0 }),
   spring: physical('#b8925a', { roughness: 0.35, metalness: 0.8, clearcoat: 0 }),
 };

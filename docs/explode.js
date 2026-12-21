@@ -43,8 +43,12 @@ export function prepareExplode(root, parts) {
   const size = box.getSize(new THREE.Vector3());
   const radius = size.length() / 2;
   const centreOf = (o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  // a part inside another part (a score on a piece) moves with it, not on its own
+  const partSet = new Set(parts);
+  const within = (obj) => { for (let o = obj.parent; o && o !== root; o = o.parent) if (partSet.has(o)) return true; return false; };
   const info = parts.map((obj) => {
     obj.userData.basePosition = obj.position.clone();
+    if (within(obj)) { obj.userData.toLocal = new THREE.Matrix3(); return { part: obj, c: new THREE.Vector3(), carried: true }; }
     obj.userData.toLocal = new THREE.Matrix3().setFromMatrix4(obj.parent.matrixWorld).invert();
     const wall = ancestor(obj, WALL_NODE);
     const c = centreOf(obj);
@@ -54,7 +58,7 @@ export function prepareExplode(root, parts) {
     const rigid = ancestor(obj, RIGID);
     return { part: obj, c, wall, n, p: c.dot(n), groups, rigid, at: rigid && new THREE.Vector3().setFromMatrixPosition(rigid.matrixWorld).dot(n) };
   });
-  const walled = info.filter((i) => i.wall);
+  const walled = info.filter((i) => i.wall && !i.carried);
   if (!walled.length) { // radial fallback
     for (const i of info) {
       const d = i.c.sub(center), len = d.length();
@@ -88,7 +92,7 @@ export function prepareExplode(root, parts) {
   });
   const dWall = EXPLODE.wall * Math.max(size.x, size.y, size.z);
   for (const i of info) {
-    if (!i.wall) { i.part.userData.explode = { dir: new THREE.Vector3(), by: {} }; continue; }
+    if (!i.wall || i.carried) { i.part.userData.explode = { dir: new THREE.Vector3(), by: {} }; continue; }
     const p0 = base.get(i.wall);
     const by = { W: dWall };
     for (const l of NEST) {

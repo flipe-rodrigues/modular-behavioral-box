@@ -1,7 +1,7 @@
 // Writes the print files of a v3 lid's printed parts (hinge leaves, latch housing, bolt and
 // keeper) as STL, one file per part and sheet, from the same geometry as the editors
 // (lidHardware in docs/lib/geometry.js): docs/models/v3/print/<part>-<sheet>mm.stl.
-// Every lid takes the same parts (two hinges, one latch), whatever its wall.
+// Every lid takes the same parts (two hinges, two latches), whatever its wall; one of each is written.
 //   node lid-print.mjs
 // Parts lie as they sit on the wall, the face that touches the acrylic down: that is how they
 // print (the hinge knuckles and the housing's roof print without supports).
@@ -43,11 +43,13 @@ for (const thickness of Object.keys(fasteners.bySheetThickness).map(Number)) {
   const ctx = G.sheetContext({ thickness }, fasteners);
   const t = G.sizedTemplate(template, ctx);
   const w = G.wallLayers(t, ctx, 5, 5, new Set(), { hinge: 'bottom' }); // any wall: the parts are the same
-  const first = w.hardware.hinges[0].x, reach = t.wall.lid.hinged.hinge.length;
+  const first = w.hardware.hinges[0].x, latch = w.hardware.latches[0].x, reach = t.wall.lid.hinged.hinge.length;
   const parts = new Map();
   for (const s of G.lidHardware(t, ctx, w.hardware)) {
     if (s.material !== 'printed') continue;
-    if (s.part.startsWith('hinge') && Math.abs(s.footprint.reduce((a, p) => a + p[0], 0) / s.footprint.length - first) > reach) continue; // one hinge
+    const mid = s.footprint.reduce((a, p) => a + p[0], 0) / s.footprint.length;
+    if (s.part.startsWith('hinge') && Math.abs(mid - first) > reach) continue; // one hinge
+    if (s.part.startsWith('latch') && Math.abs(mid - latch) > reach) continue; // one latch
     const { position, index } = extrudeArrays(s.loops, s.depth, triangulate);
     const pts = [];
     for (let i = 0; i < position.length; i += 3) pts.push(rotate(s.rotation, position.slice(i, i + 3)).map((c, k) => c + s.translation[k]));
