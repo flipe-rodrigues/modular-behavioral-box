@@ -28,7 +28,7 @@ The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in 
 - look at the poke's **circuit boards** (v2: the sensor board and the LED ring), on their own or in place in the poke, converted from their STEP files in [`v2/`](v2/);
 - save a **PNG** of the current view.
 
-The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) can also **place cameras** for markerless 3D pose estimation (v3). Say how many and its planner picks a Teledyne FLIR Blackfly S camera (all at least 120 fps), a C-mount lens for each and where each goes: on the ceiling, or high on the side walls out of the animal's reach, tilted toward the floor. It shows each camera's view and the 3D error over the floor, and gives each camera's mount as an STL to print ([how it works](docs/data/README.md#cameras-camerasjson)).
+The [box editor](https://flipe-rodrigues.github.io/modular-behavioral-box/editor.html) can also plan **cameras** for markerless 3D pose estimation (v3). Put a Camera module wherever you want a camera (on the ceiling, or high on a side wall out of the animal's reach). Its planner then picks a Teledyne FLIR Blackfly S camera (all at least 120 fps), a C-mount lens for each slot and where each one points. It plans again whenever the cameras move. A panel on the right shows what each camera sees, rendered from its lens, and the 3D error over the floor. It also gives each camera's mount as an STL to print ([how it works](docs/data/README.md#cameras-camerasjson)).
 
 Jump straight to a model:
 

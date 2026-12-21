@@ -1,74 +1,88 @@
-// The box editor's Cameras panel: place N cameras with the planner (lib/cameras.js), list
-// them, download each camera's printed mount (STL), and draw in 3D what they see: each
-// camera's view out to the floor, and the 3D error over the floor.
+// The box editor's Cameras panel, on the right: you put Camera modules where you want cameras
+// (the Modules palette), and the planner (lib/cameras.js) picks the camera model, each one's
+// lens and where it points, for 3D pose of the animal on the floor, again whenever the cameras
+// move. It lists them, shows what each one sees (rendered from its lens), downloads each
+// camera's printed mount (STL), and draws in the 3D box each camera's view and the 3D error
+// over the floor.
 import * as THREE from 'three';
 import * as C from './lib/cameras.js';
-import * as G from './lib/geometry.js';
 import { extrudeArrays } from './lib/extrude.js';
 
-const WALL_NAME = { top: 'ceiling', front: 'front wall', back: 'back wall', left: 'left wall', right: 'right wall', bottom: 'floor' };
+const WALL_NAME = { top: 'Ceiling', front: 'Front wall', back: 'Back wall', left: 'Left wall', right: 'Right wall', bottom: 'Floor' };
 const HUES = [0x2b8cbe, 0xe6550d, 0x31a354, 0x756bb1, 0xd6616b, 0x17becf, 0xbcbd22, 0x8c564b];
+const hex = (i) => `#${HUES[i % HUES.length].toString(16).padStart(6, '0')}`;
 const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(outer.map((p) => new THREE.Vector2(p.x, p.y)), holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.y))));
+const VIEW_W = 288; // the rendered views' width, CSS pixels
 
-export function camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox, changed }) {
-  let results = null, busy = false;
-  const overlay = new THREE.Group();
+export function camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox, changed, scene, hideForViews = () => [] }) {
+  let results = null, resultsKey = null, planned = null, busy = false, timer = 0;
+  const lines = new THREE.Group(), overlay = new THREE.Group();
   overlay.name = 'camera views';
+  overlay.add(lines);
   const pbOf = () => C.plannerBox({ template, fasteners, modules, box: getBox() });
   const fmt = (x, d = 2) => (x == null ? '–' : x.toFixed(d));
 
-  // Cameras whose slot is no longer a camera module, or that no longer fit (the sheet or the
-  // size changed), are dropped; then the entry, if none are left.
+  // What the plan depends on: the sheet, the size and where the cameras are.
+  const layoutKey = (pb) => JSON.stringify([getBox().sheet.thickness, getBox().size, C.cameraSlots(pb).map((s) => `${s.wall}|${s.key}`)]);
+  const mountsMatch = (pb) => {
+    const want = C.cameraSlots(pb).map((s) => `${s.wall}|${s.key}`).sort().join(), have = (getBox().cameras?.mounts || []).map((m) => `${m.wall}|${m.slot}`).sort().join();
+    return want === have;
+  };
+
+  // Mounts whose slot no longer holds a Camera module, or that no longer fit, are dropped.
   function prune() {
     const box = getBox();
     if (!box.cameras) return;
     box.cameras.mounts = box.cameras.mounts.filter((m) => box.walls[m.wall]?.[m.slot] === C.CAMERA);
     if (box.cameras.mounts.length) {
-      try { const pb = pbOf(); const { out } = C.placedCameras(pb, catalogue, box.cameras); box.cameras.mounts = out.map((c) => c.mount); } catch { box.cameras.mounts = []; }
+      try { box.cameras.mounts = C.placedCameras(pbOf(), catalogue, box.cameras).out.map((c) => c.mount); } catch { box.cameras.mounts = []; }
     }
     if (!box.cameras.mounts.length) delete box.cameras;
   }
 
-  // Takes a plan: the old cameras' slots go back to the fill, the new ones get camera modules.
+  // After every change: drop stale mounts, and plan again (shortly) if the cameras moved, or
+  // the sheet or size changed. A box opened with its cameras planned keeps them.
+  function sync() {
+    prune();
+    let pb;
+    try { pb = pbOf(); } catch { return; }
+    const key = layoutKey(pb);
+    if (planned === null && mountsMatch(pb)) planned = key; // as opened
+    if (key === planned) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => plan(), 200);
+  }
+
+  async function plan() {
+    if (busy) { clearTimeout(timer); timer = setTimeout(() => plan(), 200); return; }
+    const pb = pbOf(), key = layoutKey(pb), slots = C.cameraSlots(pb);
+    planned = key;
+    if (!slots.length) { results = null; if (getBox().cameras) { delete getBox().cameras; changed(); } else render(); return; }
+    busy = true;
+    const found = [], models = catalogue.cameras.filter((c) => c.fps >= (catalogue.minFps ?? 0));
+    try {
+      for (const [i, cam] of models.entries()) {
+        $('#camNote').textContent = `Choosing lenses and aims for ${slots.length} camera${slots.length > 1 ? 's' : ''}: the ${cam.id} (${i + 1} of ${models.length})…`;
+        await new Promise((r) => setTimeout(r, 0));
+        const r = C.planSlots(pb, catalogue, cam, slots, { seed: 1 });
+        if (r) found.push(r);
+      }
+    } finally { busy = false; }
+    if (layoutKey(pbOf()) !== key) { sync(); return; } // changed meanwhile
+    found.sort((a, b) => a.score - b.score);
+    results = found;
+    resultsKey = key;
+    if (found.length) apply(found[0]); else render();
+  }
+
+  // Takes a plan: the box file's cameras entry.
   function apply(r) {
-    const box = getBox();
-    for (const m of box.cameras?.mounts || []) if (box.walls[m.wall]?.[m.slot] === C.CAMERA) delete box.walls[m.wall][m.slot];
-    box.cameras = C.cameraEntry(r);
-    for (const m of box.cameras.mounts) (box.walls[m.wall] ||= {})[m.slot] = C.CAMERA;
-    for (const w of Object.keys(box.walls)) if (!Object.keys(box.walls[w]).length) delete box.walls[w];
+    getBox().cameras = C.cameraEntry(r);
     changed();
   }
 
-  $('#camPlan').addEventListener('click', async () => {
-    if (busy) return;
-    const n = Math.max(1, Math.min(8, Math.round(+$('#camCount').value || 4)));
-    $('#camCount').value = n;
-    busy = true;
-    $('#camPlan').disabled = true;
-    const pb = pbOf(), found = [], models = catalogue.cameras.filter((c) => c.fps >= (catalogue.minFps ?? 0));
-    const free = pb.slots.filter((s) => s.ok).length;
-    try {
-      for (const [i, cam] of models.entries()) {
-        $('#camNote').textContent = `Placing ${n} cameras: trying the ${cam.id} (${i + 1} of ${models.length}), in ${free} free slots…`;
-        await new Promise((r) => setTimeout(r, 20));
-        const r = C.planModel(pb, catalogue, cam, n, { seed: 1 });
-        if (r) found.push(r);
-      }
-    } finally { busy = false; $('#camPlan').disabled = false; }
-    found.sort((a, b) => a.score - b.score);
-    results = found;
-    if (found.length) apply(found[0]);
-    else { $('#camNote').textContent = `No way to place ${n} cameras: ${free} free slots out of reach (Covers on the ceiling, or high on the side walls).`; render(); }
-  });
-  $('#camClear').addEventListener('click', () => {
-    const box = getBox();
-    for (const m of box.cameras?.mounts || []) if (box.walls[m.wall]?.[m.slot] === C.CAMERA) delete box.walls[m.wall][m.slot];
-    for (const w of Object.keys(box.walls)) if (!Object.keys(box.walls[w]).length) delete box.walls[w];
-    delete box.cameras;
-    results = null;
-    changed();
-  });
-  $('#camViews').addEventListener('change', () => draw());
+  $('#camPlan').addEventListener('click', () => { planned = null; clearTimeout(timer); plan(); });
+  $('#camViews').addEventListener('change', () => { draw(); views(); });
 
   function download(m, i) {
     const box = getBox(), x = C.mountSolids({ template, fasteners, modules, box, catalogue }, m.wall, m.slot);
@@ -79,31 +93,47 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  // The panel: the plan's camera models (click one to take it), then the cameras placed.
+  // The panel is there while the box has a camera slot (or a camera on the floor to warn about).
+  let placed = [], pbNow = null;
   function render() {
     const box = getBox();
-    let pb = null, placed = [], stats = null;
+    let stats = null, slots = [];
+    placed = [];
     try {
-      pb = pbOf();
-      placed = C.placedCameras(pb, catalogue, box.cameras).out;
-      if (placed.length) stats = C.scoreViews(pb, placed.map((c) => c.view), true);
-    } catch { /* the box itself reports it */ }
+      pbNow = pbOf();
+      slots = C.cameraSlots(pbNow);
+      placed = C.placedCameras(pbNow, catalogue, box.cameras).out;
+      if (placed.length) stats = C.scoreViews(pbNow, placed.map((c) => c.view), true);
+    } catch { pbNow = null; }
+    const floor = C.floorCameras(box);
+    const show = slots.length > 0 || floor.length > 0;
+    $('#camSide').hidden = !show;
+    document.querySelector('.editor-layout')?.classList.toggle('with-cams', show);
+    if (!show) { $('#camList').replaceChildren(); return; }
     const cam = placed[0]?.cam;
-    $('#camClear').hidden = !placed.length;
     if (!busy) {
-      const free = pb ? pb.slots.filter((s) => s.ok).length : 0;
       $('#camNote').textContent = placed.length
-        ? `${placed.length} × ${cam.name} (${cam.pixels.join(' × ')} px, ${cam.pixel} µm, ${cam.fps} fps, ${cam.format}). Seen by two or more: ${Math.round(100 * stats.seen2)}% of the animal's space; by three or more: ${Math.round(100 * stats.seen3)}%. 3D error ${fmt(stats.mean)} mm on average (95%: ${fmt(stats.p95)} mm) for each pixel of keypoint error.`
-        : `The planner picks the camera, each lens, the slots and the tilts for 3D pose of one ${pb?.ctx.animal ?? 'animal'} on the floor. It uses free slots out of reach: Covers on the ceiling, and on the side walls those at least ${pb?.animal.reach ?? 250} mm up (${free} here).`;
+        ? `${placed.length} × ${cam.name}: ${cam.pixels.join(' × ')} px, ${cam.pixel} µm, ${cam.fps} fps, ${cam.format} ${cam.sensor}. Two or more see ${Math.round(100 * stats.seen2)}% of the animal's space, three or more ${Math.round(100 * stats.seen3)}%. 3D error ${fmt(stats.mean)} mm on average (95%: ${fmt(stats.p95)} mm) per pixel of keypoint error.`
+        : slots.length ? 'Choosing…' : '';
     }
+    const fresh = results?.length && pbNow && resultsKey === layoutKey(pbNow);
+    const warn = [];
+    if (floor.length) warn.push(`A camera on the floor (${floor.join(', ')}) can't see the floor: it is left out.`);
+    const reach = slots.filter((s) => s.reachable);
+    if (reach.length) warn.push(`Within the animal's reach (under ${pbNow.animal.reach} mm up): ${reach.map((s) => `${WALL_NAME[s.wall].toLowerCase()} ${s.key}`).join(', ')}. A printed mount there may be chewed.`);
+    const best = fresh ? results.find((r) => r.camera.id === cam?.id) : null;
+    for (const [i, j] of best?.clashes || []) warn.push(`Cameras ${i + 1} and ${j + 1} are too close: their bodies would touch. Move one.`);
+    $('#camWarn').replaceChildren(...warn.map((w) => el('li', { textContent: w })));
+    $('#camWarn').hidden = !warn.length;
+
     const table = $('#camModels');
-    table.hidden = !results?.length;
+    table.hidden = !fresh;
     table.replaceChildren();
-    if (results?.length) {
+    if (fresh) {
       table.append(el('thead', {}, el('tr', {}, ...['Camera', 'fps', 'Error', '95%', '2+', '3+'].map((h) => el('th', { textContent: h })))));
       const body = el('tbody');
       for (const r of results) {
-        const tr = el('tr', { className: r.camera.id === cam?.id ? 'active' : '', title: `Take this plan: ${r.cams.length} × ${r.camera.name}, ${r.camera.sensor}, ${r.camera.format}` },
+        const tr = el('tr', { className: r.camera.id === cam?.id ? 'active' : '', title: `Use the ${r.camera.name} (${r.camera.sensor}, ${r.camera.format}), with its own lenses and aims` },
           el('td', { textContent: r.camera.id.replace('BFS-U3-', '') }), el('td', { textContent: String(r.camera.fps) }),
           el('td', { textContent: fmt(r.mean) }), el('td', { textContent: fmt(r.p95) }),
           el('td', { textContent: `${Math.round(100 * r.seen2)}%` }), el('td', { textContent: `${Math.round(100 * r.seen3)}%` }));
@@ -113,54 +143,58 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       table.append(body);
     }
     $('#camList').replaceChildren(...placed.map((c, i) => {
-      const fo = C.focusOf(pb, c, c.cam), sw = el('span', { className: 'cam-dot' });
-      sw.style.background = `#${HUES[i % HUES.length].toString(16).padStart(6, '0')}`;
+      const fo = C.focusOf(pbNow, c, c.cam), S = C.sensorOf(c.cam);
       const stl = el('button', { type: 'button', className: 'small-btn', textContent: 'STL', title: 'Download this camera\'s mount to print (PETG): the module and its cradle, face down, in mm' });
       stl.addEventListener('click', () => download(c.mount, i));
-      return el('li', {}, sw, el('span', { className: 'cam-text', textContent: `${WALL_NAME[c.slot.wall]} ${c.slot.key}: ${c.lens.name} (${c.lens.f} mm), tilted ${Math.round(c.pose.tilt)}°. Focus at ${Math.round(fo?.focus ?? 0)} mm; f/${fmt(fo?.fNumber, 1)} keeps ${Math.round(fo?.near ?? 0)}–${Math.round(fo?.far ?? 0)} mm sharp${fo && fo.fNumber > 16 ? ' (past f/16: focus on the floor)' : ''}.` }), stl);
+      const canvas = el('canvas', { className: 'cam-view', width: Math.round(VIEW_W * devicePixelRatio), height: Math.round((VIEW_W * S.h * devicePixelRatio) / S.w) });
+      canvas.style.aspectRatio = `${S.w} / ${S.h}`;
+      canvas.style.borderColor = hex(i);
+      const dot = el('span', { className: 'cam-dot' });
+      dot.style.background = hex(i);
+      return el('li', { className: 'cam-card' },
+        el('div', { className: 'cam-head' }, dot, el('strong', { textContent: `${i + 1}. ${WALL_NAME[c.slot.wall]} ${c.slot.key}` }), stl),
+        canvas,
+        el('p', { className: 'cam-text', textContent: `${c.lens.name}, ${c.lens.f} mm. Tilted ${Math.round(c.pose.tilt)}° from straight in. Focus at ${Math.round(fo?.focus ?? 0)} mm; f/${fmt(fo?.fNumber, 1)} keeps ${Math.round(fo?.near ?? 0)}–${Math.round(fo?.far ?? 0)} mm sharp${fo && fo.fNumber > 16 ? ' (past f/16: focus on the floor)' : ''}.` }));
     }));
+    views();
   }
 
-  // In 3D: each camera's view (its sensor's corners out to the floor) and the error map over
-  // the floor at the animal's body height (grey: seen by fewer than two cameras).
+  // In 3D: each camera's view (its sensor's corners out to where they leave the box) and the
+  // error map over the floor at the animal's body height (grey: seen by fewer than two cameras).
   function draw(world) {
     if (world) world.add(overlay);
-    overlay.clear();
-    const box = getBox();
-    if (!$('#camViews').checked || !box.cameras) return;
-    let pb, placed;
-    try { pb = pbOf(); placed = C.placedCameras(pb, catalogue, box.cameras).out; } catch { return; }
-    if (!placed.length) return;
-    const y0 = -pb.half[1], body = pb.animal.heights[1];
+    for (const o of [...overlay.children]) if (o !== lines) overlay.remove(o);
+    lines.clear();
+    if (!$('#camViews').checked || !placed.length || !pbNow) return;
+    const pb = pbNow, y0 = -pb.half[1], body = pb.animal.heights[1];
     placed.forEach((c, i) => {
-      const S = C.sensorOf(c.cam), col = HUES[i % HUES.length], pts = [];
+      const S = C.sensorOf(c.cam), C0 = new THREE.Vector3(...c.pose.C), pts = [];
       const corner = (sx, sy) => {
         const d = new THREE.Vector3(...c.pose.v).addScaledVector(new THREE.Vector3(...c.pose.xc), (sx * S.w) / 2 / c.lens.f).addScaledVector(new THREE.Vector3(...c.pose.yc), (sy * S.h) / 2 / c.lens.f);
-        // to where the ray leaves the box's inside (the floor, or a wall)
-        const C0 = new THREE.Vector3(...c.pose.C), o = C0.toArray(), dd = d.toArray();
+        const o = C0.toArray(), dd = d.toArray();
         let t1 = Infinity;
         for (let k = 0; k < 3; k++) if (Math.abs(dd[k]) > 1e-9) t1 = Math.min(t1, ((dd[k] > 0 ? pb.half[k] : -pb.half[k] + (k === 1 ? 0.5 : 0)) - o[k]) / dd[k]);
         return C0.clone().addScaledVector(d, isFinite(t1) ? t1 : 900);
       };
-      const ends = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => corner(a, b)), C0 = new THREE.Vector3(...c.pose.C);
+      const ends = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => corner(a, b));
       for (const e of ends) pts.push(C0, e);
       ends.forEach((e, k) => pts.push(e, ends[(k + 1) % 4]));
-      const g = new THREE.BufferGeometry().setFromPoints(pts);
-      overlay.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.85, depthTest: true })));
+      const seg = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: HUES[i % HUES.length], transparent: true, opacity: 0.85 }));
+      seg.raycast = () => {};
+      lines.add(seg);
     });
     // the error map: a 41 × 41 grid on the floor
     const n = 41, grid = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) grid.push({ p: [-pb.half[0] + ((2 * pb.half[0]) * i) / (n - 1), y0 + body, -pb.half[2] + ((2 * pb.half[2]) * j) / (n - 1)], w: 1 });
-    const pg = { ...pb, pts: grid }, views = placed.map((c) => C.viewInfo(pg, c.pose, c.cam, c.lens));
+    const pg = { ...pb, pts: grid }, vs = placed.map((c) => C.viewInfo(pg, c.pose, c.cam, c.lens));
     const geo = new THREE.PlaneGeometry(2 * pb.half[0], 2 * pb.half[2], n - 1, n - 1);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), cc = new THREE.Color();
     const lo = 0.3 * pb.k, hi = 1.2 * pb.k; // mm per pixel: green to red
     for (let v = 0; v < pos.count; v++) {
-      const x = pos.getX(v), z = pos.getZ(v);
-      const i = Math.round(((x + pb.half[0]) / (2 * pb.half[0])) * (n - 1)), j = Math.round(((z + pb.half[2]) / (2 * pb.half[2])) * (n - 1)), k = j * n + i;
+      const i = Math.round(((pos.getX(v) + pb.half[0]) / (2 * pb.half[0])) * (n - 1)), j = Math.round(((pos.getZ(v) + pb.half[2]) / (2 * pb.half[2])) * (n - 1)), k = j * n + i;
       let tot = null, cnt = 0;
-      for (const V of views) if (V[k]) { cnt++; tot = tot ? tot.map((a, q) => a + V[k][q]) : V[k].slice(); }
+      for (const V of vs) if (V[k]) { cnt++; tot = tot ? tot.map((a, q) => a + V[k][q]) : V[k].slice(); }
       const e = cnt >= 2 ? C.errorOf(tot, Infinity) : Infinity;
       if (!isFinite(e)) cc.set(0x9aa0a6);
       else { const t = Math.min(1, Math.max(0, Math.log(e / lo) / Math.log(hi / lo))); cc.setHSL((1 - t) * 0.33, 0.75, 0.5); }
@@ -169,10 +203,44 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const map = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     map.position.y = y0 + 0.6;
-    map.raycast = () => {}; // clicks go through to the box
+    map.raycast = () => {};
     overlay.add(map);
-    overlay.traverse((o) => { if (o.isLineSegments) o.raycast = () => {}; });
   }
 
-  return { prune, render, draw };
+  // What each camera sees: the scene rendered from its lens's pupil, with its sensor's field of
+  // view, image up being away from the camera's bottom, and nothing nearer than its lens front
+  // (so the module's opening frames the view). One renderer draws them all in turn.
+  let viewRenderer = null, viewQueued = false;
+  function views() {
+    if (viewQueued) return;
+    viewQueued = true;
+    requestAnimationFrame(() => {
+      viewQueued = false;
+      const canvases = [...document.querySelectorAll('#camList canvas.cam-view')];
+      if (!canvases.length || $('#camSide').hidden) return;
+      if (!viewRenderer) {
+        viewRenderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true });
+        viewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+        viewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      }
+      const hidden = [lines, ...hideForViews()].filter((o) => o.visible);
+      for (const o of hidden) o.visible = false;
+      try {
+        placed.forEach((c, i) => {
+          const cv = canvases[i];
+          if (!cv) return;
+          const S = C.sensorOf(c.cam), w = cv.width, h = cv.height;
+          viewRenderer.setSize(w, h, false);
+          const cam = new THREE.PerspectiveCamera((2 * Math.atan(S.h / 2 / c.lens.f) * 180) / Math.PI, S.w / S.h, C.PUPIL + 0.5, 4000);
+          cam.position.set(...c.pose.C);
+          cam.up.set(...c.pose.yc).negate();
+          cam.lookAt(new THREE.Vector3(...c.pose.C).add(new THREE.Vector3(...c.pose.v)));
+          viewRenderer.render(scene, cam);
+          cv.getContext('2d').drawImage(viewRenderer.domElement, 0, 0, w, h);
+        });
+      } finally { for (const o of hidden) o.visible = true; }
+    });
+  }
+
+  return { prune, sync, render, draw, views, plan };
 }

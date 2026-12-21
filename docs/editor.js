@@ -168,7 +168,7 @@ function setHinge(face, edge) {
 }
 
 function changed({ refit = false } = {}) {
-  cams.prune();
+  cams.sync();
   save();
   renderSidebar();
   scheduleBuild(refit);
@@ -176,7 +176,6 @@ function changed({ refit = false } = {}) {
 
 /* ---------------------------------------------------------------- sidebar */
 
-const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed() });
 
 const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
 
@@ -421,6 +420,8 @@ controls.zoomToCursor = true; // scroll toward what is under the pointer (small 
 controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);
+// the Cameras panel, on the right (cameras-panel.js); its views leave out the section's caps
+const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed(), scene, hideForViews: () => caps.caps });
 
 let buildTimer = 0;
 function scheduleBuild(refit) {
@@ -450,6 +451,7 @@ function build(refit) {
   if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
   cams.draw(world);
   updateSection();
+  cams.views();
   if (refit) fit();
 }
 // The modules this box uses: its fill and every slot set.
@@ -464,8 +466,8 @@ function applyLids() {
   $('#lidControl').hidden = !view.mech.some((m) => m.mech.kind === 'lid') || state.hideLids;
 }
 const moveMechanisms = () => { if (view.root) { applyMechanisms(view.mech, mechState); view.root.updateMatrixWorld(true); } };
-$('#lidOpen').addEventListener('input', (e) => { mechState.lid = +e.target.value; moveMechanisms(); });
-$('#lockTurn').addEventListener('input', (e) => { mechState.lock = +e.target.value; moveMechanisms(); });
+$('#lidOpen').addEventListener('input', (e) => { mechState.lid = +e.target.value; moveMechanisms(); cams.views(); });
+$('#lockTurn').addEventListener('input', (e) => { mechState.lock = +e.target.value; moveMechanisms(); cams.views(); });
 
 /* -------------------------------------------------------- explode, section */
 
@@ -489,6 +491,7 @@ $('#explode').addEventListener('input', (e) => {
   state.explode = +e.target.value;
   if (view.root) applyExplode(view.root, view.parts, view.stages, state.explode);
   updateSection();
+  cams.views();
 });
 $('#sectionOn').addEventListener('change', (e) => { state.section.on = e.target.checked; updateSection(); });
 $('#sectionPos').addEventListener('input', (e) => { state.section.t = +e.target.value; updateSection(); });
@@ -520,6 +523,7 @@ $('#lidsBtn').addEventListener('click', (e) => {
   state.hideLids = !state.hideLids;
   e.currentTarget.setAttribute('aria-pressed', String(state.hideLids));
   applyLids();
+  cams.views();
 });
 $('#flatBtn').addEventListener('click', (e) => {
   state.flat = !state.flat;
@@ -597,3 +601,4 @@ initSidebar();
 renderSidebar();
 camera.position.set(1, 0.75, 1.25).normalize().multiplyScalar(distance());
 build(true);
+cams.sync(); // plans a box whose camera slots have no cameras yet

@@ -157,10 +157,12 @@
 .piece-use[hidden] { display: none; }
 .pane-3d .orient { top: 52px; bottom: auto; right: 12px; }
 
-/* the Cameras panel */
-.cam-row { align-items: end; }
-.cam-row .field { max-width: 90px; }
-.cam-table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 11.5px; }
+/* the Cameras panel, on the right while the box has cameras */
+.editor-layout.with-cams { grid-template-columns: 340px 1fr 330px; }
+.cam-side { border-right: 0; border-left: 1px solid var(--line); }
+.cam-side[hidden] { display: none; }
+.cam-side .panel-head { margin-bottom: 6px; }
+.cam-table { width: 100%; border-collapse: collapse; margin: 8px 0 8px; font-size: 11.5px; }
 .cam-table[hidden] { display: none; }
 .cam-table th { text-align: right; color: var(--muted); font-weight: 500; padding: 2px 4px; }
 .cam-table th:first-child, .cam-table td:first-child { text-align: left; }
@@ -168,7 +170,18 @@
 .cam-table tbody tr { cursor: pointer; }
 .cam-table tbody tr:hover { background: color-mix(in srgb, var(--accent, #4d9de0) 10%, transparent); }
 .cam-table tbody tr.active { background: color-mix(in srgb, var(--accent, #4d9de0) 18%, transparent); font-weight: 600; }
-.cam-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; font-size: 12px; }
-.cam-list:empty { display: none; }
-.cam-list li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: start; }
-.cam-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 3px; }
+.cam-cards { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 14px; }
+.cam-cards:empty { display: none; }
+.cam-card { display: grid; gap: 6px; }
+.cam-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cam-head strong { flex: 1; font-weight: 600; }
+.cam-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.cam-view { width: 100%; height: auto; display: block; border-radius: 6px; border: 2px solid var(--line); background: #000; }
+.cam-text { margin: 0; color: var(--muted); font-size: 12px; }
+@media (max-width: 1100px) {
+  .editor-layout.with-cams { grid-template-columns: 300px 1fr 280px; }
+}
+@media (max-width: 820px) {
+  .editor-layout.with-cams { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; }
+  .cam-side { border-left: 0; border-top: 1px solid var(--line); }
+}

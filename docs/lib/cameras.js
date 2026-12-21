@@ -30,7 +30,7 @@ import { FACES } from './assembly.js';
 export const CAMERA = 'camera';                // the module id of a camera's mount
 export const PUPIL = 5;                         // entrance pupil behind the lens front, mm (assumed)
 export const MAX_TILT = 60;                     // degrees from the wall's normal
-export const CAP = 20;                          // error charged where fewer than two cameras see, mm/px (rat; scaled)
+export const CAP = 5;                           // error charged where fewer than two cameras see, mm/px (rat; halved for a mouse)
 export const ANIMALS = {
   rat: { reach: 250, inset: 15, heights: [10, 40, 80, 150, 250], weights: [1, 1, 1, 0.6, 0.4] },
   mouse: { reach: 110, inset: 8, heights: [5, 18, 35, 70, 110], weights: [1, 1, 1, 0.6, 0.4] },
@@ -84,7 +84,7 @@ export function plannerBox({ template, fasteners, modules, box }) {
       const type = typeAt(f.name, key);
       const free = type === 'blank' || type === CAMERA;
       const reachable = f.name !== 'top' && height < animal.reach * 1;
-      slots.push({ wall: f.name, key, x, y, h, at, height, type, ok: free && !reachable, why: !free ? `holds a ${type}` : reachable ? 'within reach' : '' });
+      slots.push({ wall: f.name, key, x, y, h, at, height, type, reachable, ok: free && !reachable, why: !free ? `holds a ${type}` : reachable ? 'within reach' : '' });
     }
   }
   // the animal's space: a grid over the floor, inset, at the animal's heights
@@ -296,6 +296,65 @@ export function planModel(pb, catalogue, cam, n, { seed = 1, iterations = 400, r
   }
   if (!best || !isFinite(bs)) return null;
   return { camera: cam, cams: best, ...scoreViews(pb, best.map((c) => c.view), true) };
+}
+
+// The slots that hold the Camera module, in the walls cameras can look from (the ceiling and
+// the side walls; one on the floor can't see the floor, see floorCameras).
+export const cameraSlots = (pb) => pb.slots.filter((s) => s.type === CAMERA);
+export const floorCameras = (box) => Object.entries(box.walls?.bottom || {}).filter(([, id]) => id === CAMERA).map(([k]) => k).concat((box.fill ?? 'blank') === CAMERA ? ['(the fill)'] : []);
+
+// The best lens and aim for a camera in each of the given slots, for one camera model: each
+// camera in turn (greedy), then small changes, from three starts. Two cameras closer than CLEAR
+// cost CAP each (reported in clashes) rather than ruling the layout out, since the slots are
+// yours. Returns { camera, cams, clashes: [[i, j]], ...scoreViews detail } or null.
+export function planSlots(pb, catalogue, cam, slots, { seed = 1, iterations = 300, restarts = 2 } = {}) {
+  const lenses = lensesFor(catalogue, cam);
+  if (!lenses.length || !slots.length) return null;
+  const rand = rng(seed), aims = aimGrid(pb, 4), span = Math.max(pb.half[0], pb.half[2]);
+  const clashes = (cs) => { const out = []; cs.forEach((a, i) => cs.forEach((b, j) => { if (j > i && clash(a, b)) out.push([i, j]); })); return out; };
+  const scoreOf = (cs) => scoreViews(pb, cs.map((c) => c.view)) + pb.cap * clashes(cs).length;
+  // a camera that fits nowhere else looks straight out of its wall
+  const straight = (slot) => add(slot.at, FACES.find((f) => f.name === slot.wall).N, -Math.min(...pb.half));
+  const firstFit = (slot, lens) => place(pb, catalogue, cam, slot, lens, straight(slot));
+  const best = (cs, slot, i) => {
+    let b = null, bs = Infinity;
+    for (const lens of lenses) for (const aim of aims) {
+      const c = place(pb, catalogue, cam, slot, lens, aim);
+      if (!c) continue;
+      const next = cs.slice(); next[i] = c;
+      const sc = scoreOf(next.filter(Boolean));
+      if (sc < bs) { bs = sc; b = c; }
+    }
+    return b ?? firstFit(slot, lenses[0]);
+  };
+  const local = (cs) => {
+    let cur = scoreOf(cs);
+    for (let it = 0; it < iterations; it++) {
+      const i = Math.floor(rand() * cs.length), c = cs[i], r = rand();
+      let lens = c.lens, aim = c.aim;
+      if (r < 0.6) { const j = 0.35 * span * (1 - it / iterations) + 5; aim = clampAim(pb, [aim[0] + (rand() * 2 - 1) * j, aim[1] + (rand() * 2 - 1) * j * 0.5, aim[2] + (rand() * 2 - 1) * j]); }
+      else if (r < 0.8) lens = lenses[Math.floor(rand() * lenses.length)];
+      else aim = aims[Math.floor(rand() * aims.length)];
+      const d = place(pb, catalogue, cam, c.slot, lens, aim);
+      if (!d) continue;
+      const next = cs.slice(); next[i] = d;
+      const sc = scoreOf(next);
+      if (sc < cur) { cs = next; cur = sc; }
+    }
+    return cs;
+  };
+  let top = null, ts = Infinity;
+  for (let r = 0; r <= restarts; r++) {
+    let cs = [];
+    if (r === 0) slots.forEach((slot, i) => { cs[i] = best(cs, slot, i); });
+    else cs = slots.map((slot) => place(pb, catalogue, cam, slot, lenses[Math.floor(rand() * lenses.length)], aims[Math.floor(rand() * aims.length)]) ?? firstFit(slot, lenses[0]));
+    if (cs.some((c) => !c)) continue;
+    cs = local(cs);
+    const sc = scoreOf(cs);
+    if (sc < ts) { ts = sc; top = cs; }
+  }
+  if (!top) return null;
+  return { camera: cam, cams: top, clashes: clashes(top), ...scoreViews(pb, top.map((c) => c.view), true) };
 }
 
 // Every camera model's best (fastest to slowest model), and the best of them.
