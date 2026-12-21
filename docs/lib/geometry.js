@@ -213,8 +213,11 @@ export function sharpCorners(pts, isHole, R = SAFE_RADIUS, eps = SAFE_GAP) {
   }
   return found;
 }
-// The smallest corner radius anywhere, from the template (edges.minRadius, mm).
+// The two corner radii used throughout (template edges, mm; they don't scale with the sheet):
+// minRadius for every small corner, largeRadius for the big ones (the walls' corners and teeth,
+// the lids and their openings). Only the joint nut's bearing corners differ (nutBearingRadius).
 export const cornerRadius = (template) => template.edges?.minRadius ?? 1;
+export const largeRadius = (template) => template.edges?.largeRadius ?? 3;
 
 /* --------------------------------------------------------------- pieces */
 
@@ -343,7 +346,6 @@ export function sizedTemplate(template, ctx) {
       pieces: template.pieces.map((p) => scalePiece(p, k)),
       wall: {
         ...W,
-        edge: { ...W.edge, cornerRadius: W.edge.cornerRadius * k },
         lid: Object.fromEntries(Object.entries(W.lid).map(([key, v]) => [key, key === 'hinged' ? scaleDeep(v, k) : key === 'screws' || !v || typeof v !== 'object' ? v : corners(v)])),
         slotHoles: Object.fromEntries(Object.entries(W.slotHoles).map(([L, v]) => [L, scalePts(v, k)])),
         ...(W.vents && { vents: scaleDeep(W.vents, k) }),
@@ -501,21 +503,22 @@ export function hingedLid(template, ctx, lx, ly, edge = 'bottom') {
     }
     const nutsHere = Ly === (H.nutLayer ?? 'middle');
     layers[Ly] = {
-      lidOutline: poly(notchedRect(A - g / 2 - e, B - g / 2 - e, nutsHere ? lidChannels : [])),
-      hole: poly(notchedRect(A + g / 2 - e, B + g / 2 - e, nutsHere ? wallChannels : [])),
+      lidOutline: poly(notchedRect(A - g / 2 - e, B - g / 2 - e, nutsHere ? lidChannels : [], largeRadius(template))),
+      hole: poly(notchedRect(A + g / 2 - e, B + g / 2 - e, nutsHere ? wallChannels : [], largeRadius(template))),
       lidHoles, frameHoles,
     };
   }
   return { layers, hardware: { edge, turns: k, A, B, hinges, nuts, channels: [...wallChannels, ...lidChannels], latch: { x: latchX, edge: yE, wallEdge: yF, housingScrews, keeperScrews, keeperWidth, keeperLength } } };
 }
 
-// A rectangle of half sizes (a, b), anticlockwise as rectPts, with notches into its bottom (y < 0)
-// and top edges: each { x, hw, to } is hw either side of x and runs from the edge to y = to (out of
-// the rectangle for a hole's channel, into it for an outline's).
-function notchedRect(a, b, notches) {
+// A rectangle of half sizes (a, b), anticlockwise as rectPts, its corners rounded to r, with
+// notches into its bottom (y < 0) and top edges: each { x, hw, to } is hw either side of x and
+// runs from the edge to y = to (out of the rectangle for a hole's channel, into it for an outline's).
+function notchedRect(a, b, notches, r = 0) {
   const bottom = notches.filter((n) => n.to < 0).sort((p, q) => p.x - q.x), top = notches.filter((n) => n.to > 0).sort((p, q) => q.x - p.x);
-  return [[-a, -b], ...bottom.flatMap((n) => [[n.x - n.hw, -b], [n.x - n.hw, n.to], [n.x + n.hw, n.to], [n.x + n.hw, -b]]), [a, -b],
-    [a, b], ...top.flatMap((n) => [[n.x + n.hw, b], [n.x + n.hw, n.to], [n.x - n.hw, n.to], [n.x - n.hw, b]]), [-a, b]];
+  const corner = (cx, cy, a0) => (r > 0 ? arc([cx, cy], r, a0, a0 + Math.PI / 2) : [[cx, cy]]);
+  return [...corner(-a + r, -b + r, Math.PI), ...bottom.flatMap((n) => [[n.x - n.hw, -b], [n.x - n.hw, n.to], [n.x + n.hw, n.to], [n.x + n.hw, -b]]), ...corner(a - r, -b + r, 1.5 * Math.PI),
+    ...corner(a - r, b - r, 0), ...top.flatMap((n) => [[n.x + n.hw, b], [n.x + n.hw, n.to], [n.x - n.hw, n.to], [n.x - n.hw, b]]), ...corner(-a + r, b - r, 0.5 * Math.PI)];
 }
 
 // A channel as a rectangle (for checks): from its edge to its end.
@@ -549,7 +552,7 @@ export function lidHardware(template, ctx, hardware) {
   const round = (pts, r) => soften(pts, false, r);
   const qk = [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)];
   // a solid: loops in its axis' (u, v), pushed along the axis from `from` for depth
-  const edge = cornerRadius(template) / 2; // every printed edge is rounded at least this much
+  const edge = cornerRadius(template); // every printed edge is rounded at least this much
   const add = (name, part, attach, material, axis, loops, from, depth, key) => {
     if (material === 'printed') loops = loops.map((l, i) => soften(l, i > 0, edge));
     const at = axis === 'z' ? [0, 0, from] : axis === 'x' ? [from, 0, 0] : [0, from, 0];
@@ -569,7 +572,7 @@ export function lidHardware(template, ctx, hardware) {
       const cut = rk + pl, pts = [[h.x - half, cut]];
       for (let i = 0; i < nk; i++) if (own(i)) { const a = h.x - kz + i * seg, b = a + seg; pts.push([a, cut], [a, 0], [b, 0], [b, cut]); }
       pts.push([h.x + half, cut], [h.x + half, hg.leaf], [h.x - half, hg.leaf]);
-      const leaf = round(pts.map(([x, y]) => [x, -B + sign * y]), hg.cornerRadius * 0.5);
+      const leaf = round(pts.map(([x, y]) => [x, -B + sign * y]), edge);
       add(name, part, attach, 'printed', 'z', [leaf, ...(attach === 'lid' ? h.lidScrews : h.wallScrews).map(clearHole)], 0, hg.thickness, `${part}`);
       for (let i = 0; i < nk; i++) if (own(i)) add(name, part, attach, 'printed', 'x', [circ([-B, rk], rk), circ([-B, rk], S.holes.clearance / 2 + pl / 2, 24)], h.x - kz + i * seg, seg, 'knuckle');
     }
@@ -588,7 +591,7 @@ export function lidHardware(template, ctx, hardware) {
   const cw = bw + 2 * pl, ch = bh + 2 * pl, top = la.base + ch + la.roof, hw = cw / 2 + la.wall;
   const tip = yF + la.engage, back = tip - bl, travel = yF - yE + la.engage + 0.5;
   const front = yE - 0.25, rear = back - la.spring - la.wall;
-  const cr = la.cornerRadius;
+  const cr = edge;
   // the housing: a floor with a front flange (screwed), two sides, a roof with the peg's slot, a back
   const floor = round([[xb + f0, front], [xb + f0, yE - fd], [xb - hw, yE - fd], [xb - hw, rear], [xb + hw, rear], [xb + hw, yE - fd], [xb + f1, yE - fd], [xb + f1, front]], cr);
   add('latch housing (printed)', 'latch housing', 'lid', 'printed', 'z', [floor, ...latch.housingScrews.map(clearHole)], 0, la.base, 'housing floor');
@@ -683,7 +686,7 @@ export function checkLid(template, ctx, cols, rows, hinge) {
 export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid = true, hinge = 'bottom', vents = false, pins = false } = {}) {
   template = sizedTemplate(template, ctx);
   const W = template.wall, P = template.slot.pitch, T = ctx.thickness, S = ctx.screw;
-  const r = Math.min(W.edge.cornerRadius, T);
+  const r = Math.min(largeRadius(template), T);
   const cx = (cols * P) / 2 + W.edge.margin * T, cy = (rows * P) / 2 + W.edge.margin * T; // inside of the box
   const lx = ((cols - 2) * P) / 2, ly = ((rows - 2) * P) / 2;                          // lid corners
   const slots = [];
@@ -800,7 +803,7 @@ export function ventShapes(template, ctx, at = [0, 0], turnBy = 0) {
       for (let k = 0; k < 4; k++) { const a = p - legsAt - (k * Math.PI) / 2; r = Math.max(r, legR(a), withGlue ? bulb(tip + h, gr, a) : 0); }
       pts.push([r * Math.cos(p), r * Math.sin(p)]);
     }
-    return soften(pts, true, cornerRadius(template) / 2);
+    return soften(pts, true, cornerRadius(template));
   };
   const capsule = (a) => { const r = V.hole / 2, s = V.slot / 2 - r, pts = [];
     for (let i = 0; i <= 16; i++) { const t = -Math.PI / 2 + (Math.PI * i) / 16; pts.push([V.slotAt + s + r * Math.cos(t), r * Math.sin(t)]); }
@@ -831,7 +834,8 @@ function placeVents(template, ctx, layers, cols, rows, [cx, cy], hinged) {
     const cut = ventShapes(template, ctx, c, a), box = [c[0] - far, c[1] - far, c[0] + far, c[1] + far];
     let where = null;
     for (const [li, list] of parts.entries()) {
-      const L = LAYERS[li], q = list.find((x) => insidePoly(c, x.outline));
+      // the part the vent is in: inside its outline and not in one of its holes (a lid lies in the frame's lid opening)
+      const L = LAYERS[li], q = list.find((x) => insidePoly(c, x.outline) && !x.holes.some((h, i) => !apart([c[0], c[1], c[0], c[1]], x.boxes[i], 0) && insidePoly(c, h)));
       if (!q || (where && q.part !== where)) return null;
       where = q.part;
       for (const p of cut[L]) {

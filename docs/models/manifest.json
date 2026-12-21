@@ -364,7 +364,7 @@
           "id": "light",
           "label": "Light",
           "group": "Modules",
-          "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). It holds the poke’s two circuit boards: the LED ring in the cavity, the sensor board behind the first back plate. The outer and first back plates’ holes have three notches for the ring’s socket headers.",
+          "description": "As the v1 light: the LEDs shine through a solid white face disc, from a ring-shaped cavity in the black spring plate (its Ø45 hole round a loose black Ø30 disc). Every other piece is the poke’s: the spring plate, the outer plate with its three header slots and the first back plate, with the poke’s two circuit boards (the LED ring in the cavity, the sensor board behind the first back plate).",
           "filter": "/ light module-1 /",
           "view": "inside"
         },
@@ -374,6 +374,14 @@
           "group": "Modules",
           "description": "Slotted grille face; the outer plate has a large square opening. It holds a Visaton K 36 WP speaker (Ø36 mm, 8 Ω), its basket in the first back plate’s Ø33.6 hole and its front toward the grille (where it sits is assumed).",
           "filter": "/ speaker module-1 /",
+          "view": "inside"
+        },
+        {
+          "id": "landmark",
+          "label": "Landmark",
+          "group": "Modules",
+          "description": "A visual landmark, from v1: the cover with a 10 × 37.5 mm slot in its white face disc, upright when locked, so the black spring plate shows as a bar. The spring plate has no key socket (no light comes through the slot) and its four glue holes sit off the slot's line; the hex key turns it by the clear X's socket.",
+          "filter": "/ landmark module-1 /",
           "view": "inside"
         },
         {
