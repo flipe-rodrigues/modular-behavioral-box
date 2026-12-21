@@ -11,6 +11,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RODENTS, loadRodent } from './lib/rodent.js';
+import { SectionCaps } from './section-caps.js';
+import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
 import { prepareExplode as sharedPrepareExplode, applyExplode as sharedApplyExplode, placeSection } from './explode.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -29,6 +31,7 @@ const state = {
   look: 'acrylic',
   wire: false,
   explode: 0,
+  mech: [], lid: 0, lock: 0, // the lids' hinges and the modules' locks (mechanisms.js)
   section: { on: false, axis: 'y', t: 0.5, flip: false },
   selected: new Set(),
   sources: new Map(),   // url -> Promise<THREE.Object3D>
@@ -40,7 +43,7 @@ const state = {
 
 const stage = $('#stage');
 const canvas = $('#canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, stencil: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -101,6 +104,8 @@ const animals = new THREE.Group();
 scene.add(animals);
 let dimsHelper = null;
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+const caps = new SectionCaps(scene); // closes the section's cuts (section-caps.js)
+let capsKey = null, lookStamp = 0;
 
 function resize() {
   const { clientWidth: w, clientHeight: h } = stage;
@@ -291,9 +296,12 @@ function applyLook() {
       mat.userData.baseEmissive = mat.emissive.clone();
       disposeMaterial(mesh.material);
       mesh.material = mat;
+      mesh.userData.noCap = !!rule.original; // bought parts from STEP files are not closed solids
       mesh.renderOrder = mat.transparent ? 1 : 0;
     }
   }
+  lookStamp++;
+  if (state.section.on) updateSection();
   refreshHighlight();
   renderPartList();
 }
@@ -449,9 +457,22 @@ function setupGround() {
 // Staged explode and section: see explode.js (shared with the box editor).
 function prepareExplode() {
   if (state.model) state.explodeStages = sharedPrepareExplode(state.model, state.parts.map((p) => p.obj));
+  prepareMechanism();
+}
+
+// The lids and modules of what is shown that can move: a lid only when its own layers are shown
+// (not a module on its own that happens to sit in a lid), a module when any of it is.
+function prepareMechanism() {
+  const inside = (o, a) => { for (let x = o; x; x = x.parent) if (x === a) return true; return false; };
+  state.mech = prepareMechanisms(state.model).filter(({ obj, mech }) =>
+    state.parts.some((p) => inside(p.obj, obj) && (mech.kind !== 'lid' || /^lid /.test(p.name || p.obj.name))));
+  const n = mechanismCounts(state.mech);
+  $('#lidControl').hidden = !n.lid;
+  $('#lockControl').hidden = !n.lock;
 }
 
 function applyExplode() {
+  applyMechanisms(state.mech, state);
   if (state.model) sharedApplyExplode(state.model, state.parts.map((p) => p.obj), state.explodeStages, state.explode);
   updateDims();
 }
@@ -462,9 +483,12 @@ function updateSection() {
   const { on } = state.section;
   $('#sectionPos').disabled = !on;
   $('#flipBtn').disabled = !on;
-  if (!on || !state.model) { renderer.clippingPlanes = []; return; }
-  placeSection(sectionPlane, modelBox(false), state.section);
+  if (!on || !state.model) { renderer.clippingPlanes = []; caps.clear(); capsKey = null; return; }
+  const box = modelBox(false);
+  placeSection(sectionPlane, box, state.section);
   renderer.clippingPlanes = [sectionPlane];
+  const key = `${state.model.uuid}|${lookStamp}`;
+  if (capsKey !== key) { caps.build(state.model, sectionPlane, box); capsKey = key; } else caps.place(sectionPlane, box);
 }
 
 /* ----------------------------------------------------------------- camera */
@@ -707,6 +731,8 @@ $('#shotBtn').addEventListener('click', () => {
 });
 
 $('#explode').addEventListener('input', (e) => { state.explode = +e.target.value; applyExplode(); });
+$('#lidOpen').addEventListener('input', (e) => { state.lid = +e.target.value; applyExplode(); });
+$('#lockTurn').addEventListener('input', (e) => { state.lock = +e.target.value; applyExplode(); });
 $('#sectionOn').addEventListener('change', (e) => { state.section.on = e.target.checked; updateSection(); });
 $('#sectionPos').addEventListener('input', (e) => { state.section.t = +e.target.value; updateSection(); });
 $('#flipBtn').addEventListener('click', () => { state.section.flip = !state.section.flip; updateSection(); });

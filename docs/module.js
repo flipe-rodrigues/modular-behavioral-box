@@ -13,6 +13,7 @@ import * as G from './lib/geometry.js';
 import { toThree, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
 import { componentNodes, scoreNodes } from './lib/assembly.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
+import { SectionCaps } from './section-caps.js';
 import { readMine, writeMine, onMineChange } from './mymodules.js';
 
 const DATA = 'data/v3/';
@@ -547,7 +548,7 @@ window.addEventListener('keydown', (e) => {
 
 const pane3d = $('#pane3d');
 const canvas = $('#canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -613,15 +614,18 @@ function build3d() {
 }
 
 const sectionPlane = new THREE.Plane();
+const caps = new SectionCaps(scene); // closes the section's cuts (section-caps.js)
+let capsFor = null;
 function updateSection() {
   const { on } = state.section;
   $('#sectionPos').disabled = !on;
   $('#flipBtn').disabled = !on;
-  if (!on || !view.root) { renderer.clippingPlanes = []; return; }
+  if (!on || !view.root) { renderer.clippingPlanes = []; caps.clear(); capsFor = null; return; }
   const box = new THREE.Box3();
   for (const p of view.parts) box.expandByObject(p);
   placeSection(sectionPlane, box, state.section);
   renderer.clippingPlanes = [sectionPlane];
+  if (capsFor !== view.root) { caps.build(view.root, sectionPlane, box); capsFor = view.root; } else caps.place(sectionPlane, box);
 }
 $('#explode').value = state.explode;
 $('#explode').addEventListener('input', (e) => {

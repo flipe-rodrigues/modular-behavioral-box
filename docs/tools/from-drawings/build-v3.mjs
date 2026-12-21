@@ -118,6 +118,7 @@ const write = (node) => {
   if (node.basis) Object.assign(opts, Scene.faceTransform(...node.basis.map((v) => new THREE.Vector3(...v))));
   if (node.translation) opts.translation = node.translation;
   if (node.rotation) opts.rotation = node.rotation;
+  if (node.mech) opts.extras = { mech: node.mech }; // the lids' hinges and the modules' lock turn (mechanisms.js)
   if (node.model) {
     const idx = scene.node(node.name, opts);
     models.get(node.model.url).forEach(({ key, material, geo }, k) => {

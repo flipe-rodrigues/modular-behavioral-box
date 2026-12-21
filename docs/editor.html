@@ -72,6 +72,15 @@
         <h3 class="panel-label">Modules</h3>
         <p class="panel-text">Pick one, then click slots in the grid below or on the 3D box. <b>Default</b> resets a slot to the fill. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎.</p>
         <div class="palette" id="palette" role="radiogroup" aria-label="Module to place"></div>
+        <div class="field inline turn-field">
+          <span>Turn (anticlockwise, seen from outside)</span>
+          <div class="btn-group small" role="group" aria-label="Turn the module placed" id="turnGroup">
+            <button type="button" data-turn="0" class="active" title="As it comes. A landmark lies across (–) as the animal sees it, from inside; from outside its upright cut shows (|)">0°</button>
+            <button type="button" data-turn="90" title="A quarter turn. A landmark stands up (|) as the animal sees it, from inside">90°</button>
+            <button type="button" data-turn="180">180°</button>
+            <button type="button" data-turn="270">270°</button>
+          </div>
+        </div>
         <label class="field inline"><span>Fill (every slot not set to a module)</span><select id="fillSel"></select></label>
       </section>
 
@@ -109,6 +118,14 @@
         <label class="control">
           <span>Explode</span>
           <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+        </label>
+        <label class="control" id="lidControl" hidden title="Open the lids on their hinges, carrying their modules and their halves of the hinges and latches">
+          <span>Lids</span>
+          <input type="range" id="lidOpen" min="0" max="1" step="0.01" value="0" aria-label="Open the lids">
+        </label>
+        <label class="control" id="lockControl" hidden title="Turn the modules from locked (left) to where they go in and come out (right): 26° anticlockwise, seen from outside. They lock turning clockwise">
+          <span>Unlock</span>
+          <input type="range" id="lockTurn" min="0" max="1" step="0.01" value="0" aria-label="Turn the modules out of their locked position">
         </label>
         <div class="control section-control">
           <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>

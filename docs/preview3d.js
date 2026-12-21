@@ -119,10 +119,11 @@ export function toThree(node, onPiece = () => {}) {
   }
   if (node.translation) g.position.set(...node.translation);
   if (node.rotation) g.quaternion.fromArray(node.rotation);
+  if (node.mech) g.userData.mech = node.mech; // mechanisms.js
   if (node.model) {
     const { ready } = loadModel(node.model.url);
     if (ready?.length) {
-      ready.forEach(({ geometry, material }, k) => { const m = new THREE.Mesh(geometry, material); m.name = `${node.model.name}_${k + 1}`; g.add(m); });
+      ready.forEach(({ geometry, material }, k) => { const m = new THREE.Mesh(geometry, material); m.name = `${node.model.name}_${k + 1}`; m.userData.noCap = true; g.add(m); });
       onPiece(g);
     }
   }

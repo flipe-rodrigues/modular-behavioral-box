@@ -49,6 +49,8 @@
 }
 .slot:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .slot.plain { border-radius: 4px; background: var(--panel) !important; color: var(--muted); border-style: solid; }
+.slot-label { display: inline-block; }
+.turn-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .slot.set::after { /* marks a slot set explicitly (not the fill) */
   content: ''; position: absolute; top: 12%; right: 12%; width: 5px; height: 5px; border-radius: 50%;
   background: var(--ink); opacity: .55;

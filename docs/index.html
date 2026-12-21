@@ -89,6 +89,14 @@
           <span>Explode</span>
           <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
         </label>
+        <label class="control" id="lidControl" hidden title="Open the lids on their hinges, carrying their modules and their halves of the hinges and latches">
+          <span>Lids</span>
+          <input type="range" id="lidOpen" min="0" max="1" step="0.01" value="0" aria-label="Open the lids">
+        </label>
+        <label class="control" id="lockControl" hidden title="Turn the modules from locked (left) to where they go in and come out (right): 26° anticlockwise, seen from outside. They lock turning clockwise">
+          <span>Unlock</span>
+          <input type="range" id="lockTurn" min="0" max="1" step="0.01" value="0" aria-label="Turn the modules out of their locked position">
+        </label>
         <div class="control section-control">
           <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>
           <div class="btn-group small" role="group" aria-label="Section axis" id="axisGroup">

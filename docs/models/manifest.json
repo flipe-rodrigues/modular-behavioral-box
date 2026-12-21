@@ -3,7 +3,7 @@
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
     {
-      "match": "circuit.board(?!s)|loudspeaker",
+      "match": "circuit.board(?!s)|loudspeaker|IR emitter",
       "original": true
     },
     {
@@ -311,7 +311,7 @@
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, lights and pokes; the two side walls have a poke each. The ceiling has its vents built in, round its edge and between the lid's slots."
+          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, a landmark, lights and pokes; the two side walls have a poke in the middle and a row of five pokes along the bottom, with a row of five landmarks above them, lying across (–) on the left wall and standing up (|) on the right (as the animal sees them). The ceiling has its vents built in, round its edge and between the lid's slots."
         },
         {
           "id": "box-layers",
@@ -355,7 +355,7 @@
           "id": "poke",
           "label": "Poke",
           "group": "Modules",
-          "description": "As the v2 poke, with its two circuit boards. The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. In the ring’s middle sits the opal lens, through which the IR emitter and receiver see each other across the poke hole, with two black crescents in its slots to keep the LEDs’ light from the receiver. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
+          "description": "As the v2 poke, with its two circuit boards and its IR emitter and receiver (a GP1A57HR photointerrupter cut in two, drawn from photographs: the board’s STEP file has only their footprint). The LED ring sits in the spring plate’s Ø45 hole, its LEDs against the white face disc, and its three socket headers stand out through the outer plate’s slots and the first back plate’s; the sensor board plugs into them behind that plate. The first back plate is turned 90° from the drawing to meet the boards, and the sensor board takes the place of the drawing’s second back plate, which is not cut. In the ring’s middle sits the opal lens, through which the IR emitter and receiver see each other across the poke hole, with two black crescents in its slots to keep the LEDs’ light from the receiver. Every module has the same three locking layers: a Ø50 mm face disc in the inner layer, a 67.6 mm spring plate in the middle layer, and a 55.7 mm plate in the outer layer. The spring plate passes the twisted outer opening only when turned 26°; turning it back to 0° locks it.",
           "filter": "/ poke module-1 /",
           "view": "inside"
         },

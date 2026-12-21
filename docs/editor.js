@@ -13,6 +13,8 @@ import { boxModel, FACES } from './lib/assembly.js';
 import { toThree, clearGeometryCache, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
 import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
+import { SectionCaps } from './section-caps.js';
+import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
 
 const DATA = 'data/v3/';
 const STORE = 'mbb-editor-box-v3';
@@ -47,8 +49,9 @@ const isMine = (id) => modules[id]?.origin === 'mine';
 
 /* ------------------------------------------------------------------ state */
 
-const state = { box: null, face: 0, brush: 'poke', hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
-const view = { root: null, parts: [], stages: [] }; // the 3D box: its pieces and how they explode
+const state = { box: null, face: 0, brush: 'poke', turn: 0, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
+const view = { root: null, parts: [], stages: [], mech: [] }; // the 3D box: its pieces, how they explode, what moves
+const mechState = { lid: 0, lock: 0 }; // the Lids and Unlock sliders (mechanisms.js)
 
 // Modules that were renamed: boxes saved (in this browser or as files) with the old id still open.
 // "grip", the hand-turned cover, became the standard cover (id "blank", named Cover) in December 2026, and the perforated
@@ -68,6 +71,8 @@ function normalise(b) {
     vents: FACES.map((f) => f.name).filter((n) => G.ventsOf(b).includes(n)), // walls with built-in vents (the ceiling unless the file says)
     hinges: Object.fromEntries(FACES.map((f) => [f.name, b.hinges?.[f.name]]).filter(([, e]) => G.LID_EDGES.includes(e))), // as set; else G.defaultHinge
     walls,
+    // quarter turns as set, per slot (see G.slotTurnOf); none for a slot not turned
+    turns: Object.fromEntries(Object.entries(b.turns || {}).map(([w, s]) => [w, Object.fromEntries(Object.entries(s || {}).filter(([, d]) => G.SLOT_TURNS.includes(d) && d))]).filter(([, s]) => Object.keys(s).length)),
   };
 }
 // Box file as saved: walls and slots in a stable order, nothing empty.
@@ -82,9 +87,11 @@ function serialise(b) {
   const noLid = FACES.map((f) => f.name).filter((n) => b.noLid.includes(n));
   const hinges = Object.fromEntries(FACES.map((f) => [f.name, b.hinges[f.name]]).filter(([n, e]) => e && !noLid.includes(n)));
   const vents = FACES.map((f) => f.name).filter((n) => b.vents.includes(n));
+  const bySlot = (p, q) => { const [a, c] = p.split(',').map(Number), [d, e] = q.split(',').map(Number); return a - d || c - e; };
+  const turns = Object.fromEntries(FACES.filter((f) => Object.keys(b.turns[f.name] || {}).length).map((f) => [f.name, Object.fromEntries(Object.keys(b.turns[f.name]).sort(bySlot).map((k) => [k, b.turns[f.name][k]]))]));
   // noLid and vents are always written: an empty list gives every wall its lid, the floor
   // included, and no wall vents
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls };
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls, ...(Object.keys(turns).length ? { turns } : {}) };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -101,13 +108,29 @@ function prune() {
     for (const k of Object.keys(w)) { const [r, c] = k.split(',').map(Number); if (r >= rows || c >= cols) delete w[k]; }
     if (!Object.keys(w).length) delete state.box.walls[f.name];
   }
+  for (const f of FACES) {
+    const t = state.box.turns[f.name];
+    if (!t) continue;
+    const { cols, rows } = G.wallGrid(f.name, state.box.size);
+    for (const k of Object.keys(t)) { const [r, c] = k.split(',').map(Number); if (r >= rows || c >= cols) delete t[k]; }
+    if (!Object.keys(t).length) delete state.box.turns[f.name];
+  }
 }
 
+// A slot's turn, 0, 90, 180 or 270 degrees (anticlockwise seen from outside): kept only when not 0.
+function setTurn(face, key, deg) {
+  const turns = state.box.turns;
+  if (deg) (turns[face] ||= {})[key] = deg;
+  else if (turns[face]) { delete turns[face][key]; if (!Object.keys(turns[face]).length) delete turns[face]; }
+}
+
+// Places the brush in a slot, turned as the Turn buttons say (Default and None take no turn).
 function setSlot(face, key, brush) {
   const walls = state.box.walls;
   if (brush === 'default') {
     if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
   } else (walls[face] ||= {})[key] = brush;
+  setTurn(face, key, brush === 'default' || brush === G.PLAIN ? 0 : state.turn);
   changed();
 }
 
@@ -164,6 +187,7 @@ function initSidebar() {
   $('#boxName').addEventListener('change', (e) => { state.box.name = e.target.value.trim() || 'Untitled box'; changed(); });
 
   renderPalette();
+  for (const btn of $('#turnGroup').children) btn.addEventListener('click', () => { state.turn = +btn.dataset.turn; renderSidebar(); });
   // The fill goes in every slot not set to a module: slots set to None take it too.
   $('#fillSel').addEventListener('change', (e) => {
     state.box.fill = e.target.value;
@@ -259,6 +283,7 @@ function renderSidebar() {
   for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
   $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${c ? +pitch().toFixed(2) : '?'} mm apart.`;
   for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
+  for (const btn of $('#turnGroup').children) btn.classList.toggle('active', +btn.dataset.turn === state.turn);
   $('#fillSel').value = b.fill;
   [...$('#wallTabs').children].forEach((btn, i) => {
     const { cols, rows } = G.wallGrid(FACES[i].name, b.size);
@@ -287,8 +312,11 @@ function renderGrid() {
   grid.style.maxWidth = `${Math.round(300 * Math.min(1, cols / Math.max(cols, rows)))}px`;
   const set = state.box.walls[face] || {};
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const key = `${r},${c}`, id = set[key] ?? state.box.fill;
-    const b = el('button', { type: 'button', className: `slot${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}`, textContent: shortOf(id), title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}` });
+    const key = `${r},${c}`, id = set[key] ?? state.box.fill, turn = id === G.PLAIN ? 0 : G.slotTurnOf(state.box, face, key);
+    // the label turns with the module (anticlockwise seen from outside, as the grid is)
+    const label = el('span', { className: 'slot-label', textContent: shortOf(id) });
+    if (turn) label.style.transform = `rotate(${-turn}deg)`;
+    const b = el('button', { type: 'button', className: `slot${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}${turn ? ' turned' : ''}`, title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}${turn ? `, turned ${turn}°` : ''}` }, label);
     if (id !== G.PLAIN) b.style.background = colorOf(id);
     b.dataset.r = r;
     b.dataset.c = c;
@@ -356,7 +384,7 @@ function renderSummary() {
 
 const stage = $('#stage');
 const canvas = $('#canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -395,6 +423,10 @@ function build(refit) {
   view.root = toThree(M.root, (g) => view.parts.push(g));
   world.add(view.root);
   view.stages = prepareExplode(view.root, view.parts);
+  view.mech = prepareMechanisms(view.root);
+  const n = mechanismCounts(view.mech);
+  $('#lockControl').hidden = !n.lock;
+  applyMechanisms(view.mech, mechState);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
   if (state.flat) setFlat(true, view.root);
@@ -409,22 +441,31 @@ function usedIds() {
   ids.delete(G.PLAIN);
   return [...ids];
 }
-function applyLids() { world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; }); }
+function applyLids() {
+  world.traverse((o) => { if (o.name === 'lid') o.visible = !state.hideLids; });
+  $('#lidControl').hidden = !view.mech.some((m) => m.mech.kind === 'lid') || state.hideLids;
+}
+const moveMechanisms = () => { if (view.root) { applyMechanisms(view.mech, mechState); view.root.updateMatrixWorld(true); } };
+$('#lidOpen').addEventListener('input', (e) => { mechState.lid = +e.target.value; moveMechanisms(); });
+$('#lockTurn').addEventListener('input', (e) => { mechState.lock = +e.target.value; moveMechanisms(); });
 
 /* -------------------------------------------------------- explode, section */
 
 // The same tools as the viewer (explode.js). Clicking a slot still works when exploded, since
 // pieces only move along their wall's normal, and ignores whatever the section cuts away.
 const sectionPlane = new THREE.Plane();
+const caps = new SectionCaps(scene); // closes the section's cuts (section-caps.js)
+let capsFor = null;
 function updateSection() {
   const { on } = state.section;
   $('#sectionPos').disabled = !on;
   $('#flipBtn').disabled = !on;
-  if (!on || !view.root) { renderer.clippingPlanes = []; return; }
+  if (!on || !view.root) { renderer.clippingPlanes = []; caps.clear(); capsFor = null; return; }
   const box = new THREE.Box3();
   for (const p of view.parts) box.expandByObject(p);
   placeSection(sectionPlane, box, state.section);
   renderer.clippingPlanes = [sectionPlane];
+  if (capsFor !== view.root) { caps.build(view.root, sectionPlane, box); capsFor = view.root; } else caps.place(sectionPlane, box);
 }
 $('#explode').addEventListener('input', (e) => {
   state.explode = +e.target.value;
@@ -490,12 +531,13 @@ function slotAt(e) {
     .filter((h) => !state.section.on || sectionPlane.distanceToPoint(h.point) >= 0)
     .filter((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   if (!hits.length) return null;
-  let wall = hits[0].object;
-  while (wall && !wall.userData.face) wall = wall.parent;
+  let wall = hits[0].object, frame = null;
+  while (wall && !wall.userData.face) { if (wall.userData.mech?.kind === 'lid') frame = wall; wall = wall.parent; }
   if (!wall) return null;
   const fi = FACES.findIndex((f) => f.name === wall.userData.face);
   const { cols, rows } = G.wallGrid(FACES[fi].name, state.box.size);
-  const p = wall.worldToLocal(hits[0].point.clone());
+  // in the wall's frame; a lid's own frame is the wall's when it is shut, so one opened still picks right
+  const p = (frame || wall).worldToLocal(hits[0].point.clone());
   const P = pitch(), c = Math.round(p.x / P + (cols - 1) / 2), row = Math.round((rows - 1) / 2 - p.y / P);
   if (c < 0 || c >= cols || row < 0 || row >= rows) return null;
   return { fi, key: `${row},${c}` };

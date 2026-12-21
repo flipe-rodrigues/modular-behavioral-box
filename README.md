@@ -20,7 +20,8 @@ Most behavioral boxes are built around one task: the ports, lights and speakers 
 The [viewer](https://flipe-rodrigues.github.io/modular-behavioral-box/) runs in the browser with nothing to install. Drag to orbit, scroll to zoom and click any part to see its name and size. Use the controls to:
 
 - **Explode** the assembly, so you can see how walls, layers, modules and twist-locks fit together;
-- **Section** it along X, Y or Z, to look inside the box and through the three acrylic layers;
+- **Section** it along X, Y or Z, to look inside the box and through the three acrylic layers (the cut faces are filled in each layer's colour);
+- **Open the lids** on their hinges and **turn the modules** between locked and the angle they go in at (v3, in the viewer and the box editor);
 - switch between **Acrylic** (inner white, middle black, outer crystal), **CAD** and **Clay** colours, plus wireframe and **Flat** (the lighting off: no reflections, edges drawn);
 - **isolate**, hide or filter individual parts, and show overall **dimensions**;
 - put an adult Long-Evans **rat** (22 cm head and body) and/or a C57BL/6 **mouse** (a 3D scan of a 22 g female, at its own size) to scale inside the box or beside it ([sources and licences](docs/models/animals/README.md));

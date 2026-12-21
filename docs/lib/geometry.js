@@ -1019,6 +1019,12 @@ export function moduleTurn(mod, face, x, y) {
   return ((Math.round(ang / (Math.PI / 2)) % 4) + 4) % 4;
 }
 
+// A slot's turn (the box file's turns: wall, then slot, then degrees, anticlockwise seen from
+// outside): the module is turned that much more in its slot than moduleTurn turns it. The
+// twist-lock and the peek holes turn into themselves by quarter turns, so any quarter turn locks.
+export const SLOT_TURNS = [0, 90, 180, 270];
+export const slotTurnOf = (box, wall, key) => box.turns?.[wall]?.[key] ?? 0;
+
 // Walls made without a lid when the box file has no noLid: the floor, which nobody opens.
 export const DEFAULT_NO_LID = ['bottom'];
 export const noLidOf = (box) => box.noLid ?? DEFAULT_NO_LID;
@@ -1080,6 +1086,18 @@ export function checkBox(box, moduleIds, fasteners) {
       const m = /^(\d+),(\d+)$/.exec(key);
       if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
       if (!known(id)) problems.push(`${wall} slot "${key}": "${id}" is not a module`);
+    }
+  }
+  if (box.turns !== undefined) {
+    if (!box.turns || typeof box.turns !== 'object' || Array.isArray(box.turns)) problems.push('turns must map walls to slots');
+    else for (const [wall, slots] of Object.entries(box.turns)) {
+      let grid;
+      try { grid = wallGrid(wall, size); } catch (e) { problems.push(`turns: ${e.message}`); continue; }
+      for (const [key, deg] of Object.entries(slots || {})) {
+        const m = /^(\d+),(\d+)$/.exec(key);
+        if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`turns: ${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
+        if (!SLOT_TURNS.includes(deg)) problems.push(`turns: ${wall} slot "${key}" is turned ${deg}°: it must be ${SLOT_TURNS.join(', ')}`);
+      }
     }
   }
   return problems;

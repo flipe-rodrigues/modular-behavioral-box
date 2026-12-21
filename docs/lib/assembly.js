@@ -122,7 +122,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       return { name, translation: [0, 0, h + T * li], mesh: { key: `${w.key}|${part}|${L}`, id: `${name}|${w.key}`, name: `${name}${tag}`, material: L, loops: loopsOf(outline, holes), depth: T } };
     };
     G.LAYERS.forEach((L, li) => wn.children.push(layer('frame', L, li)));
-    const lid = w.lid ? { name: 'lid', children: G.LAYERS.map((L, li) => layer('lid', L, li)) } : null;
+    const lid = w.lid ? { name: 'lid', mech: lidMechanism(template, ctx, w.hardware, h), children: G.LAYERS.map((L, li) => layer('lid', L, li)) } : null;
     if (lid) { wn.children.push(lid); lids++; }
     // the vents' black plugs, glued into the outer layer (cut from the middle layer's sheet)
     for (const v of w.vents || []) {
@@ -155,8 +155,10 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
       counts[type] = (counts[type] || 0) + 1;
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
+        mech: { kind: 'lock', angle: template.lock.insertAngle }, // see mechanisms.js
         // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
-        ...(() => { const k = G.moduleTurn(modFiles[type], f.name, s.x, s.y); return k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}; })(),
+        // and then as much more as the box file turns that slot (G.slotTurnOf)
+        ...(() => { const k = (G.moduleTurn(modFiles[type], f.name, s.x, s.y) + G.slotTurnOf(box, f.name, s.key) / 90) % 4; return k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}; })(),
         children: [
           ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
@@ -166,6 +168,18 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     root.children.push(wn);
   });
   return { problems: [], ctx, size, half, outside, root, modules, components, wallFor, typeAt, counts, plainSlots, lids };
+}
+
+// How a lid swings open (see mechanisms.js): about its hinge pins' axis, in the wall's frame (the
+// lid node's parent), turning its far edge out of the box. The pins lie along the hinge edge, at
+// the lid's edge (y = -B in the lid's canonical frame, see hingedLid) and a knuckle's radius above
+// the wall's outer face (see lidHardware). angle: how far the lid opens, degrees.
+export const LID_OPENS = 110;
+function lidMechanism(template, ctx, hw, h) {
+  if (!hw) return undefined;
+  const rk = template.wall.lid.hinged.hinge.knuckleDiameter / 2;
+  const turn = ([x, y]) => { for (let i = 0; i < ((hw.turns % 4) + 4) % 4; i++) [x, y] = [-y, x]; return [x, y]; };
+  return { kind: 'lid', point: [...turn([0, -hw.B]), h + 3 * ctx.thickness + rk], axis: [...turn([1, 0]), 0], angle: LID_OPENS };
 }
 
 // A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
