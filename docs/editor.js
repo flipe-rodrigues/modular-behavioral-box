@@ -124,6 +124,15 @@ function setTurn(face, key, deg) {
   else if (turns[face]) { delete turns[face][key]; if (!Object.keys(turns[face]).length) delete turns[face]; }
 }
 
+// Turns the module in a slot a quarter turn more, anticlockwise seen from outside (right-click a
+// slot); a slot set to None has nothing to turn.
+function turnSlot(face, key) {
+  const id = state.box.walls[face]?.[key] ?? state.box.fill;
+  if (id === G.PLAIN) return;
+  setTurn(face, key, (G.slotTurnOf(state.box, face, key) + 90) % 360);
+  changed();
+}
+
 // Places the brush in a slot, turned as the Turn buttons say (Default and None take no turn).
 function setSlot(face, key, brush) {
   const walls = state.box.walls;
@@ -321,6 +330,7 @@ function renderGrid() {
     b.dataset.r = r;
     b.dataset.c = c;
     b.addEventListener('click', () => setSlot(face, key, state.brush));
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); turnSlot(face, key); });
     grid.append(b);
   }
   // the lid: the inner (rows − 2) × (cols − 2) slots
@@ -514,6 +524,14 @@ $('#flatBtn').addEventListener('click', (e) => {
 const ray = new THREE.Raycaster();
 let down = null;
 canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+// a right-click without a drag (a right-drag pans) turns the module under the pointer
+canvas.addEventListener('pointerup', (e) => {
+  if (e.button !== 2 || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+  const hit = slotAt(e);
+  if (!hit) return;
+  state.face = hit.fi;
+  turnSlot(FACES[hit.fi].name, hit.key);
+});
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || e.button !== 0) return;
   const hit = slotAt(e);
