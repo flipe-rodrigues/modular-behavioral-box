@@ -15,6 +15,7 @@ import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { SectionCaps } from './section-caps.js';
 import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
+import { camerasPanel } from './cameras-panel.js';
 
 const DATA = 'data/v3/';
 const STORE = 'mbb-editor-box-v3';
@@ -24,8 +25,8 @@ const getJSON = async (p) => { const r = await fetch(DATA + p, { cache: 'no-cach
 
 /* ------------------------------------------------------------------- data */
 
-const [template, fasteners, index, example] = await Promise.all([
-  getJSON('template.json'), getJSON('fasteners.json'), getJSON('modules/index.json'), getJSON('boxes/example.json'),
+const [template, fasteners, index, example, catalogue] = await Promise.all([
+  getJSON('template.json'), getJSON('fasteners.json'), getJSON('modules/index.json'), getJSON('boxes/example.json'), getJSON('cameras.json'),
 ]);
 const modules = {};
 for (const dir of ['core', 'community']) {
@@ -73,6 +74,8 @@ function normalise(b) {
     walls,
     // quarter turns as set, per slot (see G.slotTurnOf); none for a slot not turned
     turns: Object.fromEntries(Object.entries(b.turns || {}).map(([w, s]) => [w, Object.fromEntries(Object.entries(s || {}).filter(([, d]) => G.SLOT_TURNS.includes(d) && d))]).filter(([, s]) => Object.keys(s).length)),
+    // the cameras the planner placed (cameras-panel.js), if any
+    ...(b.cameras?.mounts?.length && typeof b.cameras.model === 'string' ? { cameras: JSON.parse(JSON.stringify(b.cameras)) } : {}),
   };
 }
 // Box file as saved: walls and slots in a stable order, nothing empty.
@@ -91,7 +94,7 @@ function serialise(b) {
   const turns = Object.fromEntries(FACES.filter((f) => Object.keys(b.turns[f.name] || {}).length).map((f) => [f.name, Object.fromEntries(Object.keys(b.turns[f.name]).sort(bySlot).map((k) => [k, b.turns[f.name][k]]))]));
   // noLid and vents are always written: an empty list gives every wall its lid, the floor
   // included, and no wall vents
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls, ...(Object.keys(turns).length ? { turns } : {}) };
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls, ...(Object.keys(turns).length ? { turns } : {}), ...(b.cameras?.mounts?.length ? { cameras: b.cameras } : {}) };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -165,12 +168,15 @@ function setHinge(face, edge) {
 }
 
 function changed({ refit = false } = {}) {
+  cams.prune();
   save();
   renderSidebar();
   scheduleBuild(refit);
 }
 
 /* ---------------------------------------------------------------- sidebar */
+
+const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed() });
 
 const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
 
@@ -310,6 +316,7 @@ function renderSidebar() {
   renderWallNote();
   renderGrid();
   renderSummary();
+  cams.render();
 }
 
 function renderGrid() {
@@ -423,7 +430,7 @@ function scheduleBuild(refit) {
 function build(refit) {
   state.error = null;
   let M;
-  try { M = boxModel({ template, fasteners, modules, box: state.box }); } catch (err) { state.error = err.message; console.error(err); }
+  try { M = boxModel({ template, fasteners, modules, box: state.box, cameras: catalogue }); } catch (err) { state.error = err.message; console.error(err); }
   if (M) state.model = M;
   renderSummary();
   renderWallNote();
@@ -441,6 +448,7 @@ function build(refit) {
   applyLids();
   if (state.flat) setFlat(true, view.root);
   if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
+  cams.draw(world);
   updateSection();
   if (refit) fit();
 }

@@ -1,0 +1,14 @@
+{
+  "schema": "mbb-module/1",
+  "id": "camera",
+  "name": "Camera",
+  "template": "v3",
+  "origin": "core",
+  "printed": true,
+  "note": "A Blackfly S camera's mount, 3D printed (PETG) in one piece: the face, spring and outer plates of a cover, as if glued, with a Ø44 opening (Ø26.4 on 3 mm sheet) the lens looks through and may reach into, and on the outside a cradle the camera screws to by its bottom M3 holes, tilted as the box file's cameras entry for its slot says (made by lib/cameras.js; the editor's Cameras panel places them and writes each slot's STL). Only for slots out of the animal's reach: the ceiling, and the side walls' upper rows. Lock it by turning the cradle; there is no key socket.",
+  "pieces": {
+    "face": { "material": "printed", "features": [{ "type": "circle", "d": 44, "at": [0, 0] }] },
+    "spring": { "material": "printed", "features": [{ "type": "circle", "d": 44, "at": [0, 0] }] },
+    "outer": { "material": "printed", "features": [{ "type": "circle", "d": 44, "at": [0, 0] }] }
+  }
+}

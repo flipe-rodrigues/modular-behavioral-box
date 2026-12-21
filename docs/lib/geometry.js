@@ -252,8 +252,8 @@ export function keepArmWidth(outline, arm, k) {
   return { ...outline, points };
 }
 // How a piece is drawn in 3D: by its layer's acrylic, unless it is cut from a sheet of its own
-// (the poke's opal lens).
-export const OWN_LOOKS = ['opal'];
+// (the poke's opal lens), or printed (the camera mount).
+export const OWN_LOOKS = ['opal', 'printed'];
 // How a piece looks: by the sheet it is cut from where that is known (a black slug in the inner
 // layer is black), else by its layer.
 const LOOK_OF_SHEET = { white: 'inner', black: 'middle', clear: 'outer' };
@@ -291,7 +291,7 @@ export function moduleParts(template, mod, ctx) {
     const outline = softShape(shape(drawn), false, R);
     const holes = [...(own.holes || tp.holes), ...(own.features || [])].map((f) => softShape(shape(f), true, R));
     const scores = (own.scores || []).map((f) => toPolygon(shape(f), 0.02));
-    parts.push({ id: tp.id, name: tp.name, layer: tp.layer, material: tp.material, z: T * k, outline, holes, scores });
+    parts.push({ id: tp.id, name: tp.name, layer: tp.layer, material: own.material ?? tp.material, z: T * k, outline, holes, scores });
   });
   for (const x of mod.extraPieces || []) {
     const R = cornerRadius(template);
@@ -1099,6 +1099,21 @@ export function checkBox(box, moduleIds, fasteners) {
         if (!SLOT_TURNS.includes(deg)) problems.push(`turns: ${wall} slot "${key}" is turned ${deg}°: it must be ${SLOT_TURNS.join(', ')}`);
       }
     }
+  }
+  // cameras: { model, mounts: [{ wall, slot, lens, aim: [x, y, z] }] }, each mount in a camera slot
+  // (lib/cameras.js; the model and lenses are checked against cameras.json there)
+  if (box.cameras !== undefined) {
+    const c = box.cameras;
+    if (!c || typeof c !== 'object' || typeof c.model !== 'string' || !Array.isArray(c.mounts)) problems.push('cameras must be { model, mounts: [...] }');
+    else c.mounts.forEach((m, i) => {
+      let grid;
+      try { grid = wallGrid(m?.wall, size); } catch { problems.push(`cameras: mount ${i + 1}'s wall "${m?.wall}" is not a wall`); return; }
+      const k = /^(\d+),(\d+)$/.exec(m.slot ?? '');
+      if (!k || +k[1] >= grid.rows || +k[2] >= grid.cols) problems.push(`cameras: mount ${i + 1}'s slot "${m.slot}" is outside the ${m.wall} wall's ${grid.cols} × ${grid.rows} grid`);
+      else if ((box.walls?.[m.wall]?.[m.slot] ?? box.fill ?? 'blank') !== 'camera') problems.push(`cameras: ${m.wall} slot ${m.slot} has a camera but no camera module`);
+      if (typeof m.lens !== 'string') problems.push(`cameras: mount ${i + 1} has no lens`);
+      if (!Array.isArray(m.aim) || m.aim.length !== 3 || !m.aim.every(Number.isFinite)) problems.push(`cameras: mount ${i + 1}'s aim must be [x, y, z] in mm`);
+    });
   }
   return problems;
 }

@@ -9,6 +9,7 @@
 // - mesh: { key, id, name, material, loops, depth }, where key names identical geometry,
 //   material is inner | middle | outer | back, and loops is the outline then its holes.
 import * as G from './geometry.js';
+import * as CAM from './cameras.js';
 
 const lidChecks = new Map(); // lid hardware checks, by wall size, hinge edge and sheet
 
@@ -44,7 +45,8 @@ const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h
 // Walls listed in box.noLid (the floor if the box file has none) are one piece per layer, with their inner modules in the wall itself.
 // Every other wall has a lid, hinged on the edge box.hinges names for it (G.defaultHinge if none),
 // with its hinges and two latches (G.lidHardware) on the wall and the lid.
-export function boxModel({ template, fasteners, modules: modFiles, box }) {
+// cameras: the camera catalogue (cameras.json), to draw the cameras box.cameras places.
+export function boxModel({ template, fasteners, modules: modFiles, box, cameras: catalogue }) {
   const problems = G.checkBox(box, new Set(Object.keys(modFiles)), fasteners);
   if (problems.length) return { problems };
   const ctx = G.sheetContext(box.sheet, fasteners);
@@ -104,6 +106,15 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
   }
   if (problems.length) return { problems };
 
+  // the cameras the box file places (lib/cameras.js), by "wall|slot"
+  const camerasAt = new Map();
+  if (box.cameras && catalogue && modFiles[CAM.CAMERA]) {
+    const pb = CAM.plannerBox({ template, fasteners, modules: modFiles, box });
+    const { out, problems: cp } = CAM.placedCameras(pb, catalogue, box.cameras);
+    if (cp.length) return { problems: cp };
+    for (const c of out) camerasAt.set(`${c.slot.wall}|${c.slot.key}`, { pb, c });
+  }
+
   const counts = {};
   let plainSlots = 0, lids = 0;
   const root = { name: 'v3 box', children: [] };
@@ -152,16 +163,18 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     for (const s of w.slots) {
       const type = typeAt(f.name, s.key);
       if (type === G.PLAIN) continue;
+      // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
+      // and then as much more as the box file turns that slot (G.slotTurnOf)
+      const k = (G.moduleTurn(modFiles[type], f.name, s.x, s.y) + G.slotTurnOf(box, f.name, s.key) / 90) % 4;
       counts[type] = (counts[type] || 0) + 1;
       (s.lid && lid ? lid : wn).children.push({
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
         mech: { kind: 'lock', angle: template.lock.insertAngle }, // see mechanisms.js
-        // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
-        // and then as much more as the box file turns that slot (G.slotTurnOf)
-        ...(() => { const k = (G.moduleTurn(modFiles[type], f.name, s.x, s.y) + G.slotTurnOf(box, f.name, s.key) / 90) % 4; return k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}; })(),
+        ...(k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}),
         children: [
           ...modules[type].map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${type}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
+          ...cameraNodes(camerasAt.get(`${f.name}|${s.key}`), catalogue, k),
         ],
       });
     }
@@ -180,6 +193,16 @@ function lidMechanism(template, ctx, hw, h) {
   const rk = template.wall.lid.hinged.hinge.knuckleDiameter / 2;
   const turn = ([x, y]) => { for (let i = 0; i < ((hw.turns % 4) + 4) % 4; i++) [x, y] = [-y, x]; return [x, y]; };
   return { kind: 'lid', point: [...turn([0, -hw.B]), h + 3 * ctx.thickness + rk], axis: [...turn([1, 0]), 0], angle: LID_OPENS };
+}
+
+// A camera, its lens and its printed cradle (lib/cameras.js) as nodes in its module's frame,
+// turned back by the module's k quarter turns. The cameras are components (not cut, noCap).
+function cameraNodes(at, catalogue, k) {
+  if (!at) return [];
+  return CAM.cradleParts(at.pb, catalogue, at.c, k).map((p, i) => ({
+    name: `camera module ${p.name}`, translation: p.translation, rotation: p.rotation,
+    mesh: { key: `camera|${at.c.slot.wall}|${at.c.slot.key}|${i}|${p.translation.map((x) => x.toFixed(2)).join(',')}`, id: `camera module ${p.name}`, name: `camera module ${p.name}`, material: p.material, loops: [p.loops[0].map(([x, y]) => [x, y])], depth: p.depth },
+  }));
 }
 
 // A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of

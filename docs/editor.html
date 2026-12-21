@@ -96,6 +96,20 @@
         <p class="panel-text" id="wallNote">Seen from outside. The dashed area is the removable lid.</p>
       </section>
 
+      <section class="panel" id="camPanel">
+        <h3 class="panel-label">Cameras</h3>
+        <div class="field-row cam-row">
+          <label class="field"><span>Cameras</span><input type="number" id="camCount" min="1" max="8" step="1" value="4"></label>
+          <button type="button" class="small-btn" id="camPlan" title="Pick the camera, the lenses, the slots and the tilts for 3D pose of the animal on the floor (Teledyne FLIR Blackfly S, C-mount lenses; data/v3/cameras.json)">Place cameras</button>
+          <button type="button" class="small-btn" id="camClear" hidden title="Take the cameras off: their slots go back to the fill">Remove</button>
+        </div>
+        <p class="panel-text" id="camNote"></p>
+        <table class="cam-table" id="camModels" hidden></table>
+        <ol class="cam-list" id="camList"></ol>
+        <label class="check"><input type="checkbox" id="camViews" checked> <span>Show their views, and the error on the floor</span></label>
+        <p class="panel-text">On the floor: the 3D error at the animal's body height, green (0.3 mm per pixel of keypoint error) to red (1.2 mm or more; 0.18 to 0.72 mm on the mouse box); grey where fewer than two cameras see. Each mount is printed (PETG): the cover's three plates in one piece, with a Ø44 opening, and a cradle the camera screws to by its bottom M3 holes. Lock it by turning the cradle.</p>
+      </section>
+
       <section class="panel grow">
         <h3 class="panel-label">Summary</h3>
         <ul class="problems" id="problems" hidden></ul>

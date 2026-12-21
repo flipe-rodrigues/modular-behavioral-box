@@ -55,7 +55,7 @@ for (const dir of ['core', 'community']) {
     for (const x of found.filter((y) => y.level === 'warning')) log(`  module ${m.id}, ${x.piece} hole ${x.feature + 1}: ${x.text}`);
   }
 }
-const M = A.boxModel({ template, fasteners, modules: modFiles, box: BOX });
+const M = A.boxModel({ template, fasteners, modules: modFiles, box: BOX, cameras: readJSON(`${DATA}/cameras.json`) });
 if (M.problems.length) throw new Error(`box file:\n  ${M.problems.join('\n  ')}`);
 const { ctx, size, modules } = M;
 const T = ctx.thickness;
