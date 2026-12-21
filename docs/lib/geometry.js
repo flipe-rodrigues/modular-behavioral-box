@@ -295,7 +295,8 @@ export function moduleParts(template, mod, ctx) {
   });
   for (const x of mod.extraPieces || []) {
     const R = cornerRadius(template);
-    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: T * x.stack, outline: softShape(shape(x.outline), false, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
+    // a slug ("slug": true) is what a hole cut in place leaves: its outline is that hole as cut, rounded where the hole is
+    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: T * x.stack, outline: softShape(shape(x.outline), !!x.slug, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
   }
   return parts;
 }
@@ -515,15 +516,17 @@ export function hingedLid(template, ctx, lx, ly, edge = 'bottom') {
   // the opening, its flats against the channel's sides so it cannot turn, to the channel's end
   // under the screw. The lid has a channel at every hole, on every edge; the wall has them at the
   // hinges' and the keepers' screws, out of its opening. Channels are the nut's width across flats
-  // plus nutPlay a side, and reach its half width across corners plus nutPlay past the screw.
+  // plus nutPlay a side, and end in the nut's shape: the two far faces of a hexagon that wide across
+  // flats, centred on the screw (its far corner 2/√3 of the half width past the screw), so the
+  // channel stops short of the cavities beside it everywhere but on its axis.
   // Not on a sheet whose screw has lidNuts: false (fasteners.json): there the screws are tapped into
   // the outer layer.
   const nutted = S.lidNuts !== false, nut = S.nutSize, np = H.nutPlay ?? 0.15;
-  const chHalf = nut.acrossFlats / 2 + np, chPast = Math.min(nut.acrossCorners, (2 * nut.acrossFlats) / Math.sqrt(3)) / 2 + np;
+  const chHalf = nut.acrossFlats / 2 + np, chPast = (2 * chHalf) / Math.sqrt(3), shoulder = chHalf / Math.sqrt(3);
   // a channel for the screw at canonical point c on edge s, from the edge line at local y = edgeY
   const channel = (c, s, edgeY) => {
-    const [x, y] = local(c, s), to = y + Math.sign(y - edgeY) * chPast;
-    return { side: s, x, hw: chHalf, to, rect: [[x - chHalf, edgeY], [x + chHalf, edgeY], [x + chHalf, to], [x - chHalf, to]].map((p) => canon(p, s)) };
+    const [x, y] = local(c, s), d = Math.sign(y - edgeY), to = y + d * chPast, sh = y + d * shoulder;
+    return { side: s, x, hw: chHalf, to, shoulder: sh, rect: [[x - chHalf, edgeY], [x + chHalf, edgeY], [x + chHalf, sh], [x, to], [x - chHalf, sh]].map((p) => canon(p, s)) };
   };
   const keeperList = latches.flatMap((l) => l.keeperScrews), wallSide = [...hinges.flatMap((h) => h.wallScrews), ...keeperList];
   const lidUsed = [...hinges.flatMap((h) => h.lidScrews), ...latches.flatMap((l) => l.housingScrews)];
@@ -552,13 +555,14 @@ export function hingedLid(template, ctx, lx, ly, edge = 'bottom') {
 
 // A rectangle of half sizes (a, b), anticlockwise as rectPts, its corners rounded to r, with
 // notches into its edges: notches[s] for edge s (from the bottom, anticlockwise), each { x, hw,
-// to } in that edge's own frame (x along it anticlockwise, y = -across at the edge; see
+// to, shoulder? } in that edge's own frame (x along it anticlockwise, y = -across at the edge; see
 // hingedLid): hw either side of x, from the edge to y = to (out of the rectangle for a hole's
-// channel, into it for an outline's).
+// channel, into it for an outline's); with a shoulder, the notch ends in a point at to, its sides
+// running straight to the shoulder (a hexagonal end).
 function notchedRect(a, b, notches, r = 0) {
   const edge = (along, across, list) => [
     ...(r > 0 ? arc([-along + r, -across + r], r, Math.PI, 1.5 * Math.PI) : [[-along, -across]]),
-    ...[...list].sort((p, q) => p.x - q.x).flatMap((n) => [[n.x - n.hw, -across], [n.x - n.hw, n.to], [n.x + n.hw, n.to], [n.x + n.hw, -across]]),
+    ...[...list].sort((p, q) => p.x - q.x).flatMap((n) => [[n.x - n.hw, -across], [n.x - n.hw, n.shoulder ?? n.to], ...(n.shoulder != null ? [[n.x, n.to]] : []), [n.x + n.hw, n.shoulder ?? n.to], [n.x + n.hw, -across]]),
   ];
   return [0, 1, 2, 3].flatMap((s) => turn(edge(s % 2 ? b : a, s % 2 ? a : b, notches[s] || []), s));
 }

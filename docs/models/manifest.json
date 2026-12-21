@@ -386,7 +386,7 @@
           "id": "landmark",
           "label": "Landmark",
           "group": "Modules",
-          "description": "A visual landmark, from v1: the cover with the 10 × 37.5 mm slot in its white face disc, upright when locked, filled flush by a black slug, so the animal sees a black bar. From outside, the slot is scored small on the clear X's hub, over the slot and turned with it: it marks the module as a landmark and shows which way the bar stands. Otherwise it is the cover: same spring plate, same X, turned by hand or by the hex key.",
+          "description": "A visual landmark, from v1: the cover with the v1 landmark's bar, reshaped as two lobes joined through the hex key socket, cut upright from the black spring plate (the socket still takes the key). The black piece that cut leaves is turned a quarter turn into the same shape in the white face disc, so the animal sees a black bar lying across. Seen from outside through the clear X, the upright cut shows the white face with the bar across it.",
           "filter": "/ landmark module-1 /",
           "view": "inside"
         },
