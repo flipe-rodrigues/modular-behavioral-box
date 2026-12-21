@@ -82,6 +82,7 @@
       "roughness": 0.5
     }
   ],
+  "defaultVersion": "v3",
   "versions": [
     {
       "id": "v1",

@@ -907,7 +907,9 @@ function updateHash() {
 
 function fromHash() {
   const [vid, iid] = location.hash.slice(1).split('/');
-  const v = state.manifest.versions.find((x) => x.id === vid) || state.manifest.versions[0];
+  // a link without a version (or with one that no longer exists) opens the manifest's defaultVersion
+  const { versions, defaultVersion } = state.manifest;
+  const v = versions.find((x) => x.id === vid) || versions.find((x) => x.id === defaultVersion) || versions[0];
   selectVersion(v, iid);
 }
 
