@@ -60,7 +60,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle",
+      "match": "middle|vent plug",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -298,7 +298,7 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ joint screws and thin hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and latch (orange), builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
@@ -319,7 +319,7 @@
           "label": "Test coupon box",
           "group": "Assembly",
           "source": "models/v3/coupon-box.glb",
-          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a poke, a light and a speaker, and covers on the other three. The joint screws and thin hex nuts (orange) hold the edges. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
+          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a poke, a light and a speaker, and covers on the other three. The joint screws and nylon hex nuts (orange) hold the edges. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
         },
         {
           "id": "wall",

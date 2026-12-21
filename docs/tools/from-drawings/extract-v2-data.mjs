@@ -24,7 +24,8 @@ const REPO = resolve(HERE, '../../..');
 const G = await import(pathToFileURL(resolve(REPO, 'docs/lib/geometry.js')));
 const OUT = resolve(REPO, 'docs/data/v3');
 const FASTENERS = JSON.parse(readFileSync(`${OUT}/fasteners.json`, 'utf8'));
-const CTX = G.sheetContext({ thickness: 5 }, FASTENERS);
+// the v2 drawings' joint nut pocket (v3 widened it for its nylon nut)
+const CTX = G.sheetContext({ thickness: 5 }, { ...FASTENERS, screws: { ...FASTENERS.screws, M3: { ...FASTENERS.screws.M3, jointSlot: { ...FASTENERS.screws.M3.jointSlot, nutWidth: 6.17, nutThickness: 2.15 } } } });
 const WRITE = process.argv.includes('--write'), FORCE = process.argv.includes('--force');
 const MODULE_PDF = 'v2/Module_scale_test_V3_SPRING_MECH_FA_Complete_Set.pdf';
 const WALL_PDF = 'v2/Updated_walls_full_set-Lid_Wall_Test_V1_Drawing.pdf';

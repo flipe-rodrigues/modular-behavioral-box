@@ -122,6 +122,11 @@ export function boxModel({ template, fasteners, modules: modFiles, box }) {
     G.LAYERS.forEach((L, li) => wn.children.push(layer('frame', L, li)));
     const lid = w.lid ? { name: 'lid', children: G.LAYERS.map((L, li) => layer('lid', L, li)) } : null;
     if (lid) { wn.children.push(lid); lids++; }
+    // the vents' black plugs, glued into the outer layer (cut from the middle layer's sheet)
+    for (const v of w.vents || []) {
+      const rel = (l) => l.map(([x, y]) => [x - v.at[0], y - v.at[1]]), key = `vent plug|${T}|${v.turn.toFixed(3)}`;
+      (v.part === 'lid' && lid ? lid : wn).children.push({ name: 'vent plug', translation: [v.at[0], v.at[1], h + 2 * T], mesh: { key, id: key, name: 'vent plug (black, cut from the middle layer)', material: 'middle', loops: [rel(v.plug.outline), ...v.plug.holes.map(rel)], depth: T } });
+    }
     for (const p of w.hardwareParts) {
       const [x, y, z] = p.translation;
       (p.attach === 'lid' && lid ? lid : wn).children.push({ name: p.name, translation: [x, y, h + 3 * T + z], rotation: p.rotation, mesh: { key: `hw|${p.key}`, id: `hw|${p.key}`, name: p.name, material: p.material, loops: p.loops, depth: p.depth } });

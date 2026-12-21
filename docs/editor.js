@@ -232,7 +232,7 @@ function renderWallNote() {
   $('#wallNote').textContent = (hasLid
     ? `Seen from outside. The dashed area is the lid, hinged on its ${hingeOf(face)} edge (solid line) with printed hinges, and latched on the opposite edge: pull the latch's peg toward the lid's middle and lift.`
     : 'Seen from outside. No lid: each layer of this wall is cut in one piece, with no lid cut-out.')
-    + (vents ? ` Built in: ${vents} vents at the slot junctions and along the edges, where they fit (not on the lid's edges): holes in the inner and outer layers, off each other, joined by a pocket in the middle layer.` : '');
+    + (vents ? ` Built in: ${vents} vents at the slot junctions and along the edges, where they fit (not on the lid's edges): slots in the inner layer, a black plug with slots glued into the outer layer turned 45° (off the inner ones), and the pocket it leaves in the middle layer joining them.` : '');
 }
 
 function renderSidebar() {
@@ -243,7 +243,7 @@ function renderSidebar() {
   $('#sheetH').value = b.sheet.height;
   let c = null;
   try { c = sheetCtx(); } catch { /* reported in the summary */ }
-  $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and thin hex nuts; every screw hole and nut slot is sized for them.` : '';
+  $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and nylon hex nuts; every screw hole and nut slot is sized for them.` : '';
   for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
   $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${c ? +pitch().toFixed(2) : '?'} mm apart.`;
   for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
@@ -331,7 +331,7 @@ function renderSummary() {
   if (joints) {
     row('Joint hardware', 'nylon: the nuts drop in through the slits once the walls stand together', 'text');
     row(`  ${joints} ×`, `${M.ctx.screw.size} × ${M.wallFor(0).joint.length} screw`, 'text');
-    row(`  ${joints} ×`, `${M.ctx.screw.size} ${M.ctx.screw.nut.replace(/^hex, thin,/, 'thin hex nut,')}`, 'text');
+    row(`  ${joints} ×`, `${M.ctx.screw.size} ${M.ctx.screw.nut}`, 'text');
   }
   if (bill.size) {
     row('Lid hardware', 'printed (PETG) and bought, for every lid', 'text');

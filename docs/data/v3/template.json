@@ -1028,7 +1028,7 @@
       "headOffset": 1.5,
       "slitLayer": "outer",
       "perEdge": 4,
-      "note": "perEdge screws along each edge where two walls meet (4; v2 had 2, v1 more), spread evenly: each wall has half of them, cross slots on the half of its edge that reaches out and screw holes on the half that stays back. Each screw goes through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
+      "note": "perEdge screws along each edge where two walls meet (4; v2 had 2, v1 more), spread evenly, one in each of the edge's perEdge teeth: each wall's edge alternates teeth (reaching out one thickness, each with a cross slot) and recesses (each with a screw hole), and the wall alongside has its teeth in those recesses. Each screw goes through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
     },
     "lid": {
       "screws": {
@@ -1037,7 +1037,7 @@
       },
       "note": "a lid is the inner (rows − 2) × (cols − 2) slots; its outer layer has ears with screws at the lid corners into the middle frame",
       "hinged": {
-        "note": "Every lid is hinged; this replaces the screwed ears below, which are the v2 lid as drawn, kept for the v2 check only. The lid is a plain rectangle in each layer; its inner layer is ledge smaller on every edge, so the wall's inner layer reaches under the lid's middle layer and the lid cannot be pushed into the box. gap: between lid and wall in every layer (opening, the far edge's inner corner swings about 0.4 mm toward the wall before it rises clear). All the hardware is printed and screwed onto the outer layers, where there is room between the slot openings. Each screw passes the outer layer into a thin hex nut in the middle layer, in a channel from the lid opening’s edge (nutLayer): with the lid open, the nut slides in from the opening, its flats against the channel’s sides so it cannot turn, to the channel’s end under the screw. Wall-side screws get channels out of the wall’s opening, lid-side ones into the lid’s edge; nutPlay is the channel’s play a side (not scaled). On 3 mm sheet the M2 nut’s channel does not fit between the spring plates’ cavities (fasteners lidNuts: false): there the screws are tapped into the outer layer. Sizes are for the rat box (5 mm sheet) and scale with the sheet, except play (the printed parts' fit) and the screws (from fasteners.json).",
+        "note": "Every lid is hinged; this replaces the screwed ears below, which are the v2 lid as drawn, kept for the v2 check only. The lid is a plain rectangle in each layer; its inner layer is ledge smaller on every edge, so the wall's inner layer reaches under the lid's middle layer and the lid cannot be pushed into the box. gap: between lid and wall in every layer (opening, the far edge's inner corner swings about 0.4 mm toward the wall before it rises clear). All the hardware is printed and screwed onto the outer layers, where there is room between the slot openings. Each screw passes the outer layer into a nylon hex nut in the middle layer, in a channel from the lid opening’s edge (nutLayer): with the lid open, the nut slides in from the opening, its flats against the channel’s sides so it cannot turn, to the channel’s end under the screw. Wall-side screws get channels out of the wall’s opening, lid-side ones into the lid’s edge; nutPlay is the channel’s play a side (not scaled). On 3 mm sheet the M2 nut’s channel does not fit between the spring plates’ cavities (fasteners lidNuts: false): there the screws are tapped into the outer layer. Sizes are for the rat box (5 mm sheet) and scale with the sheet, except play (the printed parts' fit) and the screws (from fasteners.json).",
         "gap": 0.75,
         "ledge": 3,
         "play": 0.2,
@@ -1688,13 +1688,15 @@
     "pins": { "web": 2, "note": "The test coupon only (a box file with coupon: true): four holes through every layer for the sheet’s screws, to pin the layers in line while they are glued or clamp them without glue; at least web mm (scaled) clear of the edges and every other hole." },
     "vents": {
       "faces": ["top"],
-      "pocket": 12,
-      "web": 1.5,
       "hole": 2,
-      "inner": [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]],
-      "outer": [[2.83, 2.83], [-2.83, 2.83], [-2.83, -2.83], [2.83, -2.83]],
+      "slot": 4,
+      "slotAt": 5,
+      "body": 16,
+      "leg": [3, 2.5],
+      "glue": 2.5,
+      "web": 1.5,
       "reach": 8,
-      "note": "built-in vents, in the ceiling only (faces): air passes through, but not straight through. At each vent the inner layer has five Ø2 holes in a plus, the middle layer a Ø12 pocket over them, and the outer layer four Ø2 holes in an X, off the inner ones, so the pocket joins them. Vents go at every slot junction and along the wall's edges and corners where the pocket, with 1.5 mm (web) of acrylic round it, clears every hole and edge in all three layers and the lid's hinges and latch: not on the lid's edges. Edge and corner vents move inward by up to 8 mm (reach) until they fit. Sizes in mm on the rat box; they scale with the sheet. The holes are the peek holes’ size (December 2026: Ø3 holes in an Ø18 pocket made the vents too big); the plus, the X and the pocket shrank with them, so the light trap keeps its shape. The outer layer is clear, so light still reaches the pocket through it: dimmer, not dark"
+      "note": "built-in vents, in the ceiling only (faces): air passes through, but not straight through, and no light comes straight in through the clear outer layer. Inner layer: four slots, two joined Ø2 circles each (hole across, slot long), pointing out from the vent's centre, their middles slotAt from it. Middle layer: a plug cut out, a Ø16 circle (body) with four rounded legs between the slots (leg: 3 mm wide, reaching 2.5 mm past the circle), with the same four slots cut in it. Outer layer: the plug's shape turned 45°, with a Ø2.5 glue hole at each leg's tip. The black plug is glued into the outer layer turned 45°: its slots fall between the inner ones (1.06 mm apart at their closest, so light has to bounce to get through), its legs keep it from turning, and its hole in the middle layer is the pocket the air crosses. Glue it through the glue holes, which open onto the middle layer under the legs. Vents go at every slot junction and along the wall's edges and corners where every layer's cut, with 1.5 mm (web) of acrylic round it, clears every hole and edge and the lid's hinges and latch: not on the lid's edges. Edge and corner vents move inward by up to 8 mm (reach) until they fit; each vent is tried as drawn, then turned 45°. Sizes in mm on the rat box; they scale with the sheet."
     },
     "peek": {
       "layer": "outer",

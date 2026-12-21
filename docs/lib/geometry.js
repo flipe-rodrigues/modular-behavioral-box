@@ -364,23 +364,33 @@ const arc = (c, r, a0, a1, maxErr = 0.01) => {
 const turn = (pts, k) => pts.map(([x, y, ...rest]) => [...(k % 4 === 0 ? [x, y] : k % 4 === 1 ? [-y, x] : k % 4 === 2 ? [-x, -y] : [y, -x]), ...rest]);
 const dedupe = (pts) => pts.filter((p, i) => { const q = pts[(i + pts.length - 1) % pts.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; });
 
-// Outline of one wall layer: a w × h rectangle (half sizes a, b) whose edges are half tab,
-// half recessed by one sheet thickness, turning like a pinwheel so that four walls meeting
-// at a corner interlock. Seen from outside, each edge's tab is its first half going
-// anticlockwise. Optional cross slots (screw + hex nut) are cut into each edge's tab, at
-// slot.along: fractions of the half size, from the middle (jointAlong).
-function pinwheel(a, b, T, r, slot) {
+// Outline of one wall layer: a w × h rectangle (half sizes a, b) whose edges alternate between
+// tabs (teeth) and recesses one sheet thickness deep, 2n of them on each edge (n = teeth.n), so
+// that two walls meeting at an edge interlock tooth into recess, one joint screw in each. The
+// first tooth starts at the corner going anticlockwise seen from outside and the edge ends in a
+// recess, so the four edges turn like a pinwheel and the walls at a corner interlock too. The
+// teeth's ends are the same in every layer: they divide the middle layer's edge (this layer's
+// half size plus teeth.toMiddle) into 2n equal parts. Optional cross slots (screw + hex nut) are
+// cut into the teeth, at slot.along: fractions of the middle layer's half size (jointAlong).
+function pinwheel(a, b, T, r, slot, teeth = { n: 1, toMiddle: 0 }) {
   const edge = (A, B) => { // the bottom edge for half sizes A (along) and B (across), anticlockwise
+    const n = teeth.n, M = A + teeth.toMiddle, ends = Array.from({ length: 2 * n - 1 }, (_, k) => -M + ((k + 1) * M) / n);
+    const xs = slot ? slot.along.map((f) => -f * M).sort((p, q) => p - q) : [];
     const pts = arc([-A + T + r, -B + r], r, Math.PI, 1.5 * Math.PI);
-    for (const f of slot ? [...slot.along].sort((p, q) => q - p) : []) { // from the corner toward the middle
-      const x = -f * A, w = slot.width / 2, nw = slot.nutWidth / 2, e1 = slot.nutFromEdge, e2 = e1 + slot.nutThickness, d = slot.depth;
-      // the nut bears on the face at e1: its two inner corners carry a smaller radius (a third
-      // coordinate, read by soften), so the face stays as wide as it can
-      const rb = slot.bearingRadius ?? 0;
-      pts.push([x - w, -B], [x - w, -B + e1, rb], [x - nw, -B + e1], [x - nw, -B + e2], [x - w, -B + e2], [x - w, -B + d],
-        [x + w, -B + d], [x + w, -B + e2], [x + nw, -B + e2], [x + nw, -B + e1], [x + w, -B + e1, rb], [x + w, -B]);
+    for (let k = 0; k < 2 * n; k++) {
+      const x0 = k ? ends[k - 1] : -Infinity, x1 = k < 2 * n - 1 ? ends[k] : Infinity;
+      if (k % 2 === 0) { // a tooth, with its cross slots
+        for (const x of xs.filter((v) => v > x0 && v < x1)) {
+          const w = slot.width / 2, nw = slot.nutWidth / 2, e1 = slot.nutFromEdge, e2 = e1 + slot.nutThickness, d = slot.depth;
+          // the nut bears on the face at e1: its two inner corners carry a smaller radius (a third
+          // coordinate, read by soften), so the face stays as wide as it can
+          const rb = slot.bearingRadius ?? 0;
+          pts.push([x - w, -B], [x - w, -B + e1, rb], [x - nw, -B + e1], [x - nw, -B + e2], [x - w, -B + e2], [x - w, -B + d],
+            [x + w, -B + d], [x + w, -B + e2], [x + nw, -B + e2], [x + nw, -B + e1], [x + w, -B + e1, rb], [x + w, -B]);
+        }
+        pts.push(...arc([x1 - r, -B + r], r, 1.5 * Math.PI, 2 * Math.PI), [x1, -B + T]);
+      } else if (k < 2 * n - 1) pts.push([x1, -B + T], ...arc([x1 + r, -B + r], r, Math.PI, 1.5 * Math.PI)); // a recess, then the next tooth
     }
-    pts.push(...arc([-r, -B + r], r, 1.5 * Math.PI, 2 * Math.PI), [0, -B + T]);
     return pts;
   };
   return dedupe([...edge(a, b), ...turn(edge(b, a), 1), ...turn(edge(a, b), 2), ...turn(edge(b, a), 3)]);
@@ -395,13 +405,17 @@ function nutSlits(a, b, slot, along) {
 }
 
 // Where the joint screws go along a wall's edge (template wall.joint.perEdge, both walls'
-// together, 2 if unset as in v2): each wall has half of them, its cross slots on the half of the
-// edge that reaches out and its screw holes on the half that stays back, so the screws are spread
-// evenly along the whole edge. As fractions of the half size, from the middle of the edge.
+// together, 2 if unset as in v2): one in the middle of each of the edge's 2n teeth and recesses
+// (pinwheel), so they are spread evenly along the whole edge. Each wall has half of them: its
+// screw holes in its recesses, at these fractions of the middle layer's half size from the middle
+// of the edge (signed, along the edge anticlockwise), and its cross slots in its teeth, at the
+// same fractions negated (where the wall alongside has its holes).
 export function jointAlong(template) {
-  const n = Math.max(1, Math.round((template.wall.joint.perEdge ?? 2) / 2));
-  return Array.from({ length: n }, (_, i) => (2 * i + 1) / (2 * n));
+  const n = jointTeeth(template);
+  return Array.from({ length: n }, (_, j) => -1 + (2 * j + 1.5) / n);
 }
+// Teeth on each wall edge: one per screw of the wall's own.
+export const jointTeeth = (template) => Math.max(1, Math.round((template.wall.joint.perEdge ?? 2) / 2));
 
 // The joint screw holes (wall.joint.headLayer) as [x, y, outward direction of their edge], for a
 // wall whose inside is cx × cy (half sizes) and whose middle layer reaches T further.
@@ -462,7 +476,7 @@ export function hingedLid(template, ctx, lx, ly, edge = 'bottom') {
   const foot = Math.max((la.keeper[0] - cw) / 2, 2 * recess + 1.6), keeperWidth = cw + 2 * foot;
   const screwY = Math.max(la.keeperScrew, 0.25 + recess + 0.8), keeperLength = Math.max(la.keeper[1], screwY + recess + 0.8);
   const keeperScrews = [-1, 1].map((s) => [latchX + s * (cw / 2 + foot / 2), yF + screwY]);
-  // Every hardware screw passes the outer layer (a clearance hole) into a thin hex nut in the
+  // Every hardware screw passes the outer layer (a clearance hole) into a nylon hex nut in the
   // middle layer, in a channel from the lid opening's edge (H.nutLayer): the nut slides in from
   // the opening, its flats against the channel's sides so it cannot turn, to the channel's end
   // under the screw. Wall-side screws get channels out of the wall's opening, lid-side ones into
@@ -565,7 +579,7 @@ export function lidHardware(template, ctx, hardware) {
     add('hinge spring washer', 'washer', 'wall', 'metal', 'x', [circ([-B, rk], headR * 1.05, 24), circ([-B, rk], S.holes.snug / 2 + 0.1, 24)], h.x + kz, washer, 'washer');
     add('hinge nut', 'nut', 'wall', 'metal', 'x', [circ([-B, rk], headR * 1.1, 6)], h.x + kz + washer, nutH, 'nut');
   }
-  // the thin hex nuts in their channels, against the outer layer's underside (nylon)
+  // the nylon hex nuts in their channels, against the outer layer's underside (nylon)
   const nut = S.nutSize, T = ctx.thickness, nf = nut.acrossFlats / 2, ne = Math.min(nut.acrossCorners, (2 * nut.acrossFlats) / Math.sqrt(3)) / 2;
   for (const n of hardware.nuts || []) add(`${n.attach === 'lid' ? 'lid' : 'wall'} hardware nut (nylon)`, 'nut', n.attach, 'nylon', 'z', [hexNut(n.c[0], n.c[1], nf, ne), circ(n.c, S.holes.tap / 2, 24)], -T - nut.thickness, nut.thickness, 'hardware nut');
   // the latch: the bolt slides along y at x = xb
@@ -620,7 +634,7 @@ export function lidBill(template, ctx, hardware) {
     bought: [
       [`${M} × ${into(hg.thickness)} screw (hinge leaves)`, 4 * nh],
       [`${M} × ${into(la.base)} screw (latch housing and keeper)`, la.housingScrews.length + 2],
-      ...(nutted ? [[`${M} ${ctx.screw.nut.replace(/^hex, thin,/, 'thin hex nut,')} (hinge leaves, latch housing and keeper)`, 4 * nh + la.housingScrews.length + 2]] : []),
+      ...(nutted ? [[`${M} ${ctx.screw.nut} (hinge leaves, latch housing and keeper)`, 4 * nh + la.housingScrews.length + 2]] : []),
       [`${M} × ${pin} steel screw (hinge pin)`, nh],
       [`${M} conical spring washer (hinge pin)`, nh],
       [`${M} nylon-insert nut (hinge pin)`, nh],
@@ -700,7 +714,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
     else if (L === W.lid.screws.lid) for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lidHoles.push(circle(S.holes.lid, [sx * lx, sy * ly]));
     const R = cornerRadius(template), soft = (outline, holes) => ({ outline: softShape(outline, false, R), holes: holes.map((h) => softShape(h, true, R)) });
     out[L] = {
-      frame: soft(poly(pinwheel(a, b, T, r, slot)), frameHoles),
+      frame: soft(poly(pinwheel(a, b, T, r, slot, { n: jointTeeth(template), toMiddle: (1 - k) * T })), frameHoles),
       lid: hinged ? soft(hinged.layers[L].lidOutline, lidHoles) : lid ? soft(poly(cornered(lx, ly, W.lid[L].lid)), lidHoles) : null,
     };
   });
@@ -711,7 +725,7 @@ export function wallLayers(template, ctx, cols, rows, plain = new Set(), { lid =
 
 // The wall joints' screws and nuts, in the frame of the wall whose outer layer the screws pass
 // (z from its inside face, outward): through each joint hole (wall.joint.headLayer), head on the
-// outer face, into the cross slot of the wall alongside, and the thin hex nut in that slot's
+// outer face, into the cross slot of the wall alongside, and the nylon hex nut in that slot's
 // pocket, bearing on the pocket's face nearest the edge (where tightening pulls it), with a flat
 // resting on the middle layer of the wall the screw passes and its corners along the edge
 // (fasteners' nutSize). The screw is the shortest stock length (fasteners' lengths) that passes
@@ -759,51 +773,86 @@ function hexNut(s, t, f, e) {
 }
 
 // Built-in vents (template.wall.vents): air passes through the wall but not straight through,
-// so no direct line runs through the holes: holes in the inner layer (`inner`), a pocket
-// through the middle layer over them (`pocket`, its diameter) and holes in the outer layer
-// (`outer`), off the inner ones, all relative to the vent's centre. Vents go where they fit:
-// at every slot junction and along the wall's edges and corners (moved inward by up to `reach`
-// until they fit), wherever the pocket, with `web` of acrylic round it, clears every hole and
-// edge in all three layers, lies in the frame or in the lid in all of them, inside the box, and
-// clears the lid's printed hinges and latch. The vents' holes are added to `layers`; returns
-// [{ at, part }].
+// and the clear outer layer lets no light straight in. Relative to the vent's centre:
+// - inner layer: four slots (two joined circles of `hole` across, `slot` long), pointing out
+//   from the centre, their middles `slotAt` from it;
+// - middle layer: the plug's shape cut out, a circle of `body` across with four rounded legs
+//   (`leg`: [width, reach past the circle]) between the slots, and the same four slots cut in
+//   it: the plug falls out of the black sheet with its slots, and its hole is the air pocket;
+// - outer layer: the plug's shape turned 45° (its legs over the slots of the inner layer), with a
+//   glue hole of `glue` across at each leg's tip; the black plug is glued into it, turned 45°,
+//   so its slots fall between the inner ones and its legs keep it from turning.
+// Vents go where they fit: at every slot junction and along the wall's edges and corners (moved
+// inward by up to `reach` until they fit), wherever every layer's cut clears every hole and edge
+// by `web`, all in the frame or all in the lid, inside the box, clear of the lid's printed hinges
+// and latch; at each spot the vent is tried as drawn, then turned 45°. The vents' holes are added
+// to `layers`; returns [{ at, part, turn (radians), plug: { outline, holes } (the plug in place
+// in the outer layer), slots: the plug's slots as cut in the middle layer }].
+export function ventShapes(template, ctx, at = [0, 0], turnBy = 0) {
+  const V = sizedTemplate(template, ctx).wall.vents, R = V.body / 2, [lw, lr] = V.leg, h = lw / 2, tip = R + lr - h, gr = V.glue / 2;
+  // a star around the centre: the circle, and along each axis a leg (and a bulb at its tip)
+  const bulb = (c, r, a) => (c * Math.abs(Math.sin(a)) <= r && Math.cos(a) > 0 ? c * Math.cos(a) + Math.sqrt(r * r - c * c * Math.sin(a) ** 2) : 0);
+  const legR = (a) => { const s = Math.abs(Math.sin(a)); return Math.max(bulb(tip, h, a), Math.cos(a) > 0 && s > 1e-9 && (h / s) * Math.cos(a) <= tip ? h / s : 0); };
+  const star = (legsAt, withGlue) => {
+    const pts = [];
+    for (let i = 0; i < 1440; i++) {
+      const p = (2 * Math.PI * i) / 1440; let r = R;
+      for (let k = 0; k < 4; k++) { const a = p - legsAt - (k * Math.PI) / 2; r = Math.max(r, legR(a), withGlue ? bulb(tip + h, gr, a) : 0); }
+      pts.push([r * Math.cos(p), r * Math.sin(p)]);
+    }
+    return soften(pts, true, cornerRadius(template) / 2);
+  };
+  const capsule = (a) => { const r = V.hole / 2, s = V.slot / 2 - r, pts = [];
+    for (let i = 0; i <= 16; i++) { const t = -Math.PI / 2 + (Math.PI * i) / 16; pts.push([V.slotAt + s + r * Math.cos(t), r * Math.sin(t)]); }
+    for (let i = 0; i <= 16; i++) { const t = Math.PI / 2 + (Math.PI * i) / 16; pts.push([V.slotAt - s + r * Math.cos(t), r * Math.sin(t)]); }
+    return pts.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]); };
+  const place = (pts, a) => pts.map(([x, y]) => [at[0] + x * Math.cos(a) - y * Math.sin(a), at[1] + x * Math.sin(a) + y * Math.cos(a)]);
+  const slots = [0, 1, 2, 3].map((k) => capsule((k * Math.PI) / 2));
+  const body = star(Math.PI / 4, false), outer = star(0, true), q = Math.PI / 4;
+  return {
+    inner: slots.map((s) => place(s, turnBy)),
+    middle: [place(body, turnBy)],
+    middleSlots: slots.map((s) => place(s, turnBy)),
+    outer: [place(outer, turnBy)],
+    plug: { outline: place(body, turnBy + q), holes: slots.map((s) => place(s, turnBy + q)) },
+  };
+}
 function placeVents(template, ctx, layers, cols, rows, [cx, cy], hinged) {
   const V = template.wall.vents, P = template.slot.pitch, s = ctx.scale ?? 1;
-  const need = V.pocket / 2 + V.web;
   const parts = LAYERS.map((L) => ['frame', 'lid'].filter((part) => layers[L][part]).map((part) => {
     const holes = layers[L][part].holes.map((h) => toPolygon(h, 0.05));
     return { part, outline: toPolygon(layers[L][part].outline, 0.05), holes, boxes: holes.map(bounds) };
   }));
   const printed = hinged ? lidHardware(template, ctx, hinged.hardware).filter((p) => p.material === 'printed').map((p) => turn(p.footprint, hinged.hardware.turns)) : [];
-  const clearOf = (c, poly) => !insidePoly(c, poly) && edgeDist(c, poly) >= need;
-  const fits = (c) => {
-    if (Math.abs(c[0]) + need > cx || Math.abs(c[1]) + need > cy) return null;
-    const box = [c[0] - need, c[1] - need, c[0] + need, c[1] + need];
+  const far = V.body / 2 + V.leg[1] + V.glue + V.web; // past every cut of a vent
+  const apartBy = (p, o, d) => !p.some((x) => insidePoly(x, o)) && !o.some((x) => insidePoly(x, p)) && gapBetween(p, o) >= d;
+  const fits = (c, a) => {
+    if (Math.abs(c[0]) + V.body / 2 + V.web > cx || Math.abs(c[1]) + V.body / 2 + V.web > cy) return null;
+    const cut = ventShapes(template, ctx, c, a), box = [c[0] - far, c[1] - far, c[0] + far, c[1] + far];
     let where = null;
-    for (const list of parts) {
-      const q = list.find((x) => insidePoly(c, x.outline) && !x.holes.some((h, i) => !apart(box, x.boxes[i], 0) && insidePoly(c, h)));
-      if (!q || (where && q.part !== where) || edgeDist(c, q.outline) < need) return null;
+    for (const [li, list] of parts.entries()) {
+      const L = LAYERS[li], q = list.find((x) => insidePoly(c, x.outline));
+      if (!q || (where && q.part !== where)) return null;
       where = q.part;
-      if (q.holes.some((h, i) => !apart(box, q.boxes[i], 0) && !clearOf(c, h))) return null;
+      for (const p of cut[L]) {
+        if (p.some((x) => !insidePoly(x, q.outline)) || gapBetween(p, q.outline) < V.web) return null;
+        if (q.holes.some((h, i) => !apart(box, q.boxes[i], 0) && !apartBy(p, h, V.web))) return null;
+      }
     }
-    return printed.every((f) => clearOf(c, f)) ? where : null;
+    return cut.outer.every((p) => printed.every((f) => apartBy(p, f, V.web))) ? { where, cut } : null;
   };
   const line = (n) => Array.from({ length: n + 1 }, (_, k) => (k - n / 2) * P);
   const found = [];
   line(cols).forEach((x, i) => line(rows).forEach((y, j) => {
     const d = [i === 0 ? 1 : i === cols ? -1 : 0, j === 0 ? 1 : j === rows ? -1 : 0], n = Math.hypot(...d);
     for (let t = 0; t <= (n ? V.reach : 0) + 1e-9; t += 0.5 * s) {
-      const at = n ? [x + (d[0] / n) * t, y + (d[1] / n) * t] : [x, y], part = fits(at);
-      if (part) { found.push({ at, part }); return; }
+      const at = n ? [x + (d[0] / n) * t, y + (d[1] / n) * t] : [x, y];
+      for (const a of [0, Math.PI / 4]) { const f = fits(at, a); if (f) { found.push({ at, part: f.where, turn: a, cut: f.cut }); return; } }
     }
   }));
-  const circle = (d, [x, y], [ox, oy]) => ({ kind: 'circle', c: [x + ox, y + oy], r: d / 2 });
-  for (const { at, part } of found) {
-    layers.inner[part].holes.push(...V.inner.map((o) => circle(V.hole, at, o)));
-    layers.middle[part].holes.push(circle(V.pocket, at, [0, 0]));
-    layers.outer[part].holes.push(...V.outer.map((o) => circle(V.hole, at, o)));
-  }
-  return found;
+  const poly = (pts) => ({ kind: 'poly', pts });
+  for (const { part, cut } of found) for (const L of LAYERS) layers[L][part].holes.push(...cut[L].map(poly));
+  return found.map(({ at, part, turn: a, cut }) => ({ at, part, turn: a, plug: cut.plug, slots: cut.middleSlots }));
 }
 
 // Four holes through every layer of a wall without a lid (the test coupon), for the sheet's

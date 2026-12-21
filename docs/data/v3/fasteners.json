@@ -17,10 +17,14 @@
         "joint": 3.0,
         "lid": 3.2
       },
-      "nut": "hex, thin, DIN 439 (5.5 mm across flats × 1.8 mm)",
-      "nutSize": { "acrossFlats": 5.5, "acrossCorners": 6.01, "thickness": 1.8 },
+      "screw": "nylon pan head (cross), Würth Elektronik 97791003211 for M3 × 10 (RS 185-4200); head as ISO 7045: Ø5.5 × 2.4",
+      "screwSource": "https://pt.rs-online.com/web/p/tornillos-para-metal/1854200",
+      "head": { "diameter": 5.5, "height": 2.4 },
+      "nut": "hex nut, nylon 6.6, RS PRO 232-6936 (5.38 mm across flats × 2.29 mm)",
+      "nutSource": "https://pt.rs-online.com/web/p/tuercas-hexagonales/2326936 (datasheet: https://docs.rs-online.com/83a0/A700000008316149.pdf)",
+      "nutSize": { "acrossFlats": 5.38, "acrossCorners": 6.22, "thickness": 2.29 },
       "lengths": [4, 5, 6, 8, 10, 12, 16, 20, 25],
-      "jointSlot": { "width": 2.79, "nutWidth": 6.17, "nutThickness": 2.15, "nutFromEdge": 2.65 }
+      "jointSlot": { "width": 2.79, "nutWidth": 6.47, "nutThickness": 2.59, "nutFromEdge": 2.65 }
     },
     "M2": {
       "source": "scaled from M3 with the same play; not cut or tested yet",
@@ -31,11 +35,13 @@
         "joint": 2.0,
         "lid": 2.2
       },
-      "nut": "hex, thin, DIN 439 (4 mm across flats × 1.2 mm)",
-      "nutSize": { "acrossFlats": 4, "acrossCorners": 4.32, "thickness": 1.2 },
+      "screw": "nylon pan head, M2 (not chosen yet); head as ISO 7045: Ø3.8 × 1.6",
+      "head": { "diameter": 3.8, "height": 1.6 },
+      "nut": "hex nut, nylon 6.6, RS PRO 232-6911 (4 mm across flats × 1.6 mm)",
+      "nutSize": { "acrossFlats": 4, "acrossCorners": 4.3, "thickness": 1.6 },
       "lidNuts": false,
       "lengths": [3, 4, 5, 6, 8, 10, 12, 16, 20],
-      "jointSlot": { "width": 1.86, "nutWidth": 4.67, "nutThickness": 1.55, "nutFromEdge": 1.77 }
+      "jointSlot": { "width": 1.86, "nutWidth": 4.67, "nutThickness": 1.9, "nutFromEdge": 1.77 }
     }
   },
   "holeRoles": {
@@ -45,6 +51,8 @@
     "joint": "wall edge joint: through the outer layer into the next wall's cross slot",
     "lid": "lid screws, at the lid's corners (outer lid and middle frame)",
     "lidNuts": "false: the lid hardware's screws (hinge leaves, latch housing and keeper) are tapped into the outer layer instead of passing it into a nut in the middle layer. On 3 mm sheet the M2 nut's channel does not fit between the spring plates' cavities, which shrink with the box while the nut does not",
+    "jointSlot": "the cross slot in the middle layer at each wall joint: the screw's slot width, and the nut pocket across it (nutWidth along the edge: the nut's width across corners plus 0.25 mm; nutThickness: the nut's thickness plus 0.3 mm), nutFromEdge from the wall's edge. The v2 drawings had 6.17 × 2.15 for M3 (extract-v2-data.mjs keeps those for its check)",
+    "head": "the screw head as drawn in 3D: diameter and height (mm)",
     "nutSize": "the joint nut (and the lid hardware's): across flats, across corners (the smallest the standard allows, as the corners are rounded off) and thickness (mm). It lies in its pocket with a flat on the middle layer of the wall the screw passes and its corners along the edge, into the pocket's width",
     "lengths": "stock screw lengths (mm); the wall joints take the shortest that passes the nut by a millimetre and stays in the cross slot"
   }

@@ -62,7 +62,7 @@ const SIDE = +(RASTER * ctx.scale).toFixed(2);
 const coupon = G.wallLayers(json('template.json'), ctx, 1, 1, new Set(), { lid: false, vents: true, pins: true });
 const joint = G.jointHardware(json('template.json'), ctx, 1, 1);
 log(`${THICKNESS} mm sheet (${ctx.animal ?? 'no animal set'}): ${ctx.screw.size} screws, everything else at scale ${ctx.scale}; coupon ${G.LAYERS.map((L) => V.size(G.toPolygon(coupon.layers[L].frame.outline, 0.01))[0].toFixed(0)).join(' / ')} mm across (inner / middle / outer)`);
-log(`coupon: ${coupon.vents.length} vents, pin holes at ${coupon.pins.map((p) => `(${p.join(', ')})`).join(' ')}, joints ${ctx.screw.size} × ${joint.length} with thin hex nuts`);
+log(`coupon: ${coupon.vents.length} vents, pin holes at ${coupon.pins.map((p) => `(${p.join(', ')})`).join(' ')}, joints ${ctx.screw.size} × ${joint.length} with nylon hex nuts`);
 // Shapes as fine polygons: circles come back as true circles when written (V.asCircle).
 const loop = (s) => G.toPolygon(s, 0.002);
 const ccw = (l) => (V.area(l) < 0 ? l.slice().reverse() : l);
@@ -178,8 +178,10 @@ const layer = Object.fromEntries(G.LAYERS.map((L) => {
   const { outline, holes } = coupon.layers[L].frame;
   return [L, { outline: ccw(loop(outline)), holes: holes.map((h) => (h.kind === 'circle' ? { c: h.c, r: h.r } : loop(h))) }];
 }));
-// Inside-out cut order: module holes, module outline, the wall's holes, the wall's edge.
-const couponCuts = (L, piece) => [...(piece ? [...piece.holes, piece.outline] : []).map(shape), ...layer[L].holes.map((h) => (h.r ? h : shape(h))), layer[L].outline];
+// The vents' plugs come out of the middle layer with their slots: cut the slots first.
+const plugSlots = coupon.vents.flatMap((v) => v.slots.map((s) => ccw(s)));
+// Inside-out cut order: module holes, module outline, the vents' plug slots, the wall's holes, the wall's edge.
+const couponCuts = (L, piece) => [...(piece ? [...piece.holes, piece.outline] : []).map(shape), ...(L === 'middle' ? plugSlots.map(shape) : []), ...layer[L].holes.map((h) => (h.r ? h : shape(h))), layer[L].outline];
 
 // The acrylic left between holes, and between a hole and the edge, in each layer of the coupon wall.
 {
