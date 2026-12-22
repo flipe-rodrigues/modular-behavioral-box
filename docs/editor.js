@@ -56,7 +56,7 @@ const isMine = (id) => modules[id]?.origin === 'mine';
 
 // brush: the module a click places, 'default', or null: a click only selects. sel: the slot (or,
 // with key null, the wall) outlined; turn: how the next module placed goes in.
-const state = { box: null, face: 0, brush: null, turn: 0, sel: null, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
+const state = { box: null, face: 0, brush: null, turn: 0, sel: null, dim: true, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
 const view = { root: null, parts: [], stages: [], mech: [] }; // the 3D box: its pieces, how they explode, what moves
 const mechState = { lid: 0, lock: 0 }; // the Lids and Unlock sliders (mechanisms.js)
 
@@ -564,7 +564,7 @@ function build(refit) {
   applyMechanisms(view.mech, mechState);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
-  if (state.flat) { setFlat(true, view.root); if (state.dim) dimRoom(); }
+  if (state.flat) setFlat(true, view.root);
   if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
   cams.draw(world);
   placeAnimal();
@@ -676,11 +676,13 @@ $('#flatBtn').addEventListener('click', (e) => {
   dimRoom();
 });
 
-// The room's light turned down, leaving the LED rings'.
+// The room's light turned down, leaving the LED rings'; not in Flat, which is lit evenly.
 function dimRoom() {
-  scene.environmentIntensity = state.dim ? 0.1 : 1;
-  key.intensity = state.dim ? 0.12 : 1.4;
-  if (state.dim) hemi.intensity = state.flat ? 0.3 : 0.06; else if (!state.flat) hemi.intensity = 0.55; else hemi.intensity = 2.6;
+  const dim = state.dim && !state.flat;
+  scene.environmentIntensity = dim ? 0.1 : 1;
+  key.intensity = dim ? 0.12 : 1.4;
+  hemi.intensity = state.flat ? 2.6 : dim ? 0.06 : 0.55;
+  $('#dimBtn').disabled = !!state.flat;
   cams.views();
 }
 $('#dimBtn').addEventListener('click', (e) => {
@@ -764,5 +766,6 @@ state.box = load();
 initSidebar();
 renderSidebar();
 camera.position.set(1, 0.75, 1.25).normalize().multiplyScalar(distance());
+dimRoom();
 build(true);
 cams.sync(); // plans a box whose camera slots have no cameras yet

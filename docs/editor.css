@@ -55,6 +55,7 @@
 .turn-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .turn-field button { font-size: 16px; line-height: 1; padding: 4px 10px; }
 .turn-field button:disabled { opacity: .35; cursor: default; }
+.toolbar button:disabled { opacity: .45; cursor: default; }
 .ring-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ring-field[hidden] { display: none; }
 .swatches { display: flex; gap: 4px; }
