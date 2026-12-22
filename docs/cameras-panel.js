@@ -14,6 +14,9 @@ const hex = (i) => `#${HUES[i % HUES.length].toString(16).padStart(6, '0')}`;
 const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(outer.map((p) => new THREE.Vector2(p.x, p.y)), holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.y))));
 const VIEW_W = 288; // the rendered views' width, CSS pixels
 
+// A sensor's width × height, mm: sizes are metric throughout, so not its format in inches.
+const sensorSize = (cam) => { const { w, h } = C.sensorOf(cam); return `${w.toFixed(1)} × ${h.toFixed(1)}`; };
+
 export function camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox, changed, scene, hideForViews = () => [], assembled = () => () => {} }) {
   let results = null, resultsKey = null, planned = null, busy = false, timer = 0;
   const overlay = new THREE.Group();
@@ -113,7 +116,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
     const cam = placed[0]?.cam;
     if (!busy) {
       $('#camNote').textContent = placed.length
-        ? `${placed.length} × ${cam.name}: ${cam.pixels.join(' × ')} px, ${cam.pixel} µm, ${cam.fps} fps, ${cam.format} ${cam.sensor}. Two or more see ${Math.round(100 * stats.seen2)}% of the animal's space, three or more ${Math.round(100 * stats.seen3)}%. 3D error ${fmt(stats.mean)} mm on average (95%: ${fmt(stats.p95)} mm) per pixel of keypoint error.`
+        ? `${placed.length} × ${cam.name}: ${cam.pixels.join(' × ')} px, ${cam.pixel} µm, ${cam.fps} fps, ${sensorSize(cam)} mm ${cam.sensor} sensor. Two or more see ${Math.round(100 * stats.seen2)}% of the animal's space, three or more ${Math.round(100 * stats.seen3)}%. 3D error ${fmt(stats.mean)} mm on average (95%: ${fmt(stats.p95)} mm) per pixel of keypoint error.`
         : slots.length ? 'Choosing…' : '';
     }
     const fresh = results?.length && pbNow && resultsKey === layoutKey(pbNow);
@@ -184,7 +187,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       arrow.setAttribute('aria-expanded', String(isOpen));
       arrow.setAttribute('aria-label', `Details of the ${id} setup`);
       arrow.addEventListener('click', (e) => { e.stopPropagation(); open = isOpen ? null : id; renderSetups(list, cam); });
-      const tr = el('tr', { className: `cam-row${on ? ' active' : ''}`, title: on ? 'In the box now' : `Use the ${r.camera.name} (${r.camera.sensor}, ${r.camera.format}), with its own lenses and aims` },
+      const tr = el('tr', { className: `cam-row${on ? ' active' : ''}`, title: on ? 'In the box now' : `Use the ${r.camera.name} (${r.camera.sensor}, ${sensorSize(r.camera)} mm), with its own lenses and aims` },
         el('td', {}, arrow, id.replace('BFS-U3-', '')), ...[String(r.camera.fps), fmt(r.mean), fmt(r.p95), pct(r.seen2), pct(r.seen3)].map((t) => el('td', { textContent: t })));
       tr.addEventListener('click', () => { if (!on) apply(r); });
       body.append(tr);
@@ -199,7 +202,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
     const n = r.cams.length, by = new Map();
     for (const c of r.cams) by.set(c.lens, (by.get(c.lens) ?? 0) + 1);
     const cs = r.camera.mount === 'CS' && catalogue.adapter;
-    return [{ n, part: r.camera, what: `${r.camera.sensor}, ${r.camera.pixels.join(' × ')}, ${r.camera.fps} fps, USB3` },
+    return [{ n, part: r.camera, what: `${r.camera.sensor}, ${sensorSize(r.camera)} mm, ${r.camera.pixels.join(' × ')} px, ${r.camera.fps} fps, USB3` },
       ...[...by].map(([part, k]) => ({ n: k, part, what: `${part.f} mm, f/${part.fNumber}, C-mount` })),
       ...(cs ? [{ n, part: catalogue.adapter, what: catalogue.adapter.note }] : [])];
   }
