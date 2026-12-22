@@ -61,7 +61,7 @@
       "roughness": 0.5
     },
     {
-      "match": "inner",
+      "match": "inner|white slug",
       "color": "#f2f1ec",
       "roughness": 0.55
     },
@@ -387,7 +387,7 @@
           "id": "landmark",
           "label": "Landmark",
           "group": "Modules",
-          "description": "A visual landmark, from v1: the cover with the v1 landmark's bar, reshaped as two lobes joined through the hex key socket, cut upright from the black spring plate (the socket still takes the key). The black piece that cut leaves is turned a quarter turn into the same shape in the white face disc, so the animal sees a black bar lying across. Seen from outside through the clear X, the upright cut shows the white face with the bar across it.",
+          "description": "A visual landmark: the cover with a black bar across its white face, as long as the v1 landmark and as wide as the hex key. The face disc and the black spring plate have the same slot, so the key goes through all three layers to line them up for gluing. Then the pieces cut from the two slots change places: black in the white face, white in the black plate.",
           "filter": "/ landmark module-1 /",
           "view": "inside"
         },

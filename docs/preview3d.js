@@ -12,7 +12,9 @@ const physical = (color, opts = {}) => {
   return m;
 };
 export const MATERIALS = {
-  inner: physical('#f2f1ec', { roughness: 0.55 }),
+  // cut matte side up, and that side faces into the box: no sheen, so the LED rings don't glare in it
+  inner: physical('#f2f1ec', { roughness: 1, clearcoat: 0, specularIntensity: 0.25 }),
+  matteBlack: physical('#16171a', { roughness: 1, clearcoat: 0, specularIntensity: 0.25 }), // a black slug in the inner layer
   middle: physical('#16171a', { roughness: 0.28 }),
   outer: physical('#cfe8ef', { roughness: 0.06, transparent: true, opacity: 0.4 }),
   back: physical('#c9ccd1', { roughness: 0.5 }),
@@ -128,7 +130,7 @@ export function toThree(node, onPiece = () => {}) {
       onPiece(g);
     }
   }
-  if (node.mesh) { g.add(new THREE.Mesh(pieceGeometry(node.mesh), MATERIALS[node.mesh.material] || MATERIALS.back)); onPiece(g); }
+  if (node.mesh) { g.add(new THREE.Mesh(pieceGeometry(node.mesh), (/black slug$/.test(node.name) && MATERIALS.matteBlack) || MATERIALS[node.mesh.material] || MATERIALS.back)); onPiece(g); }
   for (const c of node.children || []) g.add(toThree(c, onPiece));
   return g;
 }
