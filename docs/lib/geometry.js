@@ -1050,6 +1050,7 @@ export function wallGrid(name, { wide, deep, tall }) {
 
 // Checks a box file; returns a list of problems (empty if fine). `moduleIds` is the set of
 // modules that exist ("plain" is always allowed); with `fasteners`, the sheet is checked too.
+export const LIGHT_COLOR = /^#[0-9a-f]{6}$/i; // a lit LED ring's colour
 export function checkBox(box, moduleIds, fasteners) {
   const problems = [];
   const sheet = box.sheet || {};
@@ -1097,6 +1098,19 @@ export function checkBox(box, moduleIds, fasteners) {
         const m = /^(\d+),(\d+)$/.exec(key);
         if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`turns: ${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
         if (!SLOT_TURNS.includes(deg)) problems.push(`turns: ${wall} slot "${key}" is turned ${deg}°: it must be ${SLOT_TURNS.join(', ')}`);
+      }
+    }
+  }
+  // lights: the colour of the LED ring in a slot, only for looks (docs/ring-lights.js)
+  if (box.lights !== undefined) {
+    if (!box.lights || typeof box.lights !== 'object' || Array.isArray(box.lights)) problems.push('lights must map walls to slots');
+    else for (const [wall, slots] of Object.entries(box.lights)) {
+      let grid;
+      try { grid = wallGrid(wall, size); } catch (e) { problems.push(`lights: ${e.message}`); continue; }
+      for (const [key, color] of Object.entries(slots || {})) {
+        const m = /^(\d+),(\d+)$/.exec(key);
+        if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`lights: ${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
+        if (!LIGHT_COLOR.test(color)) problems.push(`lights: ${wall} slot "${key}" is "${color}": it must be a colour, "#rrggbb"`);
       }
     }
   }
@@ -1224,6 +1238,7 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
     if (!Number.isFinite(c.z)) bad('z must be a distance in mm from the face disc’s inner side');
     if (c.at != null && !(Array.isArray(c.at) && c.at.length === 2 && c.at.every(Number.isFinite))) bad('at must be [x, y] in mm');
     if (c.angle != null && !Number.isFinite(c.angle)) bad('angle must be in degrees');
+    if (c.leds != null && !(Number.isInteger(c.leds.count) && c.leds.count > 0 && c.leds.radius > 0)) bad('leds must be { count, radius } (a ring of LEDs, radius in mm)');
   });
   return out;
 }

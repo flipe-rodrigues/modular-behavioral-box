@@ -50,7 +50,18 @@
 .slot:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .slot.plain { border-radius: 4px; background: var(--panel) !important; color: var(--muted); border-style: solid; }
 .slot-label { display: inline-block; }
-.turn-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.slot.sel { outline: 3px solid #ffd23f; outline-offset: 1px; }
+.sel-box { margin-top: 10px; padding: 8px 10px; border-radius: 9px; background: var(--chip); font-size: 12px; display: grid; gap: 8px; }
+.turn-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.turn-field button { font-size: 16px; line-height: 1; padding: 4px 10px; }
+.turn-field button:disabled { opacity: .35; cursor: default; }
+.ring-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ring-field[hidden] { display: none; }
+.swatches { display: flex; gap: 4px; }
+.swatches button { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; padding: 0; }
+.swatches button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swatches button.off { background: linear-gradient(45deg, transparent 45%, var(--muted) 45% 55%, transparent 55%); }
+.ring-field input[type="color"] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
 .slot.set::after { /* marks a slot set explicitly (not the fill) */
   content: ''; position: absolute; top: 12%; right: 12%; width: 5px; height: 5px; border-radius: 50%;
   background: var(--ink); opacity: .55;
@@ -167,9 +178,19 @@
 .cam-table th { text-align: right; color: var(--muted); font-weight: 500; padding: 2px 4px; }
 .cam-table th:first-child, .cam-table td:first-child { text-align: left; }
 .cam-table td { text-align: right; font-family: var(--mono); padding: 3px 4px; border-top: 1px solid var(--line); }
-.cam-table tbody tr { cursor: pointer; }
-.cam-table tbody tr:hover { background: color-mix(in srgb, var(--accent, #4d9de0) 10%, transparent); }
-.cam-table tbody tr.active { background: color-mix(in srgb, var(--accent, #4d9de0) 18%, transparent); font-weight: 600; }
+.cam-row { cursor: pointer; }
+.cam-row:hover { background: color-mix(in srgb, var(--accent, #4d9de0) 10%, transparent); }
+.cam-row.active, .cam-levels tr.active { background: color-mix(in srgb, var(--accent, #4d9de0) 18%, transparent); font-weight: 600; }
+.cam-open { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 5px 2px 0; font-size: 12px; line-height: 1; }
+.cam-open:hover { color: var(--accent); }
+.cam-table .cam-detail > td { text-align: left; font-family: var(--font); padding: 0 0 6px; border-top: 0; }
+.cam-setup { display: grid; gap: 6px; padding: 9px 10px; border-radius: 8px; background: var(--chip); font-size: 12px; white-space: normal; }
+.cam-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cam-what { color: var(--muted); font-size: 11.5px; }
+.cam-buy { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.cam-buy a { color: var(--accent); }
+.cam-levels { width: 100%; border-collapse: collapse; }
+.cam-levels tr[title]:not([title=""]) { cursor: pointer; }
 .cam-cards { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 14px; }
 .cam-cards:empty { display: none; }
 .cam-card { display: grid; gap: 6px; }

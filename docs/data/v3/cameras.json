@@ -1,6 +1,6 @@
 {
   "schema": "mbb-cameras/1",
-  "note": "What the camera planner (lib/cameras.js) chooses from: Teledyne FLIR Blackfly S USB3 cameras (mono, for IR light) of at least minFps at full resolution, and C-mount lenses. Every number is from the maker's pages (source); a CS-mount camera takes a C-mount lens on a 5 mm C-to-CS adapter ring. Prices are not here: the planner does not weigh cost.",
+  "note": "What the camera planner (lib/cameras.js) chooses from: Teledyne FLIR Blackfly S USB3 cameras (mono, for IR light) of at least minFps at full resolution, and C-mount lenses. Every number is from the maker's pages (source); a CS-mount camera takes a C-mount lens on a 5 mm C-to-CS adapter ring. Prices are not here: the planner does not weigh cost. 'order' is the maker's order code, and 'buy' lists sellers in the EU (sellers), checked in December 2026.",
   "minFps": 120,
   "case": {
     "note": "The Blackfly S USB3 standard case, from FLIR's dimensional drawing (BFS-U3 family, Dimensions page): 29 × 29 mm, 30 mm long behind the lens holder, which stands out 'barrel' mm in front of it. The bottom has 2 × M3 × 0.5 (2.8 deep) 3.0 mm behind the front face and 20.0 mm apart, and 1 × M3 × 0.5 (2.5 deep) 23.7 mm further back, on the centre line; the printed cradle holds the camera by these three. The front face has no holes.",
@@ -8,21 +8,40 @@
     "width": 29,
     "bottomHoles": { "thread": "M3", "depth": 2.5, "at": [[-10, 3], [10, 3], [0, 26.7]] }
   },
+  "sellers": {
+    "stemmer": { "name": "Stemmer Imaging (PT)", "note": "Portuguese site; price on request, companies and institutions only" },
+    "edmund": { "name": "Edmund Optics EU", "note": "EU shop; not sold to Italy" },
+    "kowa": { "name": "Kowa (DE)", "note": "the maker's German shop; prices without VAT" },
+    "va": { "name": "VA Imaging", "note": "EU web shop; prices shown" }
+  },
+  "adapter": { "name": "C-to-CS adapter ring, 5 mm", "note": "a CS-mount camera needs one to take a C-mount lens; check whether the camera comes with one" },
   "cameras": [
-    { "id": "BFS-U3-04S2M", "name": "Blackfly S BFS-U3-04S2M", "sensor": "Sony IMX287", "format": "1/2.9\"", "pixels": [720, 540], "pixel": 6.9, "fps": 522, "mount": "CS", "length": 30, "barrel": 6.79, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-04S2/latest/Model/spec.html", "note": "barrel taken as the BFS-U3-16S2's (same CS-mount 1/2.9\" family; not on the drawing's table)" },
-    { "id": "BFS-U3-16S2M", "name": "Blackfly S BFS-U3-16S2M", "sensor": "Sony IMX273", "format": "1/2.9\"", "pixels": [1440, 1080], "pixel": 3.45, "fps": 226, "mount": "CS", "length": 30, "barrel": 6.79, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-16S2/latest/Model/spec.html" },
-    { "id": "BFS-U3-13Y3M", "name": "Blackfly S BFS-U3-13Y3M", "sensor": "onsemi PYTHON 1300", "format": "1/2\"", "pixels": [1280, 1024], "pixel": 4.8, "fps": 170, "mount": "C", "length": 30, "barrel": 12.06, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-13Y3/latest/Model/spec.html" },
-    { "id": "BFS-U3-23S3M", "name": "Blackfly S BFS-U3-23S3M", "sensor": "Sony IMX392", "format": "1/2.3\"", "pixels": [1920, 1200], "pixel": 3.45, "fps": 163, "mount": "C", "length": 30, "barrel": 11.83, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-23S3/latest/Model/spec.html", "note": "barrel taken as the BFS-U3-32S4's (C-mount; not on the drawing's table)" },
-    { "id": "BFS-U3-28S5M", "name": "Blackfly S BFS-U3-28S5M", "sensor": "Sony IMX421", "format": "2/3\"", "pixels": [1936, 1464], "pixel": 4.5, "fps": 130, "mount": "C", "length": 39, "barrel": 11.83, "mass": 53, "source": "https://softwareservices.flir.com/BFS-U3-28S5/latest/Model/spec.html", "note": "the large case, 39 mm long: its barrel and bottom holes are taken as the standard case's (not checked)" }
+    { "id": "BFS-U3-04S2M", "name": "Blackfly S BFS-U3-04S2M", "sensor": "Sony IMX287", "format": "1/2.9\"", "pixels": [720, 540], "pixel": 6.9, "fps": 522, "mount": "CS", "length": 30, "barrel": 6.79, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-04S2/latest/Model/spec.html", "note": "barrel taken as the BFS-U3-16S2's (same CS-mount 1/2.9\" family; not on the drawing's table)",
+      "order": "BFS-U3-04S2M-CS", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/teledyne-flir-bfsu304s2mcs", "edmund": "https://www.edmundoptics.eu/p/bfs-u3-04s2m-cs-usb3-blackflyreg-s-monochrome-camera/40161/" } },
+    { "id": "BFS-U3-16S2M", "name": "Blackfly S BFS-U3-16S2M", "sensor": "Sony IMX273", "format": "1/2.9\"", "pixels": [1440, 1080], "pixel": 3.45, "fps": 226, "mount": "CS", "length": 30, "barrel": 6.79, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-16S2/latest/Model/spec.html",
+      "order": "BFS-U3-16S2M-CS", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/teledyne-flir-bfsu316s2mcs", "edmund": "https://www.edmundoptics.eu/p/bfs-u3-16s2m-cs-usb3-blackflyreg-s-monochrome-camera/40163/" } },
+    { "id": "BFS-U3-13Y3M", "name": "Blackfly S BFS-U3-13Y3M", "sensor": "onsemi PYTHON 1300", "format": "1/2\"", "pixels": [1280, 1024], "pixel": 4.8, "fps": 170, "mount": "C", "length": 30, "barrel": 12.06, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-13Y3/latest/Model/spec.html",
+      "order": "BFS-U3-13Y3M-C", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/teledyne-flir-bfsu313y3mc", "edmund": "https://www.edmundoptics.eu/p/bfs-u3-13y3m-c-usb3-blackfly-s-monochrome-camera/37235/" } },
+    { "id": "BFS-U3-23S3M", "name": "Blackfly S BFS-U3-23S3M", "sensor": "Sony IMX392", "format": "1/2.3\"", "pixels": [1920, 1200], "pixel": 3.45, "fps": 163, "mount": "C", "length": 30, "barrel": 11.83, "mass": 36, "source": "https://softwareservices.flir.com/BFS-U3-23S3/latest/Model/spec.html", "note": "barrel taken as the BFS-U3-32S4's (C-mount; not on the drawing's table)",
+      "order": "BFS-U3-23S3M-C", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/teledyne-flir-bfsu323s3mc", "edmund": "https://www.edmundoptics.eu/p/bfs-u3-23s3m-c-usb3-blackflyreg-s-monochrome-camera/41346/" } },
+    { "id": "BFS-U3-28S5M", "name": "Blackfly S BFS-U3-28S5M", "sensor": "Sony IMX421", "format": "2/3\"", "pixels": [1936, 1464], "pixel": 4.5, "fps": 130, "mount": "C", "length": 39, "barrel": 11.83, "mass": 53, "source": "https://softwareservices.flir.com/BFS-U3-28S5/latest/Model/spec.html", "note": "the large case, 39 mm long: its barrel and bottom holes are taken as the standard case's (not checked)",
+      "order": "BFS-U3-28S5M-C", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/teledyne-flir-bfsu328s5mc", "edmund": "https://www.edmundoptics.eu/p/bfs-u3-28s5m-c-usb3-blackflyr-s-monochrome-camera/41897/" } }
   ],
   "lenses": [
-    { "id": "LM4NCL", "name": "Kowa LM4NCL", "f": 3.5, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 30.5, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm4ncl" },
-    { "id": "LM5NCL", "name": "Kowa LM5NCL", "f": 4.5, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 29.5, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm5ncl" },
-    { "id": "LM6NCL", "name": "Kowa LM6NCL", "f": 6, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 34, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm6ncl" },
-    { "id": "LM12NCL", "name": "Kowa LM12NCL", "f": 12, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 29.5, "mod": 300, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm12ncl" },
-    { "id": "HF6XA-5M", "name": "Fujinon HF6XA-5M", "f": 6, "imageCircle": 11, "fNumber": 1.9, "diameter": 39, "length": 51, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m" },
-    { "id": "HF8XA-5M", "name": "Fujinon HF8XA-5M", "f": 8, "imageCircle": 11, "fNumber": 1.6, "diameter": 29.5, "length": 51.5, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m" },
-    { "id": "HF12XA-5M", "name": "Fujinon HF12XA-5M", "f": 12, "imageCircle": 11, "fNumber": 1.6, "diameter": 29.5, "length": 51.5, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m" }
+    { "id": "LM4NCL", "name": "Kowa LM4NCL", "f": 3.5, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 30.5, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm4ncl",
+      "order": "LM4NCL", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/kowa-lm4ncl", "kowa": "https://www.kowa-lenses.com/LM4NCL-1-1.8-3.5mm-C-Mount-wide-angle-lens/10096" } },
+    { "id": "LM5NCL", "name": "Kowa LM5NCL", "f": 4.5, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 29.5, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm5ncl",
+      "order": "LM5NCL", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/kowa-lm5ncl", "kowa": "https://www.kowa-lenses.com/LM5NCL-1-1.8-4.5mm-C-Mount-wide-angle-lens/10097" } },
+    { "id": "LM6NCL", "name": "Kowa LM6NCL", "f": 6, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 34, "mod": 200, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm6ncl",
+      "order": "LM6NCL", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/kowa-lm6ncl", "kowa": "https://www.kowa-lenses.com/LM6NCL-1-1.8-6mm-C-Mount-wide-angle-lens/10098" } },
+    { "id": "LM12NCL", "name": "Kowa LM12NCL", "f": 12, "imageCircle": 8, "fNumber": 1.4, "diameter": 31, "length": 29.5, "mod": 300, "minPixel": 5, "source": "https://www.stemmer-imaging.com/en/kowa-lm12ncl",
+      "order": "LM12NCL", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/kowa-lm12ncl", "kowa": "https://www.kowa-lenses.com/LM12NCL-1-1.8-12mm-C-Mount-wide-angle-lens/10099" } },
+    { "id": "HF6XA-5M", "name": "Fujinon HF6XA-5M", "f": 6, "imageCircle": 11, "fNumber": 1.9, "diameter": 39, "length": 51, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m",
+      "order": "HF6XA-5M", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/fujinon-hf6xa5m" } },
+    { "id": "HF8XA-5M", "name": "Fujinon HF8XA-5M", "f": 8, "imageCircle": 11, "fNumber": 1.6, "diameter": 29.5, "length": 51.5, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m",
+      "order": "HF8XA-5M", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/fujinon-hf8xa5m", "va": "https://va-imaging.com/products/fujinon-hf8xa-5m-c-mount-lens" } },
+    { "id": "HF12XA-5M", "name": "Fujinon HF12XA-5M", "f": 12, "imageCircle": 11, "fNumber": 1.6, "diameter": 29.5, "length": 51.5, "mod": 100, "minPixel": 3.45, "source": "https://www.fujifilm.com/de/en/business/optical-devices/mvlens/hfxa5m",
+      "order": "HF12XA-5M", "buy": { "stemmer": "https://www.stemmer-imaging.com/pt/fujinon-hf12xa5m" } }
   ],
-  "lensNote": "imageCircle: the largest sensor diagonal the lens covers (Kowa LM-NCL: 1/2\", 8 mm; Fujinon HF-XA-5M: 2/3\", 11 mm). minPixel: the smallest pixel the lens is made for (Kowa: 5 µm; Fujinon: 3.45 µm); on smaller pixels the planner counts the lens's blur, not the pixel. length: the barrel, taken from the mount's flange forward (the pages don't say). mod: the minimum object distance (Kowa) or the near end of the working distance from the barrel's front (Fujinon). The lenses are specified for visible light: under 850 nm IR, focus at the box, as the planner assumes."
+  "lensNote": "imageCircle: the largest sensor diagonal the lens covers (Kowa LM-NCL: 1/2\", 8 mm; Fujinon HF-XA-5M: 2/3\", 11 mm). minPixel: the smallest pixel the lens is made for (Kowa: 5 µm; Fujinon: 3.45 µm); on smaller pixels the planner counts the lens's blur, not the pixel. length: the barrel, taken from the mount's flange forward (the pages don't say). mod: the nearest the lens focuses; nearer points are blurred, not lost. It is the minimum object distance (Kowa) or the near end of the working distance from the barrel's front (Fujinon). The lenses are specified for visible light: under 850 nm IR, focus at the box, as the planner assumes."
 }

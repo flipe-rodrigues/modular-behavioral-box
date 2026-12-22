@@ -18,6 +18,8 @@ import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanism
 import { camerasPanel } from './cameras-panel.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RODENTS, loadRodent } from './lib/rodent.js';
+import { SelectionOutline } from './selection.js';
+import { lightRings } from './ring-lights.js';
 
 const DATA = 'data/v3/';
 const STORE = 'mbb-editor-box-v3';
@@ -52,7 +54,9 @@ const isMine = (id) => modules[id]?.origin === 'mine';
 
 /* ------------------------------------------------------------------ state */
 
-const state = { box: null, face: 0, brush: 'poke', turn: 0, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
+// brush: the module a click places, 'default', or null: a click only selects. sel: the slot (or,
+// with key null, the wall) outlined; turn: how the next module placed goes in.
+const state = { box: null, face: 0, brush: null, turn: 0, sel: null, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
 const view = { root: null, parts: [], stages: [], mech: [] }; // the 3D box: its pieces, how they explode, what moves
 const mechState = { lid: 0, lock: 0 }; // the Lids and Unlock sliders (mechanisms.js)
 
@@ -76,6 +80,8 @@ function normalise(b) {
     walls,
     // quarter turns as set, per slot (see G.slotTurnOf); none for a slot not turned
     turns: Object.fromEntries(Object.entries(b.turns || {}).map(([w, s]) => [w, Object.fromEntries(Object.entries(s || {}).filter(([, d]) => G.SLOT_TURNS.includes(d) && d))]).filter(([, s]) => Object.keys(s).length)),
+    // the LED rings that are lit, and their colours
+    lights: Object.fromEntries(Object.entries(b.lights || {}).map(([w, s]) => [w, Object.fromEntries(Object.entries(s || {}).filter(([, c]) => G.LIGHT_COLOR.test(c)))]).filter(([, s]) => Object.keys(s).length)),
     // the cameras the planner placed (cameras-panel.js), if any
     ...(b.cameras?.mounts?.length && typeof b.cameras.model === 'string' ? { cameras: JSON.parse(JSON.stringify(b.cameras)) } : {}),
   };
@@ -93,10 +99,11 @@ function serialise(b) {
   const hinges = Object.fromEntries(FACES.map((f) => [f.name, b.hinges[f.name]]).filter(([n, e]) => e && !noLid.includes(n)));
   const vents = FACES.map((f) => f.name).filter((n) => b.vents.includes(n));
   const bySlot = (p, q) => { const [a, c] = p.split(',').map(Number), [d, e] = q.split(',').map(Number); return a - d || c - e; };
-  const turns = Object.fromEntries(FACES.filter((f) => Object.keys(b.turns[f.name] || {}).length).map((f) => [f.name, Object.fromEntries(Object.keys(b.turns[f.name]).sort(bySlot).map((k) => [k, b.turns[f.name][k]]))]));
+  const sorted = (m) => Object.fromEntries(FACES.filter((f) => Object.keys(m[f.name] || {}).length).map((f) => [f.name, Object.fromEntries(Object.keys(m[f.name]).sort(bySlot).map((k) => [k, m[f.name][k]]))]));
+  const turns = sorted(b.turns), lights = sorted(b.lights);
   // noLid and vents are always written: an empty list gives every wall its lid, the floor
   // included, and no wall vents
-  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls, ...(Object.keys(turns).length ? { turns } : {}), ...(b.cameras?.mounts?.length ? { cameras: b.cameras } : {}) };
+  return { schema: b.schema, name: b.name, sheet: b.sheet, size: b.size, fill: b.fill, noLid, vents, ...(Object.keys(hinges).length ? { hinges } : {}), walls, ...(Object.keys(turns).length ? { turns } : {}), ...(Object.keys(lights).length ? { lights } : {}), ...(b.cameras?.mounts?.length ? { cameras: b.cameras } : {}) };
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(serialise(state.box))); } catch { /* private mode */ } }
 function load() {
@@ -113,12 +120,16 @@ function prune() {
     for (const k of Object.keys(w)) { const [r, c] = k.split(',').map(Number); if (r >= rows || c >= cols) delete w[k]; }
     if (!Object.keys(w).length) delete state.box.walls[f.name];
   }
-  for (const f of FACES) {
-    const t = state.box.turns[f.name];
+  for (const map of [state.box.turns, state.box.lights]) for (const f of FACES) {
+    const t = map[f.name];
     if (!t) continue;
     const { cols, rows } = G.wallGrid(f.name, state.box.size);
     for (const k of Object.keys(t)) { const [r, c] = k.split(',').map(Number); if (r >= rows || c >= cols) delete t[k]; }
-    if (!Object.keys(t).length) delete state.box.turns[f.name];
+    if (!Object.keys(t).length) delete map[f.name];
+  }
+  if (state.sel?.key) {
+    const { cols, rows } = G.wallGrid(state.sel.face, state.box.size), [r, c] = state.sel.key.split(',').map(Number);
+    if (r >= rows || c >= cols) state.sel.key = null;
   }
 }
 
@@ -129,22 +140,66 @@ function setTurn(face, key, deg) {
   else if (turns[face]) { delete turns[face][key]; if (!Object.keys(turns[face]).length) delete turns[face]; }
 }
 
-// Turns the module in a slot a quarter turn more, anticlockwise seen from outside (right-click a
-// slot); a slot set to None has nothing to turn.
-function turnSlot(face, key) {
-  const id = state.box.walls[face]?.[key] ?? state.box.fill;
-  if (id === G.PLAIN) return;
-  setTurn(face, key, (G.slotTurnOf(state.box, face, key) + 90) % 360);
+const typeAt = (face, key) => state.box.walls[face]?.[key] ?? state.box.fill;
+
+// Turns the module in a slot a quarter turn (by: 90 anticlockwise seen from outside, or -90), and
+// selects it; a slot set to None has nothing to turn. The next modules of its kind go in turned
+// the same way while it is the one being placed.
+function turnSlot(face, key, by = 90) {
+  const id = typeAt(face, key);
+  state.sel = { face, key };
+  if (id === G.PLAIN) { select(face, key); return; }
+  const deg = (G.slotTurnOf(state.box, face, key) + by + 360) % 360;
+  setTurn(face, key, deg);
+  if (state.brush === id) state.turn = deg;
   changed();
 }
 
-// Places the brush in a slot, turned as the Turn buttons say (Default and None take no turn).
+// What a click on a slot does: selects it, and places the module picked, if one is.
+function clickSlot(face, key) {
+  if (state.brush === null) select(face, key);
+  else { state.sel = { face, key }; setSlot(face, key, state.brush); }
+}
+function select(face, key = null) {
+  state.sel = face ? { face, key } : null;
+  renderSidebar();
+  outlineSelection();
+}
+// The module the next clicks place, or null to only select; picking the one picked puts it down.
+function pick(brush) {
+  state.brush = brush === state.brush ? null : brush;
+  state.turn = 0;
+  if (state.brush !== null && state.sel) state.sel.key = null; // the arrows now turn the next one placed
+  renderSidebar();
+  outlineSelection();
+}
+
+// The LED ring of the module in a slot, as ring-lights.js needs it, or null: its LEDs, the hole in
+// the face disc over it, and where the LEDs are. (The boards are made for the rat box: a module
+// on the mouse box holds none.)
+function ringAt(face, key) {
+  const mod = modules[typeAt(face, key)];
+  const c = mod && G.moduleComponents(mod, sheetCtx()).find((x) => x.leds);
+  if (!c) return null;
+  const hole = (mod.pieces.face?.features || []).find((f) => f.type === 'circle' && !(f.at?.[0] || f.at?.[1]));
+  return { ...c.leds, hole: hole ? hole.d / 2 : 0, disc: 24.5, at: -1.7 };
+}
+// A slot's ring lit in a colour, or off (null).
+function setLight(face, key, color) {
+  const l = state.box.lights;
+  if (color) (l[face] ||= {})[key] = color;
+  else if (l[face]) { delete l[face][key]; if (!Object.keys(l[face]).length) delete l[face]; }
+}
+const ringSlots = () => FACES.flatMap((f) => { const { cols, rows } = G.wallGrid(f.name, state.box.size); return Array.from({ length: rows * cols }, (_, i) => [f.name, `${Math.floor(i / cols)},${i % cols}`]); }).filter(([f, k]) => ringAt(f, k));
+
+// Places the brush in a slot, turned as the last one of its kind (Default and None take no turn).
 function setSlot(face, key, brush) {
   const walls = state.box.walls;
   if (brush === 'default') {
     if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
   } else (walls[face] ||= {})[key] = brush;
   setTurn(face, key, brush === 'default' || brush === G.PLAIN ? 0 : state.turn);
+  if (!ringAt(face, key)) setLight(face, key, null);
   changed();
 }
 
@@ -179,6 +234,7 @@ function changed({ refit = false } = {}) {
 /* ---------------------------------------------------------------- sidebar */
 
 
+const RING_COLORS = [[null, 'Off'], ['#ffffff', 'White'], ['#ff2a1a', 'Red'], ['#ff8a00', 'Orange'], ['#27e04a', 'Green'], ['#19c8ff', 'Cyan'], ['#2a4bff', 'Blue'], ['#b02aff', 'Purple']];
 const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
 
 function initSidebar() {
@@ -203,7 +259,25 @@ function initSidebar() {
   $('#boxName').addEventListener('change', (e) => { state.box.name = e.target.value.trim() || 'Untitled box'; changed(); });
 
   renderPalette();
-  for (const btn of $('#turnGroup').children) btn.addEventListener('click', () => { state.turn = +btn.dataset.turn; renderSidebar(); });
+  for (const btn of $('#turnGroup').children) btn.addEventListener('click', () => {
+    if (state.sel?.key) turnSlot(state.sel.face, state.sel.key, +btn.dataset.by);
+    else { state.turn = (state.turn + +btn.dataset.by + 360) % 360; renderSidebar(); }
+  });
+  const light = (color) => { if (state.sel?.key) { setLight(state.sel.face, state.sel.key, color); changed(); } };
+  $('#ringSwatches').append(...RING_COLORS.map(([color, name]) => {
+    const b = el('button', { type: 'button', title: name, className: color ? '' : 'off' });
+    if (color) b.style.background = color;
+    b.setAttribute('aria-label', name);
+    b.dataset.color = color ?? '';
+    b.addEventListener('click', () => light(color));
+    return b;
+  }));
+  $('#ringColor').addEventListener('change', (e) => light(e.target.value));
+  $('#ringAll').addEventListener('click', () => {
+    const color = state.sel && state.box.lights[state.sel.face]?.[state.sel.key];
+    for (const [f, k] of ringSlots()) setLight(f, k, color ?? null);
+    changed();
+  });
   // The fill goes in every slot not set to a module: slots set to None take it too.
   $('#fillSel').addEventListener('change', (e) => {
     state.box.fill = e.target.value;
@@ -229,7 +303,7 @@ function initSidebar() {
   $('#wallTabs').append(...FACES.map((f, i) => {
     const b = el('button', { type: 'button' }, f.name, el('span', { className: 'n' }));
     b.setAttribute('role', 'tab');
-    b.addEventListener('click', () => { state.face = i; renderSidebar(); lookAtFace(i); });
+    b.addEventListener('click', () => { state.face = i; select(FACES[i].name); lookAtFace(i); });
     return b;
   }));
 
@@ -261,14 +335,18 @@ function initSidebar() {
 // The module buttons and the fill list: the library's modules, then yours (✎).
 function renderPalette() {
   const brushes = [...Object.keys(modules), G.PLAIN, 'default'];
-  $('#palette').replaceChildren(...brushes.map((id) => {
+  const none = el('button', { type: 'button', title: 'Pick no module: a click on a slot only selects it (Esc)' }, '⭦ Select');
+  none.setAttribute('role', 'radio');
+  none.dataset.brush = '';
+  none.addEventListener('click', () => { state.brush = null; renderSidebar(); });
+  $('#palette').replaceChildren(none, ...brushes.map((id) => {
     const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
     if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
     if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
     const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'None: no module, the wall is left solid (no hole)' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
     b.setAttribute('role', 'radio');
     b.dataset.brush = id;
-    b.addEventListener('click', () => { state.brush = id; renderSidebar(); });
+    b.addEventListener('click', () => pick(id));
     return b;
   }));
   const fill = $('#fillSel');
@@ -298,8 +376,8 @@ function renderSidebar() {
   $('#sheetNote').textContent = c ? `A ${c.animal ?? ''} box${c.scale === 1 ? '' : `, ${c.scale} × the size of the rat box`}. ${c.screw.size} nylon screws and nylon hex nuts; every screw hole and nut slot is sized for them.` : '';
   for (const [k, input] of Object.entries(sizeInputs)) input.value = b.size[k];
   $('#sizeNote').textContent = `${G.BOX_SIZE.min} to ${G.BOX_SIZE.max} slots per side, ${c ? +pitch().toFixed(2) : '?'} mm apart.`;
-  for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === state.brush));
-  for (const btn of $('#turnGroup').children) btn.classList.toggle('active', +btn.dataset.turn === state.turn);
+  for (const btn of $('#palette').children) btn.setAttribute('aria-checked', String(btn.dataset.brush === (state.brush ?? '')));
+  renderSelection();
   $('#fillSel').value = b.fill;
   [...$('#wallTabs').children].forEach((btn, i) => {
     const { cols, rows } = G.wallGrid(FACES[i].name, b.size);
@@ -320,6 +398,21 @@ function renderSidebar() {
   cams.render();
 }
 
+// The selected slot, or what the next click places; the turn arrows act on it.
+function renderSelection() {
+  const { sel, brush } = state, id = sel?.key ? typeAt(sel.face, sel.key) : null;
+  const placing = !id && brush !== null && brush !== 'default' && brush !== G.PLAIN;
+  const where = (f, k) => { const [r, c] = k.split(',').map(Number); return `${f}, row ${r + 1}, column ${c + 1}`; };
+  const turned = (d) => (d ? `, turned ${d}°` : '');
+  $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${id === G.PLAIN ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}`]
+    : placing ? ['Next: ', el('strong', { textContent: nameOf(brush) }), turned(state.turn)] : ['No slot selected']));
+  for (const b of $('#turnGroup').children) b.disabled = !(id ? id !== G.PLAIN : placing);
+  const ring = id && ringAt(sel.face, sel.key), color = ring ? state.box.lights[sel.face]?.[sel.key] ?? '' : '';
+  $('#ringField').hidden = !ring;
+  for (const b of $('#ringSwatches').children) b.setAttribute('aria-pressed', String(b.dataset.color === color));
+  if (color) $('#ringColor').value = color;
+}
+
 function renderGrid() {
   const face = FACES[state.face].name;
   const { cols, rows } = G.wallGrid(face, state.box.size);
@@ -333,11 +426,11 @@ function renderGrid() {
     // the label turns with the module (anticlockwise seen from outside, as the grid is)
     const label = el('span', { className: 'slot-label', textContent: shortOf(id) });
     if (turn) label.style.transform = `rotate(${-turn}deg)`;
-    const b = el('button', { type: 'button', className: `slot${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}${turn ? ' turned' : ''}`, title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}${turn ? `, turned ${turn}°` : ''}` }, label);
+    const b = el('button', { type: 'button', className: `slot${state.sel?.face === face && state.sel.key === key ? ' sel' : ''}${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}${turn ? ' turned' : ''}`, title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}${turn ? `, turned ${turn}°` : ''}` }, label);
     if (id !== G.PLAIN) b.style.background = colorOf(id);
     b.dataset.r = r;
     b.dataset.c = c;
-    b.addEventListener('click', () => setSlot(face, key, state.brush));
+    b.addEventListener('click', () => clickSlot(face, key));
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); turnSlot(face, key); });
     grid.append(b);
   }
@@ -426,7 +519,17 @@ scene.add(world);
 const animal = { group: new THREE.Group(), kind: null, made: {}, loader: new GLTFLoader() };
 scene.add(animal.group);
 // the Cameras panel, on the right (cameras-panel.js); its views leave out the section's caps
-const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed(), scene, hideForViews: () => caps.caps });
+const cams = camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox: () => state.box, changed: () => changed(), scene, hideForViews: () => caps.caps,
+  // puts the exploded pieces back for the cameras' views; returns what explodes them again
+  assembled: () => {
+    if (!view.root || !state.explode) return () => {};
+    applyExplode(view.root, view.parts, view.stages, 0);
+    return () => applyExplode(view.root, view.parts, view.stages, state.explode);
+  } });
+
+// the outline round the selected wall and module (selection.js)
+const outline = new SelectionOutline(renderer);
+const outlineSelection = () => outline.set(view.root, state.sel, pitch());
 
 let buildTimer = 0;
 function scheduleBuild(refit) {
@@ -445,6 +548,7 @@ function build(refit) {
   view.parts = [];
   view.root = toThree(M.root, (g) => view.parts.push(g));
   world.add(view.root);
+  lightRings(view.root, state.box.lights, ringAt); // before anything measures or moves the pieces
   view.stages = prepareExplode(view.root, view.parts);
   view.mech = prepareMechanisms(view.root);
   const n = mechanismCounts(view.mech);
@@ -452,12 +556,13 @@ function build(refit) {
   applyMechanisms(view.mech, mechState);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
-  if (state.flat) setFlat(true, view.root);
+  if (state.flat) { setFlat(true, view.root); if (state.dim) dimRoom(); }
   if (modelsPending()) modelsLoaded().then(() => scheduleBuild(false)); // the components' models
   cams.draw(world);
   placeAnimal();
   updateSection();
   cams.views();
+  outlineSelection();
   if (refit) fit();
 }
 // The modules this box uses: its fill and every slot set.
@@ -523,7 +628,6 @@ $('#explode').addEventListener('input', (e) => {
   state.explode = +e.target.value;
   if (view.root) applyExplode(view.root, view.parts, view.stages, state.explode);
   updateSection();
-  cams.views();
 });
 $('#sectionOn').addEventListener('change', (e) => { state.section.on = e.target.checked; updateSection(); });
 $('#sectionPos').addEventListener('input', (e) => { state.section.t = +e.target.value; updateSection(); });
@@ -561,6 +665,20 @@ $('#flatBtn').addEventListener('click', (e) => {
   state.flat = !state.flat;
   e.currentTarget.setAttribute('aria-pressed', String(state.flat));
   setFlat(state.flat, view.root);
+  dimRoom();
+});
+
+// The room's light turned down, leaving the LED rings'.
+function dimRoom() {
+  scene.environmentIntensity = state.dim ? 0.1 : 1;
+  key.intensity = state.dim ? 0.12 : 1.4;
+  if (state.dim) hemi.intensity = state.flat ? 0.3 : 0.06; else if (!state.flat) hemi.intensity = 0.55; else hemi.intensity = 2.6;
+  cams.views();
+}
+$('#dimBtn').addEventListener('click', (e) => {
+  state.dim = !state.dim;
+  e.currentTarget.setAttribute('aria-pressed', String(state.dim));
+  dimRoom();
 });
 
 /* ---------------------------------------------------- clicking on the box */
@@ -579,9 +697,14 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || e.button !== 0) return;
   const hit = slotAt(e);
-  if (!hit) return;
+  if (!hit) { select(null); return; }
   state.face = hit.fi;
-  setSlot(FACES[hit.fi].name, hit.key, state.brush);
+  clickSlot(FACES[hit.fi].name, hit.key);
+});
+// Esc puts the module picked down; again, it clears the selection.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName ?? '')) return;
+  if (state.brush !== null) { state.brush = null; renderSidebar(); } else select(null);
 });
 canvas.addEventListener('pointermove', (e) => { if (!e.buttons) canvas.style.cursor = slotAt(e) ? 'pointer' : ''; });
 
@@ -625,6 +748,7 @@ renderer.setAnimationLoop((now) => {
   }
   controls.update();
   renderer.render(scene, camera);
+  outline.render(camera);
   orient.update();
 });
 

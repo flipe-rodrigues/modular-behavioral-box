@@ -7,9 +7,12 @@
 // - Each camera is a pinhole at its lens's entrance pupil, taken PUPIL mm behind the lens's
 //   front (the makers don't give it). Distortion is ignored.
 // - It sees a point if the point projects onto the sensor and inside the lens's image circle,
-//   if the ray passes through the camera module's opening (a cylinder through the wall, so a
-//   tilted camera sees less), and if the point is no nearer than the lens's minimum object
-//   distance.
+//   and if the ray passes through the camera module's opening (a cylinder through the wall, so a
+//   tilted camera sees less).
+// - Its lens is focused once, no nearer than its minimum object distance, and closed to MAX_F at
+//   most. A point out of focus is still seen, but blurred: half its blur circle adds to the pixel
+//   (in quadrature), so it is placed less well; past MAX_BLUR pixels it doesn't count. This is
+//   what limits a ceiling camera on a rearing animal, close under it. Diffraction is ignored.
 // - A camera's view of a point gives its 3D position to within J⁻¹ of a keypoint error of one
 //   pixel, where J is the projection's Jacobian in pixels per mm (a pixel no finer than the lens
 //   is made for: lens.minPixel). Views add as Σ JᵀJ; the error at a point is √trace((Σ JᵀJ)⁻¹),
@@ -30,6 +33,9 @@ import { FACES } from './assembly.js';
 export const CAMERA = 'camera';                // the module id of a camera's mount
 export const PUPIL = 5;                         // entrance pupil behind the lens front, mm (assumed)
 export const MAX_TILT = 60;                     // degrees from the wall's normal
+export const MAX_F = 8;                         // the smallest aperture used (light, and diffraction)
+export const MAX_BLUR = 10;                     // a blur circle wider than this many pixels isn't seen
+export const NEAREST = 30;                      // nor a point nearer the lens front than this, mm
 export const CAP = 5;                           // error charged where fewer than two cameras see, mm/px (rat; halved for a mouse)
 export const ANIMALS = {
   rat: { reach: 250, inset: 15, heights: [10, 40, 80, 150, 250], weights: [1, 1, 1, 0.6, 0.4] },
@@ -91,12 +97,14 @@ export function plannerBox({ template, fasteners, modules, box }) {
     }
   }
   // the animal's space: a grid over the floor, inset, at the animal's heights
+  // (kept under the ceiling of a low box)
   const pts = [], n = 7, m = animal.inset;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) animal.heights.forEach((y, hi) => {
+  const heights = animal.heights.map((y) => Math.min(y, 2 * half[1] - m));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) heights.forEach((y, hi) => {
     const x = -half[0] + m + ((2 * (half[0] - m)) * i) / (n - 1), z = -half[2] + m + ((2 * (half[2] - m)) * j) / (n - 1);
     pts.push({ p: [x, -half[1] + y, z], w: animal.weights[hi], level: hi });
   });
-  return { ctx, T, P, k, size, half, animal, hole, disc, plates, slots, pts, cap: CAP * (animal === ANIMALS.mouse ? 0.5 : 1) };
+  return { ctx, T, P, k, size, half, animal, hole, disc, plates, slots, pts, heights, cap: CAP * (animal === ANIMALS.mouse ? 0.5 : 1) };
 }
 
 // Where a camera is and where it looks, from its slot, lens and aim point (box frame):
@@ -202,16 +210,18 @@ export function mountModule(pb, modules, placed, turns = 0) {
 }
 
 // What one camera adds at each point: the 6 numbers of JᵀJ (pixels²/mm²), or null where it doesn't see.
-export function viewInfo(pb, pose, cam, lens) {
-  const S = sensorOf(cam), rc = lens.imageCircle / 2;
+// focus: the camera's own (view.focus), to look at other points with it; else it is chosen for
+// these points, and returned as the array's `focus`.
+export function viewInfo(pb, pose, cam, lens, focus = null) {
+  const S = sensorOf(cam), rc = lens.imageCircle / 2, n = pb.pts.length;
   const pe = Math.max(cam.pixel, lens.minPixel ?? 0) / 1000; // the finer of pixel and lens, mm
-  const out = new Array(pb.pts.length);
+  const out = new Array(n).fill(null);
   const { C, v, xc, yc, N, A0 } = pose, d0 = 3 * pb.T, a = pb.hole, bore = pose.mode === 'bore';
   const cz = dot(add(C, A0, -1), N); // pupil's height over the inner face (> 0: outside)
-  for (let i = 0; i < pb.pts.length; i++) {
+  const seen = []; // [point, distance from the lens front along the axis, xu, yu]
+  for (let i = 0; i < n; i++) {
     const X = pb.pts[i].p, d = add(X, C, -1), z = dot(d, v);
-    out[i] = null;
-    if (z - PUPIL < lens.mod) continue;
+    if (z - PUPIL < NEAREST) continue;
     const xu = dot(d, xc) / z, yu = dot(d, yc) / z, u = lens.f * xu, w = lens.f * yu;
     if (Math.abs(u) > S.w / 2 || Math.abs(w) > S.h / 2 || Math.hypot(u, w) > rc) continue;
     // through the opening: at the outer face (height d0) and the inner face (0)
@@ -224,12 +234,41 @@ export function viewInfo(pb, pose, cam, lens) {
       const tt = (hz - cz) / dz, q = add(add(C, d, tt), A0, -1), rr = add(q, N, -dot(q, N));
       if (Math.hypot(...rr) > a) { blocked = true; break; }
     }
-    if (blocked) continue;
-    const kk = lens.f / (pe * z);
+    if (!blocked) seen.push([i, z - PUPIL, xu, yu]);
+  }
+  out.focus = focus ?? (seen.length ? focusFor(cam, lens, seen.map(([i, q]) => [q, pb.pts[i].w])) : null);
+  for (const [i, q, xu, yu] of seen) {
+    const blur = blurAt(lens, out.focus, q);
+    if (blur > (MAX_BLUR * cam.pixel) / 1000) continue;
+    const kk = lens.f / (Math.hypot(pe, blur / 2) * (q + PUPIL));
     const ja = scl(add(xc, v, -xu), kk), jb = scl(add(yc, v, -yu), kk);
     out[i] = [ja[0] * ja[0] + jb[0] * jb[0], ja[0] * ja[1] + jb[0] * jb[1], ja[0] * ja[2] + jb[0] * jb[2], ja[1] * ja[1] + jb[1] * jb[1], ja[1] * ja[2] + jb[1] * jb[2], ja[2] * ja[2] + jb[2] * jb[2]];
   }
   return out;
+}
+
+// A point's blur circle on the sensor, mm: at distance q from the lens front, focused at focus.at.
+const blurAt = (lens, focus, q) => ((lens.f * lens.f) / (focus.fNumber * focus.at)) * (Math.abs(q - focus.at) / q);
+
+// Where to focus a lens, and how far to close it, for points at [distance, weight]: the distance
+// (of a few between the nearest and the farthest, no nearer than the lens focuses) at which they
+// lose the least to blur, at MAX_F; then the widest aperture that keeps them all within two
+// pixels of blur, or MAX_F. { at, fNumber, near, far (sharp from, to), lo, hi (seen from, to) }.
+function focusFor(cam, lens, ds) {
+  let lo = Infinity, hi = 0;
+  for (const [q] of ds) { if (q < lo) lo = q; if (q > hi) hi = q; }
+  const f2 = lens.f * lens.f, p = cam.pixel / 1000, coc = 2 * p;
+  let at = null, bl = Infinity;
+  for (let k = 0; k <= 6; k++) {
+    const s = Math.max(lens.mod, 1 / (1 / hi + (k / 6) * (1 / lo - 1 / hi)));
+    if (s === at) continue;
+    let l = 0;
+    for (const [q, w] of ds) { const b = ((f2 / (MAX_F * s)) * Math.abs(q - s)) / q / 2 / p; l += w * Math.sqrt(1 + b * b); }
+    if (l < bl) { bl = l; at = s; }
+  }
+  const need = Math.max(...[lo, hi].map((q) => (f2 * Math.abs(q - at)) / (at * q * coc)));
+  const fNumber = Math.max(lens.fNumber, Math.min(MAX_F, need)), H = f2 / (fNumber * coc);
+  return { at, fNumber, near: (H * at) / (H + at), far: H > at ? (H * at) / (H - at) : Infinity, lo, hi };
 }
 
 // √trace(M⁻¹) for a symmetric 3 × 3 given as [a, b, c, d, e, f] (rows a b c / b d e / c e f).
@@ -273,7 +312,12 @@ export function scoreViews(pb, views, detail = false) {
   if (!detail) return score;
   const errs = per.map((p) => p.all).filter((e) => e < cap).sort((x, y) => x - y);
   const mean = errs.length ? errs.reduce((s, x) => s + x, 0) / errs.length : null;
-  return { score, per, seen2: seen2 / wAll, seen3: seen3 / wAll, mean, p95: errs.length ? errs[Math.min(errs.length - 1, Math.floor(0.95 * errs.length))] : null };
+  // the same by height over the floor
+  const levels = (pb.heights ?? []).map((height, l) => {
+    const q = per.filter((_, i) => pb.pts[i].level === l), two = q.filter((x) => x.views >= 2), ok = two.filter((x) => x.all < cap);
+    return { height, seen2: two.length / q.length, seen3: q.filter((x) => x.views >= 3).length / q.length, mean: ok.length ? ok.reduce((t, x) => t + x.all, 0) / ok.length : null };
+  });
+  return { score, per, levels, seen2: seen2 / wAll, seen3: seen3 / wAll, mean, p95: errs.length ? errs[Math.min(errs.length - 1, Math.floor(0.95 * errs.length))] : null };
 }
 
 // The camera's body as segments for the clash checks: the lens front to the camera's back.
@@ -471,17 +515,6 @@ export function plan(pb, catalogue, n, opts = {}) {
   for (const cam of catalogue.cameras) if (cam.fps >= (catalogue.minFps ?? 0)) { const r = planModel(pb, catalogue, cam, n, opts); if (r) results.push(r); }
   results.sort((a, b) => a.score - b.score);
   return { best: results[0] ?? null, results };
-}
-
-// Focus distance and the f-number for depth of field over what a camera sees (a circle of
-// confusion of two pixels), from the lens front.
-export function focusOf(pb, c, cam) {
-  const ds = [];
-  c.view.forEach((m, i) => { if (m) ds.push(dot(add(pb.pts[i].p, c.pose.F, -1), c.pose.v)); });
-  if (!ds.length) return null;
-  const near = Math.min(...ds), far = Math.max(...ds), coc = (2 * cam.pixel) / 1000, f = c.lens.f;
-  const H = 2 / (1 / near - 1 / far); // hyperfocal-like distance needed
-  return { near, far, focus: 2 / (1 / near + 1 / far), fNumber: Math.max(c.lens.fNumber, (f * f) / (H * coc)) };
 }
 
 // A box file's cameras entry, from a plan: { model, mounts: [{ wall, slot, lens, aim }] }.

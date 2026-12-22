@@ -68,9 +68,10 @@
     {
       "name": "LED ring circuit board",
       "model": "models/v2/pcb/poke-led-ring.glb",
+      "leds": { "count": 16, "radius": 19.2 },
       "z": 5,
       "angle": -90,
-      "note": "ring box v1.0 (v2/ring box v1.0.step): four RGB LEDs (5050) against the face disc, which they shine through; it sits in the spring plate’s Ø45 hole, its three two-pin socket headers out through the outer plate’s three slots and on through the first back plate’s"
+      "note": "ring box v1.0 (v2/ring box v1.0.step): sixteen RGB LEDs (5050) in a ring, as a 16-pixel NeoPixel ring, against the face disc, which they shine through; it sits in the spring plate’s Ø45 hole, its three two-pin socket headers out through the outer plate’s three slots and on through the first back plate’s"
     },
     {
       "name": "sensor circuit board",

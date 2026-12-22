@@ -1,9 +1,9 @@
 // The box editor's Cameras panel, on the right: you put Camera modules where you want cameras
 // (the Modules palette), and the planner (lib/cameras.js) picks the camera model, each one's
 // lens and where it points, for 3D pose of the animal on the floor, again whenever the cameras
-// move. It lists them, shows what each one sees (rendered from its lens), downloads each
-// camera's printed mount (STL), and draws in the 3D box each camera's view and the 3D error
-// over the floor.
+// move. Each setup it recommends opens to what to buy and where, and to how well it sees at each
+// height. It shows what each camera sees (rendered from its lens), downloads each camera's
+// printed mount (STL), and colours the 3D box's floor by the 3D error at a height you pick.
 import * as THREE from 'three';
 import * as C from './lib/cameras.js';
 import { extrudeArrays } from './lib/extrude.js';
@@ -14,11 +14,11 @@ const hex = (i) => `#${HUES[i % HUES.length].toString(16).padStart(6, '0')}`;
 const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(outer.map((p) => new THREE.Vector2(p.x, p.y)), holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.y))));
 const VIEW_W = 288; // the rendered views' width, CSS pixels
 
-export function camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox, changed, scene, hideForViews = () => [] }) {
+export function camerasPanel({ $, el, template, fasteners, modules, catalogue, getBox, changed, scene, hideForViews = () => [], assembled = () => () => {} }) {
   let results = null, resultsKey = null, planned = null, busy = false, timer = 0;
-  const lines = new THREE.Group(), overlay = new THREE.Group();
-  overlay.name = 'camera views';
-  overlay.add(lines);
+  const overlay = new THREE.Group();
+  overlay.name = 'camera error map';
+  let open = null, mapLevel = 1; // the setup opened in the table (a camera id); the error map's height
   const pbOf = () => C.plannerBox({ template, fasteners, modules, box: getBox() });
   const fmt = (x, d = 2) => (x == null ? '–' : x.toFixed(d));
 
@@ -123,25 +123,19 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
     if (reach.length) warn.push(`Within the animal's reach (under ${pbNow.animal.reach} mm up): ${reach.map((s) => `${WALL_NAME[s.wall].toLowerCase()} ${s.key}`).join(', ')}. A printed mount there may be chewed.`);
     const best = fresh ? results.find((r) => r.camera.id === cam?.id) : null;
     for (const [i, j] of best?.clashes || []) warn.push(`Cameras ${i + 1} and ${j + 1} are too close: their bodies would touch. Move one.`);
+    const top = stats?.levels?.at(-1);
+    if (placed.length >= 2 && top && top.seen2 < 0.6) {
+      // what helps most: another of the setups, the ceiling's corners, or a taller box
+      const other = fresh && results.reduce((a, r) => ((r.levels?.at(-1).seen2 ?? 0) > (a?.levels.at(-1).seen2 ?? 0) ? r : a), null);
+      const { wide, deep } = getBox().size, corner = (c) => { const [r, k] = c.slot.key.split(',').map(Number); return c.slot.wall === 'top' && (r === 0 || r === deep - 1) && (k === 0 || k === wide - 1); };
+      const tip = other && other.levels.at(-1).seen2 > top.seen2 + 0.1 ? `The ${other.camera.id.replace('BFS-U3-', '')} setup sees ${Math.round(100 * other.levels.at(-1).seen2)}% there.`
+        : placed.every(corner) ? 'A taller box puts the cameras farther from it, and they see more.' : "Cameras in the ceiling's corners usually see more.";
+      warn.push(`Rearing: ${Math.round(top.height)} mm up, two or more cameras see only ${Math.round(100 * top.seen2)}% of the box. ${tip}`);
+    }
     $('#camWarn').replaceChildren(...warn.map((w) => el('li', { textContent: w })));
     $('#camWarn').hidden = !warn.length;
 
-    const table = $('#camModels');
-    table.hidden = !fresh;
-    table.replaceChildren();
-    if (fresh) {
-      table.append(el('thead', {}, el('tr', {}, ...['Camera', 'fps', 'Error', '95%', '2+', '3+'].map((h) => el('th', { textContent: h })))));
-      const body = el('tbody');
-      for (const r of results) {
-        const tr = el('tr', { className: r.camera.id === cam?.id ? 'active' : '', title: `Use the ${r.camera.name} (${r.camera.sensor}, ${r.camera.format}), with its own lenses and aims` },
-          el('td', { textContent: r.camera.id.replace('BFS-U3-', '') }), el('td', { textContent: String(r.camera.fps) }),
-          el('td', { textContent: fmt(r.mean) }), el('td', { textContent: fmt(r.p95) }),
-          el('td', { textContent: `${Math.round(100 * r.seen2)}%` }), el('td', { textContent: `${Math.round(100 * r.seen3)}%` }));
-        tr.addEventListener('click', () => apply(r));
-        body.append(tr);
-      }
-      table.append(body);
-    }
+    renderSetups(fresh ? results : placed.length ? [{ camera: cam, cams: placed, ...stats }] : [], cam);
     // cameras the box's symmetry maps onto each other, mounted the same way
     const twin = new Map();
     for (const g of C.symmetryGroups(pbNow, placed.map((c) => c.slot))) g.slice(1).forEach((j) => twin.set(j, g[0]));
@@ -149,8 +143,14 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       ? `Its lens reaches ${fmt(-c.pose.s, 0)} mm into the box, through a bore along its axis printed in the module.`
       : c.pose.s < 0 ? `Its lens reaches ${fmt(-c.pose.s, 0)} mm into the box, through the module's opening.`
       : `Its lens is ${fmt(c.pose.s, 0)} mm out of the box, too wide to tilt through the module's opening.`;
+    const focusText = (c) => {
+      const f = c.view.focus;
+      if (!f) return 'It sees none of the animal\'s space.';
+      const soft = f.lo < f.near - 5 || f.hi > f.far + 5;
+      return `Focus at ${Math.round(f.at)} mm, f/${fmt(f.fNumber, 1)}: sharp from ${Math.round(f.near)} ${isFinite(f.far) ? `to ${Math.round(f.far)} mm` : 'mm out'}${soft ? `; it sees ${Math.round(f.lo)} to ${Math.round(f.hi)} mm, the rest softer` : ''}.`;
+    };
     $('#camList').replaceChildren(...placed.map((c, i) => {
-      const fo = C.focusOf(pbNow, c, c.cam), S = C.sensorOf(c.cam);
+      const S = C.sensorOf(c.cam);
       const stl = el('button', { type: 'button', className: 'small-btn', textContent: 'STL', title: 'Download this camera\'s mount to print (PETG): the module and its cradle, face down, in mm' });
       stl.addEventListener('click', () => download(c.mount, i));
       const canvas = el('canvas', { className: 'cam-view', width: Math.round(VIEW_W * devicePixelRatio), height: Math.round((VIEW_W * S.h * devicePixelRatio) / S.w) });
@@ -161,39 +161,86 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
       return el('li', { className: 'cam-card' },
         el('div', { className: 'cam-head' }, dot, el('strong', { textContent: `${i + 1}. ${WALL_NAME[c.slot.wall]} ${c.slot.key}` }), stl),
         canvas,
-        el('p', { className: 'cam-text', textContent: `${twin.has(i) ? `Mounted as camera ${twin.get(i) + 1}, by the box's symmetry. ` : ''}${c.lens.name}, ${c.lens.f} mm. Tilted ${Math.round(c.pose.tilt)}° from straight in. ${mountText(c)} Focus at ${Math.round(fo?.focus ?? 0)} mm; f/${fmt(fo?.fNumber, 1)} keeps ${Math.round(fo?.near ?? 0)}–${Math.round(fo?.far ?? 0)} mm sharp${fo && fo.fNumber > 16 ? ' (past f/16: focus on the floor)' : ''}.` }));
+        el('p', { className: 'cam-text', textContent: `${twin.has(i) ? `Mounted as camera ${twin.get(i) + 1}, by the box's symmetry. ` : ''}${c.lens.name}, ${c.lens.f} mm. Tilted ${Math.round(c.pose.tilt)}° from straight in. ${mountText(c)} ${focusText(c)}` }));
     }));
     views();
   }
 
-  // In 3D: each camera's view (its sensor's corners out to where they leave the box) and the
-  // error map over the floor at the animal's body height (grey: seen by fewer than two cameras).
+  // The setups, best first: each camera model with its own lenses and aims. A row's arrow opens
+  // it; the row itself puts it in the box.
+  let shown = { list: [], cam: null };
+  const pct = (x) => `${Math.round(100 * x)}%`;
+  function renderSetups(list, cam) {
+    shown = { list, cam };
+    const table = $('#camModels');
+    table.hidden = !list.length;
+    table.replaceChildren();
+    if (!list.length) return;
+    table.append(el('thead', {}, el('tr', {}, ...['Camera', 'fps', 'Error', '95%', '2+', '3+'].map((h) => el('th', { textContent: h })))));
+    const body = el('tbody');
+    for (const r of list) {
+      const id = r.camera.id, on = id === cam?.id, isOpen = open === id;
+      const arrow = el('button', { type: 'button', className: 'cam-open', textContent: isOpen ? '▾' : '▸', title: 'What to buy and where, and how well it sees at each height' });
+      arrow.setAttribute('aria-expanded', String(isOpen));
+      arrow.setAttribute('aria-label', `Details of the ${id} setup`);
+      arrow.addEventListener('click', (e) => { e.stopPropagation(); open = isOpen ? null : id; renderSetups(list, cam); });
+      const tr = el('tr', { className: `cam-row${on ? ' active' : ''}`, title: on ? 'In the box now' : `Use the ${r.camera.name} (${r.camera.sensor}, ${r.camera.format}), with its own lenses and aims` },
+        el('td', {}, arrow, id.replace('BFS-U3-', '')), ...[String(r.camera.fps), fmt(r.mean), fmt(r.p95), pct(r.seen2), pct(r.seen3)].map((t) => el('td', { textContent: t })));
+      tr.addEventListener('click', () => { if (!on) apply(r); });
+      body.append(tr);
+      if (isOpen) { const td = el('td', {}, setupDetail(r, on)); td.colSpan = 6; body.append(el('tr', { className: 'cam-detail' }, td)); }
+    }
+    table.append(body);
+  }
+
+  const link = (href, textContent, title) => el('a', { href, textContent, title: title ?? '', target: '_blank', rel: 'noopener' });
+  // What one setup takes: the parts with their sellers in the EU, and its views by height.
+  function shoppingList(r) {
+    const n = r.cams.length, by = new Map();
+    for (const c of r.cams) by.set(c.lens, (by.get(c.lens) ?? 0) + 1);
+    const cs = r.camera.mount === 'CS' && catalogue.adapter;
+    return [{ n, part: r.camera, what: `${r.camera.sensor}, ${r.camera.pixels.join(' × ')}, ${r.camera.fps} fps, USB3` },
+      ...[...by].map(([part, k]) => ({ n: k, part, what: `${part.f} mm, f/${part.fNumber}, C-mount` })),
+      ...(cs ? [{ n, part: catalogue.adapter, what: catalogue.adapter.note }] : [])];
+  }
+  function setupDetail(r, on) {
+    const items = shoppingList(r);
+    const rows = items.map(({ n, part, what }) => {
+      const sellers = Object.entries(part.buy ?? {}).flatMap(([k, url]) => [' ', link(url, catalogue.sellers[k]?.name ?? k, catalogue.sellers[k]?.note)]);
+      return el('li', {}, el('div', {}, `${n} × `, el('strong', { textContent: part.name + (part.order && !part.name.includes(part.order) ? ` (${part.order})` : '') })), el('div', { className: 'cam-what', textContent: what }),
+        ...(sellers.length || part.source ? [el('div', { className: 'cam-buy' }, ...sellers, ...(part.source ? [' ', link(part.source, 'Data sheet')] : []))] : []));
+    });
+    const copy = el('button', { type: 'button', className: 'small-btn', textContent: 'Copy list' });
+    copy.addEventListener('click', async () => {
+      const text = items.map(({ n, part, what }) => [`${n} × ${part.name}${part.order ? ` (order code ${part.order})` : ''}: ${what}`, ...Object.entries(part.buy ?? {}).map(([k, url]) => `    ${catalogue.sellers[k]?.name ?? k}: ${url}`)].join('\n')).join('\n');
+      try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy'; }
+      setTimeout(() => { copy.textContent = 'Copy list'; }, 1500);
+    });
+    const lv = el('table', { className: 'cam-levels' }, el('thead', {}, el('tr', {}, ...['Height', 'Error', '2+', '3+'].map((h) => el('th', { textContent: h })))));
+    const tb = el('tbody');
+    (r.levels ?? []).forEach((l, i) => {
+      const tr = el('tr', { className: on && i === mapLevel ? 'active' : '', title: on ? 'Show the error at this height on the floor' : '' }, ...[`${Math.round(l.height)} mm`, fmt(l.mean), pct(l.seen2), pct(l.seen3)].map((t) => el('td', { textContent: t })));
+      if (on) tr.addEventListener('click', () => { mapLevel = i; $('#camViews').checked = true; renderSetups(shown.list, shown.cam); draw(); views(); });
+      tb.append(tr);
+    });
+    lv.append(tb);
+    return el('div', { className: 'cam-setup' },
+      el('div', { className: 'cam-head' }, el('strong', { textContent: 'What to buy' }), copy), el('ul', { className: 'cam-parts' }, ...rows),
+      el('p', { className: 'cam-text', textContent: 'Also: a USB 3 cable with locking screws per camera, enough USB 3 bandwidth in the computer, and IR light. Hover a seller for how it sells.' }),
+      el('div', { className: 'cam-head' }, el('strong', { textContent: 'By height over the floor' })), lv,
+      el('p', { className: 'cam-text', textContent: `The last row is a rearing animal's reach.${on ? ' Click a height to colour the floor by the error there.' : ''}` }));
+  }
+
+  // In 3D: the error over the floor at one height (grey: seen by fewer than two cameras).
   function draw(world) {
     if (world) world.add(overlay);
-    for (const o of [...overlay.children]) if (o !== lines) overlay.remove(o);
-    lines.clear();
+    overlay.clear();
     if (!$('#camViews').checked || !placed.length || !pbNow) return;
-    const pb = pbNow, y0 = -pb.half[1], body = pb.animal.heights[1];
-    placed.forEach((c, i) => {
-      const S = C.sensorOf(c.cam), C0 = new THREE.Vector3(...c.pose.C), pts = [];
-      const corner = (sx, sy) => {
-        const d = new THREE.Vector3(...c.pose.v).addScaledVector(new THREE.Vector3(...c.pose.xc), (sx * S.w) / 2 / c.lens.f).addScaledVector(new THREE.Vector3(...c.pose.yc), (sy * S.h) / 2 / c.lens.f);
-        const o = C0.toArray(), dd = d.toArray();
-        let t1 = Infinity;
-        for (let k = 0; k < 3; k++) if (Math.abs(dd[k]) > 1e-9) t1 = Math.min(t1, ((dd[k] > 0 ? pb.half[k] : -pb.half[k] + (k === 1 ? 0.5 : 0)) - o[k]) / dd[k]);
-        return C0.clone().addScaledVector(d, isFinite(t1) ? t1 : 900);
-      };
-      const ends = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => corner(a, b));
-      for (const e of ends) pts.push(C0, e);
-      ends.forEach((e, k) => pts.push(e, ends[(k + 1) % 4]));
-      const seg = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: HUES[i % HUES.length], transparent: true, opacity: 0.85 }));
-      seg.raycast = () => {};
-      lines.add(seg);
-    });
+    const pb = pbNow, y0 = -pb.half[1], body = pb.heights[mapLevel] ?? pb.heights[1];
     // the error map: a 41 × 41 grid on the floor
     const n = 41, grid = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) grid.push({ p: [-pb.half[0] + ((2 * pb.half[0]) * i) / (n - 1), y0 + body, -pb.half[2] + ((2 * pb.half[2]) * j) / (n - 1)], w: 1 });
-    const pg = { ...pb, pts: grid }, vs = placed.map((c) => C.viewInfo(pg, c.pose, c.cam, c.lens));
+    const pg = { ...pb, pts: grid }, vs = placed.map((c) => C.viewInfo(pg, c.pose, c.cam, c.lens, c.view.focus ?? undefined));
     const geo = new THREE.PlaneGeometry(2 * pb.half[0], 2 * pb.half[2], n - 1, n - 1);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), cc = new THREE.Color();
@@ -230,7 +277,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
         viewRenderer.outputColorSpace = THREE.SRGBColorSpace;
         viewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
       }
-      const hidden = [lines, ...hideForViews()].filter((o) => o.visible);
+      const hidden = hideForViews().filter((o) => o.visible), restore = assembled(); // seen as built, not exploded
       for (const o of hidden) o.visible = false;
       try {
         placed.forEach((c, i) => {
@@ -245,7 +292,7 @@ export function camerasPanel({ $, el, template, fasteners, modules, catalogue, g
           viewRenderer.render(scene, cam);
           cv.getContext('2d').drawImage(viewRenderer.domElement, 0, 0, w, h);
         });
-      } finally { for (const o of hidden) o.visible = true; }
+      } finally { for (const o of hidden) o.visible = true; restore(); }
     });
   }
 

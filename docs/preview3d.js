@@ -82,7 +82,7 @@ const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x1d2329, transparent:
 const edgeGeometries = new WeakMap(); // a mesh's geometry -> its edges, shared like the geometry
 function showEdges(root, on) {
   const meshes = [];
-  root?.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  root?.traverse((o) => { if (o.isMesh && !o.userData.glow) meshes.push(o); });
   for (const o of meshes) {
     let e = o.children.find((c) => c.userData.edges);
     if (on && !e) {
@@ -120,6 +120,7 @@ export function toThree(node, onPiece = () => {}) {
   if (node.translation) g.position.set(...node.translation);
   if (node.rotation) g.quaternion.fromArray(node.rotation);
   if (node.mech) g.userData.mech = node.mech; // mechanisms.js
+  if (node.slot) g.userData.slot = node.slot; // { face, key }: the slot this module is in
   if (node.model) {
     const { ready } = loadModel(node.model.url);
     if (ready?.length) {

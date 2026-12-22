@@ -70,15 +70,21 @@
 
       <section class="panel">
         <h3 class="panel-label">Modules</h3>
-        <p class="panel-text">Pick one, then click slots in the grid below or on the 3D box; it goes in turned as <b>Turn</b> says. Right-click a slot to turn its module another 90°. <b>Default</b> resets a slot to the fill. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎. Put a <b>Camera</b> where you want each camera (the ceiling, or high on a side wall): the Cameras panel opens on the right and picks the camera, the lenses and the tilts.</p>
+        <p class="panel-text">With <b>Select</b> on, clicking a slot (in the grid below or on the 3D box) only selects it. Pick a module instead and each click places it; Esc goes back to Select. Right-click a slot to turn its module 90°. <b>Default</b> resets a slot to the fill. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎. Put a <b>Camera</b> where you want each camera (the ceiling, or high on a side wall): the Cameras panel opens on the right and picks the camera, the lenses and the tilts.</p>
         <div class="palette" id="palette" role="radiogroup" aria-label="Module to place"></div>
-        <div class="field inline turn-field">
-          <span>Turn (anticlockwise, seen from outside)</span>
-          <div class="btn-group small" role="group" aria-label="Turn the module placed" id="turnGroup">
-            <button type="button" data-turn="0" class="active" title="As it comes. A landmark lies across (–) as the animal sees it, from inside; from outside its upright cut shows (|)">0°</button>
-            <button type="button" data-turn="90" title="A quarter turn. A landmark stands up (|) as the animal sees it, from inside">90°</button>
-            <button type="button" data-turn="180">180°</button>
-            <button type="button" data-turn="270">270°</button>
+        <div class="sel-box">
+          <div class="turn-field">
+            <span id="selNote"></span>
+            <div class="btn-group small" role="group" aria-label="Turn the module" id="turnGroup">
+              <button type="button" data-by="90" title="Turn it 90° anticlockwise, seen from outside" aria-label="Turn 90° anticlockwise">↺</button>
+              <button type="button" data-by="-90" title="Turn it 90° clockwise, seen from outside" aria-label="Turn 90° clockwise">↻</button>
+            </div>
+          </div>
+          <div class="ring-field" id="ringField" hidden>
+            <span>LED ring</span>
+            <div class="swatches" id="ringSwatches" role="group" aria-label="Colour of the LED ring"></div>
+            <input type="color" id="ringColor" value="#ffffff" title="Any colour" aria-label="Any colour">
+            <button type="button" class="small-btn" id="ringAll" title="Give every LED ring in the box this one's colour">All rings</button>
           </div>
         </div>
         <label class="field inline"><span>Fill (every slot not set to a module)</span><select id="fillSel"></select></label>
@@ -112,6 +118,7 @@
           <button type="button" id="faceBtn" title="Look at the selected wall from outside">Wall</button>
         </div>
         <button type="button" id="lidsBtn" aria-pressed="false" title="Hide lids and the modules on them">Hide lids</button>
+        <button type="button" id="dimBtn" aria-pressed="false" title="Dim the room, so that lit LED rings show as they would in the box">Dim</button>
         <button type="button" id="flatBtn" aria-pressed="false" title="Lights off: no reflections or highlights, even light, edges drawn">Flat</button>
       </div>
       <div class="dock">
@@ -147,7 +154,7 @@
         <div class="animal-credit" id="animalCredit" hidden></div>
       </div>
       <div class="overlay" id="busy" hidden><div class="spinner" aria-hidden="true"></div><p>Building…</p></div>
-      <p class="hint">Click a slot to place the selected module · right-click it to turn it 90° · drag to orbit · right-drag to pan · scroll to zoom</p>
+      <p class="hint">Click a slot to select it, or to place the module picked · right-click it to turn it 90° · drag to orbit · right-drag to pan · scroll to zoom</p>
     </section>
 
     <aside class="sidebar cam-side" id="camSide" aria-label="Cameras" hidden>
@@ -159,11 +166,11 @@
         <p class="panel-text" id="camNote"></p>
         <ul class="problems" id="camWarn" hidden></ul>
         <table class="cam-table" id="camModels" hidden></table>
-        <label class="check"><input type="checkbox" id="camViews" checked> <span>Show their views in the box, and the error on the floor</span></label>
+        <label class="check"><input type="checkbox" id="camViews" checked> <span>Colour the floor by the 3D error</span></label>
       </section>
       <section class="panel grow">
         <ol class="cam-cards" id="camList"></ol>
-        <p class="panel-text">Each view is rendered from its camera's lens, framed by its module's opening. On the floor: the 3D error at the animal's body height, green (0.3 mm per pixel of keypoint error) to red (1.2 mm or more; 0.18 to 0.72 mm on the mouse box); grey where fewer than two cameras see. Each mount is printed (PETG): the cover's three plates in one piece, with a Ø44 opening, and a cradle the camera screws to by its bottom M3 holes. Lock it by turning the cradle.</p>
+        <p class="panel-text">Each view is rendered from its camera's lens, framed by its module's opening. On the floor: the 3D error at one height over it (40 mm on the rat box, unless you click another in an open setup), green (0.3 mm per pixel of keypoint error) to red (1.2 mm or more; 0.18 to 0.72 mm on the mouse box); grey where fewer than two cameras see. Each mount is printed (PETG): the cover's three plates in one piece, with a Ø44 opening, and a cradle the camera screws to by its bottom M3 holes. Lock it by turning the cradle.</p>
       </section>
     </aside>
   </main>
