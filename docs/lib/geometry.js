@@ -1050,7 +1050,7 @@ export function wallGrid(name, { wide, deep, tall }) {
 
 // Checks a box file; returns a list of problems (empty if fine). `moduleIds` is the set of
 // modules that exist ("plain" is always allowed); with `fasteners`, the sheet is checked too.
-export const LIGHT_COLOR = /^#[0-9a-f]{6}$/i; // a lit LED ring's colour
+export const LIGHT_COLOR = /^(#[0-9a-f]{6}|off)$/i; // a LED ring's colour, or off
 export function checkBox(box, moduleIds, fasteners) {
   const problems = [];
   const sheet = box.sheet || {};
@@ -1110,7 +1110,7 @@ export function checkBox(box, moduleIds, fasteners) {
       for (const [key, color] of Object.entries(slots || {})) {
         const m = /^(\d+),(\d+)$/.exec(key);
         if (!m || +m[1] >= grid.rows || +m[2] >= grid.cols) problems.push(`lights: ${wall} slot "${key}" is outside its ${grid.cols} × ${grid.rows} grid`);
-        if (!LIGHT_COLOR.test(color)) problems.push(`lights: ${wall} slot "${key}" is "${color}": it must be a colour, "#rrggbb"`);
+        if (!LIGHT_COLOR.test(color)) problems.push(`lights: ${wall} slot "${key}" is "${color}": it must be a colour, "#rrggbb", or "off"`);
       }
     }
   }
@@ -1238,7 +1238,7 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
     if (!Number.isFinite(c.z)) bad('z must be a distance in mm from the face disc’s inner side');
     if (c.at != null && !(Array.isArray(c.at) && c.at.length === 2 && c.at.every(Number.isFinite))) bad('at must be [x, y] in mm');
     if (c.angle != null && !Number.isFinite(c.angle)) bad('angle must be in degrees');
-    if (c.leds != null && !(Number.isInteger(c.leds.count) && c.leds.count > 0 && c.leds.radius > 0)) bad('leds must be { count, radius } (a ring of LEDs, radius in mm)');
+    if (c.leds != null && !(Number.isInteger(c.leds.count) && c.leds.count > 0 && c.leds.radius > 0 && (c.leds.color === undefined || LIGHT_COLOR.test(c.leds.color)))) bad('leds must be { count, radius, color? } (a ring of LEDs, radius in mm, color "#rrggbb")');
   });
   return out;
 }

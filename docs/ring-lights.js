@@ -41,12 +41,12 @@ function glow(color, leds, size, blur, hole, z) {
   return m;
 }
 
-// Lights the rings of the box under root. lights: { wall: { slot: '#rrggbb' } }; ringOf(wall,
-// slot): { count, radius, hole } of the ring of the module there, or null.
-export function lightRings(root, lights, ringOf) {
+// Lights the rings of the box under root. colorOf(wall, slot): '#rrggbb', or null for a ring that
+// is off; ringOf(wall, slot): { count, radius, hole } of the ring of the module there, or null.
+export function lightRings(root, colorOf, ringOf) {
   const lit = [];
   root.traverse((o) => {
-    const s = o.userData.slot, color = s && lights?.[s.face]?.[s.key], leds = color && ringOf(s.face, s.key);
+    const s = o.userData.slot, color = s && colorOf(s.face, s.key), leds = color && ringOf(s.face, s.key);
     const face = leds && o.children.find((c) => / inner layer$/.test(c.name)); // the face disc
     if (face) lit.push({ o, color, leds, face });
   });

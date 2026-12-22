@@ -184,9 +184,16 @@ function ringAt(face, key) {
   const hole = (mod.pieces.face?.features || []).find((f) => f.type === 'circle' && !(f.at?.[0] || f.at?.[1]));
   return { ...c.leds, hole: hole ? hole.d / 2 : 0, disc: 24.5, at: -1.7 };
 }
-// A slot's ring lit in a colour, or off (null).
+// The colour a slot's ring is lit in: the box file's, else its module's own (a Light is red), else
+// null (off).
+function lightAt(face, key) {
+  const c = state.box.lights[face]?.[key] ?? ringAt(face, key)?.color;
+  return !c || c === 'off' ? null : c;
+}
+// Lights a slot's ring in a colour, or turns it off ('off'); null: back to its module's own.
 function setLight(face, key, color) {
   const l = state.box.lights;
+  if (color === (ringAt(face, key)?.color ?? 'off')) color = null; // its own already: nothing to save
   if (color) (l[face] ||= {})[key] = color;
   else if (l[face]) { delete l[face][key]; if (!Object.keys(l[face]).length) delete l[face]; }
 }
@@ -194,12 +201,12 @@ const ringSlots = () => FACES.flatMap((f) => { const { cols, rows } = G.wallGrid
 
 // Places the brush in a slot, turned as the last one of its kind (Default and None take no turn).
 function setSlot(face, key, brush) {
-  const walls = state.box.walls;
+  const walls = state.box.walls, was = typeAt(face, key);
   if (brush === 'default') {
     if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
   } else (walls[face] ||= {})[key] = brush;
   setTurn(face, key, brush === 'default' || brush === G.PLAIN ? 0 : state.turn);
-  if (!ringAt(face, key)) setLight(face, key, null);
+  if (typeAt(face, key) !== was) setLight(face, key, null); // another module: its own colour
   changed();
 }
 
@@ -234,7 +241,7 @@ function changed({ refit = false } = {}) {
 /* ---------------------------------------------------------------- sidebar */
 
 
-const RING_COLORS = [[null, 'Off'], ['#ffffff', 'White'], ['#ff2a1a', 'Red'], ['#ff8a00', 'Orange'], ['#27e04a', 'Green'], ['#19c8ff', 'Cyan'], ['#2a4bff', 'Blue'], ['#b02aff', 'Purple']];
+const RING_COLORS = [['off', 'Off'], ['#ffffff', 'White'], ['#ff2a1a', 'Red'], ['#ff8a00', 'Orange'], ['#27e04a', 'Green'], ['#19c8ff', 'Cyan'], ['#2a4bff', 'Blue'], ['#b02aff', 'Purple']];
 const sizeInputs = { wide: $('#sizeWide'), deep: $('#sizeDeep'), tall: $('#sizeTall') };
 
 function initSidebar() {
@@ -265,17 +272,18 @@ function initSidebar() {
   });
   const light = (color) => { if (state.sel?.key) { setLight(state.sel.face, state.sel.key, color); changed(); } };
   $('#ringSwatches').append(...RING_COLORS.map(([color, name]) => {
-    const b = el('button', { type: 'button', title: name, className: color ? '' : 'off' });
-    if (color) b.style.background = color;
+    const b = el('button', { type: 'button', title: name, className: color === 'off' ? 'off' : '' });
+    if (color !== 'off') b.style.background = color;
     b.setAttribute('aria-label', name);
-    b.dataset.color = color ?? '';
+    b.dataset.color = color;
     b.addEventListener('click', () => light(color));
     return b;
   }));
   $('#ringColor').addEventListener('change', (e) => light(e.target.value));
   $('#ringAll').addEventListener('click', () => {
-    const color = state.sel && state.box.lights[state.sel.face]?.[state.sel.key];
-    for (const [f, k] of ringSlots()) setLight(f, k, color ?? null);
+    if (!state.sel?.key) return;
+    const color = lightAt(state.sel.face, state.sel.key) ?? 'off';
+    for (const [f, k] of ringSlots()) setLight(f, k, color);
     changed();
   });
   // The fill goes in every slot not set to a module: slots set to None take it too.
@@ -407,10 +415,10 @@ function renderSelection() {
   $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${id === G.PLAIN ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}`]
     : placing ? ['Next: ', el('strong', { textContent: nameOf(brush) }), turned(state.turn)] : ['No slot selected']));
   for (const b of $('#turnGroup').children) b.disabled = !(id ? id !== G.PLAIN : placing);
-  const ring = id && ringAt(sel.face, sel.key), color = ring ? state.box.lights[sel.face]?.[sel.key] ?? '' : '';
+  const ring = id && ringAt(sel.face, sel.key), color = ring ? lightAt(sel.face, sel.key) ?? 'off' : 'off';
   $('#ringField').hidden = !ring;
   for (const b of $('#ringSwatches').children) b.setAttribute('aria-pressed', String(b.dataset.color === color));
-  if (color) $('#ringColor').value = color;
+  if (color !== 'off') $('#ringColor').value = color;
 }
 
 function renderGrid() {
@@ -548,7 +556,7 @@ function build(refit) {
   view.parts = [];
   view.root = toThree(M.root, (g) => view.parts.push(g));
   world.add(view.root);
-  lightRings(view.root, state.box.lights, ringAt); // before anything measures or moves the pieces
+  lightRings(view.root, lightAt, ringAt); // before anything measures or moves the pieces
   view.stages = prepareExplode(view.root, view.parts);
   view.mech = prepareMechanisms(view.root);
   const n = mechanismCounts(view.mech);
