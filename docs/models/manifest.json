@@ -305,14 +305,14 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker, the temperature and humidity module its sensor board. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
           "id": "box",
           "label": "Full box with modules",
           "group": "Assembly",
-          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has speakers, a landmark, lights and pokes; the two side walls have a poke in the middle and a row of five pokes along the bottom, with a row of five landmarks above them, lying across (–) on the left wall and standing up (|) on the right (as the animal sees them). The ceiling has its vents built in, round its edge and between the lid's slots."
+          "description": "All six walls, five with lids (the floor has none), and 150 modules. The module layout is only an example: the front wall has a temperature and humidity sensor, speakers, a landmark, lights and pokes; the two side walls have a poke in the middle and a row of five pokes along the bottom, with a row of five landmarks above them, lying across (–) on the left wall and standing up (|) on the right (as the animal sees them). The ceiling has its vents built in, round its edge and between the lid's slots."
         },
         {
           "id": "box-layers",
@@ -392,11 +392,26 @@
           "view": "inside"
         },
         {
+          "id": "temp-humidity",
+          "label": "Temp + humidity",
+          "group": "Modules",
+          "description": "The cover round an Adafruit AHT20 temperature and humidity sensor (product 4566), which reads the box's air through seven Ø3 holes in the white face, 4 mm behind them. The board lies on the spring plate, its sensor and connectors in an opening in it, under a cap cut from the middle of the clear X, held by three M2.5 nylon screws, so it can be replaced. Its cable leaves through the lower finger notch. Not cut or tested yet.",
+          "filter": "/ temp-humidity module-1 /"
+        },
+        {
           "id": "speaker-k36wp",
           "label": "Speaker (Visaton K 36 WP)",
           "group": "Components",
           "description": "The speaker the speaker module holds: a Visaton K 36 WP, 8 Ω, 1 W, IP65 (art. no. 2912; Farnell 1675520). Visaton publishes no 3D model, so this is drawn from the dimension drawing on its data sheet: Ø36 front rim, Ø33.8 basket, 6.2 mm deep. The magnet’s size, the diaphragm and the solder tabs are drawn by eye. Built by docs/tools/from-drawings/speaker-k36wp.mjs.",
           "source": "models/parts/visaton-k36wp.glb",
+          "look": "original"
+        },
+        {
+          "id": "aht20-4566",
+          "label": "Temp + humidity sensor (Adafruit 4566)",
+          "group": "Components",
+          "description": "The board the temperature and humidity module holds: an Adafruit AHT20 breakout (product 4566; I2C, address 0x38), 25.4 × 17.8 mm, with its cable's plug and its three screws. Outline, holes and part positions are from Adafruit's board file (CC BY-SA 3.0); the board's thickness, the connectors' height, the plug, the wires and the screws are drawn at usual sizes, not measured. Built by docs/tools/from-drawings/aht20-4566.mjs.",
+          "source": "models/parts/adafruit-4566-aht20.glb",
           "look": "original"
         }
       ]
