@@ -179,7 +179,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
         mech: { kind: 'lock', angle: template.lock.insertAngle }, // see mechanisms.js
         ...(k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}),
         children: [
-          ...parts.map((p) => ({ name: `${type} module ${p.name}`, translation: [0, 0, h + p.z], mesh: { key: `${meshKey}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
+          ...parts.map((p) => ({ name: `${type} module ${p.name}`, ...lifted(G.partPose(p), h), mesh: { key: `${meshKey}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
           ...cameraNodes(cat, catalogue, k),
         ],
@@ -214,6 +214,9 @@ function cameraNodes(at, catalogue, k) {
 
 // A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
 // its face disc at z = h. A node's model is { url, name }: url is relative to docs/, the file is
+// A piece's place in its module (G.partPose), the inner side of the face disc at z = h.
+const lifted = (pose, h) => ({ ...pose, translation: [pose.translation[0], pose.translation[1], pose.translation[2] + h] });
+
 // in metres as glTF is, and its y axis goes along the module's axis (see G.moduleComponents);
 // rotation is a quaternion [x, y, z, w].
 export function componentNodes(type, list, h = 0) {

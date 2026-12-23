@@ -3,7 +3,7 @@
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
     {
-      "match": "circuit.board(?!s)|loudspeaker|IR emitter",
+      "match": "circuit.board(?!s)|loudspeaker|IR emitter|lever hardware",
       "original": true
     },
     {
@@ -66,7 +66,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle|vent plug|slug|black cap",
+      "match": "middle|vent plug|slug|black (cap|lever|pivot|magnet)",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -305,7 +305,7 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker, the temperature and humidity module its sensor board. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker, the temperature and humidity module its sensor board, the lever the poke’s boards and its own steel parts. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
@@ -399,6 +399,14 @@
           "filter": "/ temp-humidity module-1 /"
         },
         {
+          "id": "lever",
+          "label": "Lever",
+          "group": "Modules",
+          "description": "A lever pressed down, read by the poke’s sensor board. At rest the IR beam passes under the lever; pressed, the lever blocks it, as a nose does in the poke. It turns on a steel pin behind the wall, and a pair of magnets lifts it back up after a press. The steel paddle is held by two screws, so it can be replaced. The LED ring stays, as a cue light. Not cut or tested yet.",
+          "filter": "/ lever module-1 /",
+          "view": "inside"
+        },
+        {
           "id": "speaker-k36wp",
           "label": "Speaker (Visaton K 36 WP)",
           "group": "Components",
@@ -412,6 +420,14 @@
           "group": "Components",
           "description": "The board the temperature and humidity module holds: an Adafruit AHT20 breakout (product 4566; I2C, address 0x38), 25.4 × 17.8 mm, with its cable's plug, its three screws and their nuts. Outline, holes and part positions are from Adafruit's board file (CC BY-SA 3.0); the board's thickness, the connectors' height, the plug, the wires, the screws and the nuts are drawn at usual sizes, not measured. Built by docs/tools/from-drawings/aht20-4566.mjs.",
           "source": "models/parts/adafruit-4566-aht20.glb",
+          "look": "original"
+        },
+        {
+          "id": "lever-hardware",
+          "label": "Lever hardware",
+          "group": "Components",
+          "description": "The lever module’s bought parts, at rest: a 40 × 17.5 × 1.5 mm stainless steel paddle with two M2 × 5 screws and nuts, a Ø3 × 24 mm steel pin, and two Ø4 mm magnets, 3 mm long in the lever and 5 mm long above it. Drawn at usual sizes, not measured. Built by docs/tools/from-drawings/lever-hardware.mjs.",
+          "source": "models/parts/lever-hardware.glb",
           "look": "original"
         }
       ]

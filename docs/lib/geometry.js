@@ -276,6 +276,12 @@ export function scoreBand(P, w = SCORE_WIDTH) {
   });
   return [off(w / 2), off(-w / 2)];
 }
+// Where a module's piece goes in the module's frame, its drawing extruded one thickness along its
+// own z: flat in the stack, or, with "stand", upright (the lever's pieces). An upright piece is
+// drawn as [z, x], out of the box and along the module's x, and fills y from stand to stand + T.
+export const partPose = (p) => (p.stand == null
+  ? { translation: [0, 0, p.z] }
+  : { translation: [0, p.stand, 0], rotation: [-0.5, -0.5, -0.5, 0.5] });
 export function moduleParts(template, mod, ctx) {
   template = sizedTemplate(template, ctx);
   mod = scaleModule(mod, ctx.scale ?? 1);
@@ -296,7 +302,7 @@ export function moduleParts(template, mod, ctx) {
   for (const x of mod.extraPieces || []) {
     const R = cornerRadius(template);
     // a slug ("slug": true) is what a hole cut in place leaves: its outline is that hole as cut, rounded where the hole is
-    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: T * x.stack, outline: softShape(shape(x.outline), !!x.slug, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
+    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: x.stand == null ? T * x.stack : 0, ...(x.stand != null && { stand: x.stand }), outline: softShape(shape(x.outline), !!x.slug, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
   }
   return parts;
 }
@@ -335,6 +341,7 @@ const scalePiece = (p, k) => ({
   ...(p.holes && { holes: p.holes.map((f) => scaleFeature(f, k)) }),
   ...(p.features && { features: p.features.map((f) => scaleFeature(f, k)) }),
   ...(p.scores && { scores: p.scores.map((f) => scaleFeature(f, k)) }),
+  ...(p.stand != null && { stand: p.stand * k }),
 });
 // A module file at the sheet's scale.
 export function scaleModule(mod, k) {
@@ -1233,6 +1240,7 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
   (Array.isArray(mod.components) ? mod.components : mod.components == null ? [] : [null]).forEach((c, i) => {
     const bad = (text) => err('components', null, `component ${i + 1}: ${text}`);
     if (!c || typeof c !== 'object') return bad('a component is { name, model, z, at?, angle? }');
+  (mod.extraPieces || []).forEach((x, i) => { if (x.stand != null ? !Number.isFinite(x.stand) : !Number.isFinite(x.stack)) err('extraPieces', null, `extra piece ${i + 1}: needs a stack (how many sheets it is from the inside) or, upright, a stand (mm)`); });
     if (!(c.name || '').trim()) bad('a component needs a name');
     if (!/\.glb$/i.test(c.model || '')) bad('model must be a .glb file, from docs/');
     if (!Number.isFinite(c.z)) bad('z must be a distance in mm from the face disc’s inner side');
