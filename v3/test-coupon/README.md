@@ -40,10 +40,10 @@ Every sheet has the wall as in the box, cut once per module. The pieces a module
 | File | Material | Contents |
 |---|---|---|
 | `coupon-1-inner-white.pdf` | white | the inner layers, each with its Ø50 hole (the face disc is the hole's slug), the vents' slots (four, two joined Ø2 circles each, at each corner) and the four pin holes. The Lever's face disc has the lever's slot; the Landmark's has the bar's slot, whose slug is the **white slug** |
-| `coupon-2-middle-black.pdf` | black | the middle layers with their stepped edges and the cross slots for the joint screws and nuts, the vents' plugs (cut out with their slots: glue them into the clear layer), the pin holes, and the cavity; the spring plate is cut in place at 14.5° (0.17 mm from the cavity at the closest point). The Landmark's bar slot leaves the **black slug**. 5 mm: below them the Lever's other black pieces: two lever pieces, two bearing blocks and the pin holder |
+| `coupon-2-middle-black.pdf` | black | the middle layers with their stepped edges and the cross slots for the joint screws and nuts, the vents' plugs (cut out with their slots: glue them into the clear layer), the pin holes, and the cavity; the spring plate is cut in place at 14.5° (0.17 mm from the cavity at the closest point). The Landmark's bar slot leaves the **black slug**. 5 mm: below them the Lever's other black pieces: two lever pieces and two bearing blocks |
 | `coupon-3-outer-clear.pdf` | clear | the outer layers with their twisted opening and the module's outer plate cut in place (0.14 mm from the opening at the closest point, 0.06 mm on 3 mm): a cross on the diagonals when locked (an X) with the hex key socket in its hub for the Landmark and the cover, a round plate for the Lever; grey areas are engraved: all of the black layer's cavity outside the opening; four Ø2 peek holes over the locked spring arm tips; the vents' holes (four Ø2 in an X at each corner, off the inner layer's), the joint screw holes, the slits over the nut pockets, and the pin holes |
-| `coupon-4-back-plates.pdf` | any | 5 mm only: the Lever's three back plates, all the same |
-| `coupon-all-layers-one-piece.pdf` | any one acrylic | for testing on scraps: the files above, unchanged (same cut order, engraving, mirroring and margins), on one piece: 510 × 296 mm on 5 mm sheet, 237 × 85 mm on 3 mm. Colour doesn't matter for the fit, but with one colour the peek holes can't show black against white, and only black acrylic can block the Lever's IR beam |
+| `coupon-4-back-plates.pdf` | any | 5 mm only: the Lever's back plate |
+| `coupon-all-layers-one-piece.pdf` | any one acrylic | for testing on scraps: the files above, unchanged (same cut order, engraving, mirroring and margins), on one piece: 510 × 297 mm on 5 mm sheet, 237 × 85 mm on 3 mm. Colour doesn't matter for the fit, but with one colour the peek holes can't show black against white, and only black acrylic can block the Lever's IR beam |
 | `module-1-face-white.pdf` | white | **the modules alone** (no wall around them), for a coupon already cut: the face discs, cut on the slot hole's line as in place |
 | `module-2-spring-black.pdf` | black | the modules alone: the spring plates, and the Lever's other black pieces |
 | `module-3-outer-clear.pdf` | clear | the modules alone: the outer plates |
@@ -78,7 +78,7 @@ The 3 mm coupon is the mouse box: every outline, hole position and peek hole is 
 
 ## What to check on the next 5 mm coupons
 
-You need, besides the acrylic: a 5 mm hex key, two Ø2.5 × 12 mm steel pins and four M3 × 25 screws (the Lever's), and M3 × 12 screws with nylon hex nuts for the joint. The Lever's movement can be tested without its circuit boards.
+You need, besides the acrylic: a 5 mm hex key, two Ø2.5 × 12 mm steel pins and four M3 × 16 screws (the Lever's), and M3 × 12 screws with nylon hex nuts for the joint. The Lever's movement can be tested without its circuit boards.
 
 **Both modules**
 1. **Fit and lock:** do they go in, turn clockwise and lock? The Lever's spring plate is the Poke's, a little smaller than the cover's: its arms flex about half as much (0.27 mm at most, against 0.48) and are not pressed at all when locked. Does it click, and does it hold still while you press the lever?
@@ -87,12 +87,13 @@ You need, besides the acrylic: a 5 mm hex key, two Ø2.5 × 12 mm steel pins and
 
 **Lever** (how to build it: the Lever section of [`docs/data/README.md`](../../docs/data/README.md))
 1. **Black acrylic and IR:** before gluing anything, hold an offcut in a working poke's beam. Does it block it?
-2. **Pins:** do they go into the lever pieces' Ø2.5 holes, tight or loose, and turn freely in the bearing blocks' Ø2.7? The laser's kerf makes both a little larger.
-3. **Bearing blocks:** do they sit in the pin holder and the outer plate without rattling, and does the first back plate keep them in?
-4. **Return:** with the coupon upright, does the lever come back up every time, also after a slow, half press? Calculated: about 2.4 g at the tip, 6.8 mm of travel (20°).
+2. **Pins:** do they go into the lever pieces' Ø2.5 holes, tight or loose, and turn freely in the bearing blocks' notches, held against the face disc? The laser's kerf makes both a little larger.
+3. **Bearing blocks:** do they sit in the outer plate without rattling, and does the back plate keep them in?
+4. **Return:** with the coupon upright, does the lever come back up every time, also after a slow, half press? It has only the acrylic's own weight. Calculated: about 1.0 g at the tip, 6.3 mm of travel (20°).
 5. **Feel:** is it too light, so that a rat brushing past would press it, or right? Does the lever scrape the sides of its slot?
-6. **Stops:** does it stop on the edge of the face disc's slot when pressed, and rest on the back plates when let go, before it touches anything else?
-7. **The beam:** with a sensor board on, does it read clear at rest and blocked when pressed, and after how many millimetres? The window's place on the IR arms was estimated from photographs.
+6. **Stops:** does it stop on the edge of the face disc's slot when pressed, and rest on the plates' lower edge when let go, before it touches anything else?
+7. **The beam:** with the boards on, does it read clear at rest and blocked when pressed, and after how many millimetres? The window's place on the IR arms was estimated from photographs.
+8. **LED ring:** light it. Does the beam still read right? The poke's lens has black crescents that keep the ring's light from the IR receiver, and the Lever has no lens.
 
 **Landmark**
 1. **Gluing:** put the hex key through all three layers to line them up (its flats fit the 5 mm slots), then glue them: the spring plate to the face disc through its two Ø5 holes, then the cross. Do the brush and the solvent reach? Apply the solvent a drop at a time, away from the edges: it can glue the module to the wall.

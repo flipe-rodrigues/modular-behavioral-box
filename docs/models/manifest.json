@@ -407,7 +407,7 @@
           "id": "lever",
           "label": "Lever",
           "group": "Modules",
-          "description": "A lever pressed down, read by the poke’s sensor board; use Press to work it. It is two black pieces glued side by side, a see-saw on steel pins just behind the face disc. Its deep tail outweighs the part in the box, so its own weight brings it back up, with no spring, magnet or added weight. At rest the IR beam (the red line) passes through a window in the tail; pressed, the tail rises and blocks it, as a nose does in the poke. It opens cut away on one side, to show the inside: turn Section off to see it whole. The LED ring stays, as a cue light. Not cut or tested yet.",
+          "description": "A lever pressed down, read by the poke’s sensor board; use Press to work it. It is two black pieces glued side by side, a see-saw on steel pins right behind the face disc. Its tail outweighs the part in the box, so its own weight brings it back up, with no spring, magnet or added weight. At rest the IR beam (the red line) passes in front of the tail; pressed, the tail tips forward and blocks it, as a nose does in the poke. It has the poke’s four layers, boards and screws. It opens cut away on one side, to show the inside: turn Section off to see it whole. The LED ring stays, as a cue light. Not cut or tested yet.",
           "filter": "/ lever module-1 /",
           "view": "cutaway",
           "press": true,
