@@ -11,7 +11,8 @@ import { addOrientation } from './orient.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as G from './lib/geometry.js';
 import { toThree, modelsPending, modelsLoaded, flatLighting } from './preview3d.js';
-import { componentNodes, scoreNodes } from './lib/assembly.js';
+import { componentNodes, scoreNodes, withMechanism } from './lib/assembly.js';
+import { prepareMechanisms, applyMechanisms, showBeams, PressControl } from './mechanisms.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { SectionCaps } from './section-caps.js';
 import { readMine, writeMine, onMineChange } from './mymodules.js';
@@ -574,7 +575,8 @@ controls.zoomToCursor = true; // scroll toward what is under the pointer (small 
 controls.dampingFactor = 0.08;
 const world = new THREE.Group();
 scene.add(world);
-const view = { root: null, parts: [], stages: [] };
+const view = { root: null, parts: [], stages: [], mech: [] };
+const press = new PressControl($('#pressControl'), (v) => { if (view.root) { applyMechanisms(view.mech, { press: v }); view.root.updateMatrixWorld(true); } });
 
 // A small hash, so a piece's 3D geometry is rebuilt only when its holes change.
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
@@ -594,10 +596,10 @@ function build3d() {
   // a wall node, so explode.js moves the pieces apart along the module's axis (outward = +z)
   const tree = {
     name: 'module preview',
-    children: [{ name: 'wall-0', children: [{ name: `${id} module-1`, children: parts.map((p) => {
+    children: [{ name: 'wall-0', children: [{ name: `${id} module-1`, children: withMechanism(id, G.moduleMechanism(mod, ctx()), parts.map((p) => {
       const loops = [G.toPolygon(p.outline, 0.02), ...p.holes.map((h) => G.toPolygon(h, 0.02))];
-      return { name: `${id} module ${p.name}`, ...G.partPose(p), mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: G.lookOf(p), loops, depth: T }, children: scoreNodes(`${id} module ${p.name}`, { scores: (p.scores || []) }, T).map((n) => ({ ...n, mesh: { ...n.mesh, key: `${n.mesh.key}|${hash(JSON.stringify(n.mesh.loops))}` } })) };
-    }).concat(componentNodes(id, G.moduleComponents(mod, ctx()))) }] }],
+      return { name: `${id} module ${p.name}`, moves: p.moves, ...G.partPose(p), mesh: { key: `${p.id}|${hash(JSON.stringify(loops))}`, material: G.lookOf(p), loops, depth: T }, children: scoreNodes(`${id} module ${p.name}`, { scores: (p.scores || []) }, T).map((n) => ({ ...n, mesh: { ...n.mesh, key: `${n.mesh.key}|${hash(JSON.stringify(n.mesh.loops))}` } })) };
+    }).concat(componentNodes(id, G.moduleComponents(mod, ctx())))) }] }],
   };
   world.clear();
   view.parts = [];
@@ -606,6 +608,10 @@ function build3d() {
   view.root.position.z = -(Math.min(...zs) + Math.max(...zs) + T) / 2;
   world.add(view.root);
   view.stages = prepareExplode(view.root, view.parts);
+  view.mech = prepareMechanisms(view.root);
+  showBeams(view.mech);
+  press.use(view.mech);
+  applyMechanisms(view.mech, { press: press.value });
   applyExplode(view.root, view.parts, view.stages, state.explode);
   updateSection();
   if (flat) setFlat(true, view.root);

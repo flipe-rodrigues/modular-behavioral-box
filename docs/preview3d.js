@@ -126,7 +126,7 @@ export function toThree(node, onPiece = () => {}) {
   if (node.model) {
     const { ready } = loadModel(node.model.url);
     if (ready?.length) {
-      ready.forEach(({ geometry, material }, k) => { const m = new THREE.Mesh(geometry, material); m.name = `${node.model.name}_${k + 1}`; m.userData.noCap = true; g.add(m); });
+      ready.forEach(({ geometry, material }, k) => { const m = new THREE.Mesh(geometry, material); m.name = `${node.model.name}_${k + 1}`; m.userData.noCap = !node.model.solid; g.add(m); });
       onPiece(g);
     }
   }

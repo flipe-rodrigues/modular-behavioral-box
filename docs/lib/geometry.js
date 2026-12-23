@@ -302,7 +302,7 @@ export function moduleParts(template, mod, ctx) {
   for (const x of mod.extraPieces || []) {
     const R = cornerRadius(template);
     // a slug ("slug": true) is what a hole cut in place leaves: its outline is that hole as cut, rounded where the hole is
-    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: x.stand == null ? T * x.stack : 0, ...(x.stand != null && { stand: x.stand }), outline: softShape(shape(x.outline), !!x.slug, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
+    parts.push({ id: x.id, name: x.name, layer: x.layer, material: x.material, z: x.stand == null ? T * x.stack : 0, ...(x.stand != null && { stand: x.stand }), ...(x.moves && { moves: true }), outline: softShape(shape(x.outline), !!x.slug, R), holes: (x.holes || []).map((f) => softShape(shape(f), true, R)), scores: (x.scores || []).map((f) => toPolygon(shape(f), 0.02)), placementAssumed: !!x.placementAssumed });
   }
   return parts;
 }
@@ -343,6 +343,11 @@ const scalePiece = (p, k) => ({
   ...(p.scores && { scores: p.scores.map((f) => scaleFeature(f, k)) }),
   ...(p.stand != null && { stand: p.stand * k }),
 });
+const scaleMechanism = (m, k) => ({
+  ...m,
+  pivot: m.pivot?.map((v) => v * k),
+  ...(m.beam && { beam: { ...m.beam, at: m.beam.at.map((v) => v * k), from: m.beam.from * k, to: m.beam.to * k, lever: m.beam.lever * k } }),
+});
 // A module file at the sheet's scale.
 export function scaleModule(mod, k) {
   if (k === 1 || !mod?.pieces) return mod;
@@ -350,6 +355,7 @@ export function scaleModule(mod, k) {
     ...mod,
     pieces: Object.fromEntries(Object.entries(mod.pieces).map(([id, p]) => [id, p && typeof p === 'object' ? scalePiece(p, k) : p])),
     ...(mod.extraPieces && { extraPieces: mod.extraPieces.map((x) => scalePiece(x, k)) }),
+    ...(mod.mechanism && { mechanism: scaleMechanism(mod.mechanism, k) }),
   };
 }
 // Peek hole diameter: a screw hole size (peek.fit, not scaled) or a size of its own.
@@ -1241,6 +1247,14 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
     });
   }
   (mod.extraPieces || []).forEach((x, i) => { if (x.stand != null ? !Number.isFinite(x.stand) : !Number.isFinite(x.stack)) err('extraPieces', null, `extra piece ${i + 1}: needs a stack (how many sheets it is from the inside) or, upright, a stand (mm)`); });
+  if (mod.mechanism) {
+    const m = mod.mechanism, bad = (text) => err('mechanism', null, `mechanism: ${text}`);
+    if (m.kind !== 'press') bad('the only kind is "press"');
+    if (!(Array.isArray(m.pivot) && m.pivot.length === 2 && m.pivot.every(Number.isFinite))) bad('pivot must be [x, z] in mm');
+    if (!(m.angle > 0 && m.angle < 90)) bad('angle must be in degrees, above 0');
+    if (m.beam && !(Array.isArray(m.beam.at) && m.beam.at.length === 2 && [...m.beam.at, m.beam.from, m.beam.to, m.beam.lever, m.beam.blockedAt].every(Number.isFinite))) bad('beam must be { at: [x, z], from, to, lever, blockedAt }');
+    if (![...(mod.extraPieces || []), ...(mod.components || [])].some((x) => x?.moves)) bad('no piece or component has "moves": true');
+  }
   (Array.isArray(mod.components) ? mod.components : mod.components == null ? [] : [null]).forEach((c, i) => {
     const bad = (text) => err('components', null, `component ${i + 1}: ${text}`);
     if (!c || typeof c !== 'object') return bad('a component is { name, model, z, at?, angle? }');
@@ -1254,11 +1268,19 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
   return out;
 }
 
+// The part of a module that moves, if it has one ("mechanism" in the module file), at the sheet's
+// scale: { kind: 'press', pivot: [x, z], angle, beam }. The pieces and components with "moves": true
+// turn about an axis along the module's y through pivot, up to angle degrees, their box side going
+// down (x). beam: the IR beam a press blocks: it runs along y from `from` to `to` at `at` [x, z],
+// is half blocked at blockedAt degrees, and then ends at the lever's side, `lever` mm from the middle.
+export const moduleMechanism = (mod, ctx) => scaleModule(mod, ctx?.scale ?? 1).mechanism;
+
 // What a module holds besides its acrylic: circuit boards, a speaker… ("components" in the
 // module file), each a 3D model placed in the module's frame: its y axis along the module's axis,
 // out of the box, at z mm from the face disc's inner side; its x along the module's x, turned by
 // angle (degrees, anticlockwise seen from outside); its origin at at [x, y]. Components are bought,
-// not cut, so they keep their size: on a sheet that scales the module (the mouse box) they would
+// not cut, so they keep their size ("solid": true if every body in the model is closed, so that a
+// section can fill its cut): on a sheet that scales the module (the mouse box) they would
 // not fit, and are left out.
 export function moduleComponents(mod, ctx) {
   if ((ctx?.scale ?? 1) !== 1) return [];

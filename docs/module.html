@@ -114,6 +114,12 @@
             <span>Explode</span>
             <input type="range" id="explode" min="0" max="1" step="0.01" value="0.5">
           </label>
+          <div class="control press-control" id="pressControl" hidden title="Press the lever down to its stop and let it come back up">
+            <span>Press</span>
+            <input type="range" min="0" max="1" step="0.01" value="0" aria-label="Press the lever">
+            <button type="button" class="small-btn" aria-pressed="false" title="Press again and again">▶</button>
+            <output></output>
+          </div>
           <div class="control section-control">
             <label class="check"><input type="checkbox" id="sectionOn"> <span>Section</span></label>
             <div class="btn-group small" role="group" aria-label="Section axis" id="axisGroup">

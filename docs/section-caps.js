@@ -10,7 +10,7 @@
 //
 // The helpers are children of the meshes they cap, so they move with explode and the mechanism
 // sliders and hide with their mesh; they are never picked. A mesh with userData.noCap (a bought
-// part, not always a closed solid) gets no cap. Caps are opaque: a clear material's is a darker,
+// part, unless it is known to be a closed solid) gets no cap. Caps are opaque: a clear material's is a darker,
 // greener tint of its colour, as the cut edge of clear acrylic looks.
 
 import * as THREE from 'three';

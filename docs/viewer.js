@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RODENTS, loadRodent } from './lib/rodent.js';
 import { SectionCaps } from './section-caps.js';
-import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
+import { prepareMechanisms, applyMechanisms, mechanismCounts, showBeams, PressControl } from './mechanisms.js';
 import { prepareExplode as sharedPrepareExplode, applyExplode as sharedApplyExplode, placeSection } from './explode.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -31,7 +31,7 @@ const state = {
   look: 'acrylic',
   wire: false,
   explode: 0,
-  mech: [], lid: 0, lock: 0, // the lids' hinges and the modules' locks (mechanisms.js)
+  mech: [], lid: 0, lock: 0, press: 0, // the lids' hinges, the modules' locks and the levers (mechanisms.js)
   section: { on: false, axis: 'y', t: 0.5, flip: false },
   selected: new Set(),
   sources: new Map(),   // url -> Promise<THREE.Object3D>
@@ -296,7 +296,7 @@ function applyLook() {
       mat.userData.baseEmissive = mat.emissive.clone();
       disposeMaterial(mesh.material);
       mesh.material = mat;
-      mesh.userData.noCap = !!rule.original; // bought parts from STEP files are not closed solids
+      mesh.userData.noCap = !!rule.original && !rule.solid; // bought parts from STEP files are not closed solids
       mesh.renderOrder = mat.transparent ? 1 : 0;
     }
   }
@@ -398,6 +398,7 @@ async function showItem(item) {
 
   state.model = model;
   state.parts = keep;
+  itemSection(item.section);
   world.add(model);
   prepareExplode();
   buildGroups();
@@ -410,6 +411,8 @@ async function showItem(item) {
   renderItemStats();
   applyExplode();
   frame(state.item.view || 'iso', false);
+  // an item with something to press opens pressing it, unless the visitor asked for less motion
+  press.play(!!item.press && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function clearModel() {
@@ -460,6 +463,8 @@ function prepareExplode() {
   prepareMechanism();
 }
 
+const press = new PressControl($('#pressControl'), (v) => { state.press = v; applyExplode(); });
+
 // The lids and modules of what is shown that can move: a lid only when its own layers are shown
 // (not a module on its own that happens to sit in a lid), a module when any of it is.
 function prepareMechanism() {
@@ -469,6 +474,8 @@ function prepareMechanism() {
   const n = mechanismCounts(state.mech);
   $('#lidControl').hidden = !n.lid;
   $('#lockControl').hidden = !n.lock;
+  if (n.press === 1 && n.lock === 1) showBeams(state.mech); // a lever on its own
+  press.use(state.mech);
 }
 
 function applyExplode() {
@@ -478,6 +485,18 @@ function applyExplode() {
 }
 
 /* ---------------------------------------------------------------- section */
+
+// An item can open cut ("section" in the manifest: { axis, t, flip }), as the lever does to show its
+// mechanism; the next one brings back the section that was on before.
+function itemSection(section) {
+  if (!section && !state.sectionBefore) return;
+  if (section) state.sectionBefore ||= { ...state.section };
+  Object.assign(state.section, section ? { flip: false, ...section, on: true } : state.sectionBefore);
+  if (!section) state.sectionBefore = null;
+  $('#sectionOn').checked = state.section.on;
+  $('#sectionPos').value = state.section.t;
+  $$('[data-axis]').forEach((x) => x.classList.toggle('active', x.dataset.axis === state.section.axis));
+}
 
 function updateSection() {
   const { on } = state.section;
@@ -505,6 +524,7 @@ function frame(view = 'iso', animate = true, target = null) {
     side: new THREE.Vector3(1, 0, 0),
     top: new THREE.Vector3(0, 1, 0.0001),
     inside: new THREE.Vector3(-1, 0.75, -1.25), // iso from behind: the inside face of a front-wall part
+    cutaway: new THREE.Vector3(-1, 0.3, -0.45), // the same, almost from the side: a module cut by a section on x
   };
   const dir = (dirs[view] || dirs.iso).clone().normalize();
   const fov = THREE.MathUtils.degToRad(camera.fov);

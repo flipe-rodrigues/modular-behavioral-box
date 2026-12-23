@@ -29,6 +29,8 @@ const WALL_NODE = /^wall-\d+$/i;
 // wall layer nearest the group's origin (assembly.js sets a joint screw's on the outer face, a
 // joint nut's in the middle layer of the wall it drops into). The loader may number repeats.
 const RIGID = /^joint (screw|nut)-\d+(_\d+)?$/i;
+// A module's part that moves (assembly.js withMechanism: the lever) also moves whole, as one piece.
+const WHOLE = / moving part(_\d+)?$/i;
 const LAYER = / layer$/i;
 const nameOf = (o) => (o.userData && o.userData.name) || o.name || '';
 
@@ -56,7 +58,8 @@ export function prepareExplode(root, parts) {
     const n = new THREE.Vector3().setFromMatrixColumn(wall.matrixWorld, 2).normalize();
     const groups = Object.fromEntries(NEST.map((l) => [l.key, ancestor(obj, l.node)]));
     const rigid = ancestor(obj, RIGID);
-    return { part: obj, c, wall, n, p: c.dot(n), groups, rigid, at: rigid && new THREE.Vector3().setFromMatrixPosition(rigid.matrixWorld).dot(n) };
+    const whole = ancestor(obj, WHOLE);
+    return { part: obj, c, wall, n, p: (whole ? centreOf(whole) : c).dot(n), groups, rigid, at: rigid && new THREE.Vector3().setFromMatrixPosition(rigid.matrixWorld).dot(n) };
   });
   const walled = info.filter((i) => i.wall && !i.carried);
   if (!walled.length) { // radial fallback

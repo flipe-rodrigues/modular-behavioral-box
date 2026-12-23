@@ -3,7 +3,12 @@
   "repo": "https://github.com/flipe-rodrigues/modular-behavioral-box",
   "materials": [
     {
-      "match": "circuit.board(?!s)|loudspeaker|IR emitter|lever hardware",
+      "match": "lever (arm|fixed) hardware",
+      "original": true,
+      "solid": true
+    },
+    {
+      "match": "circuit.board(?!s)|loudspeaker|IR emitter",
       "original": true
     },
     {
@@ -66,7 +71,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle|vent plug|slug|black (cap|lever|pivot|magnet)",
+      "match": "middle|vent plug|slug|black (cap|lever|pin)",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -402,9 +407,11 @@
           "id": "lever",
           "label": "Lever",
           "group": "Modules",
-          "description": "A lever pressed down, read by the poke’s sensor board. At rest the IR beam passes under the lever; pressed, the lever blocks it, as a nose does in the poke. It turns on a steel pin behind the wall, and a pair of magnets lifts it back up after a press. The steel paddle is held by two screws, so it can be replaced. The LED ring stays, as a cue light. Not cut or tested yet.",
+          "description": "A lever pressed down, read by the poke’s sensor board; use Press to work it. It is a see-saw on a steel pin in the wall’s middle layer: three steel dowels in its tail outweigh the paddle, so gravity brings it back up, with no spring or magnet. At rest the IR beam (the red line) passes over a notch in the tail; pressed, the tail rises and blocks it, as a nose does in the poke. It opens cut away on one side, to show the inside: turn Section off to see it whole. The LED ring stays, as a cue light. Not cut or tested yet.",
           "filter": "/ lever module-1 /",
-          "view": "inside"
+          "view": "cutaway",
+          "press": true,
+          "section": { "axis": "x", "t": 0.384, "flip": true }
         },
         {
           "id": "speaker-k36wp",
@@ -426,8 +433,8 @@
           "id": "lever-hardware",
           "label": "Lever hardware",
           "group": "Components",
-          "description": "The lever module’s bought parts, at rest: a 40 × 17.5 × 1.5 mm stainless steel paddle with two M2 × 5 screws and nuts, a Ø3 × 24 mm steel pin, and two Ø4 mm magnets, 3 mm long in the lever and 5 mm long above it. Drawn at usual sizes, not measured. Built by docs/tools/from-drawings/lever-hardware.mjs.",
-          "source": "models/parts/lever-hardware.glb",
+          "description": "The lever’s bought parts that move with it, at rest: a 40 × 17.5 × 1 mm stainless steel paddle with two M2 × 5 screws and nuts, and the three Ø8 × 20 mm steel dowels that outweigh it. The parts that stay, its Ø4 × 24 mm pin and three stacking headers, are in models/parts/lever-fixed.glb. Drawn at usual sizes, not measured. Built by docs/tools/from-drawings/lever-hardware.mjs.",
+          "source": "models/parts/lever-arm.glb",
           "look": "original"
         }
       ]

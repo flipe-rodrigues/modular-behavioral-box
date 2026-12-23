@@ -14,7 +14,7 @@ import { toThree, clearGeometryCache, modelsPending, modelsLoaded, flatLighting 
 import { readMine, onMineChange } from './mymodules.js';
 import { prepareExplode, applyExplode, placeSection } from './explode.js';
 import { SectionCaps } from './section-caps.js';
-import { prepareMechanisms, applyMechanisms, mechanismCounts } from './mechanisms.js';
+import { prepareMechanisms, applyMechanisms, mechanismCounts, PressControl } from './mechanisms.js';
 import { camerasPanel } from './cameras-panel.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RODENTS, loadRodent } from './lib/rodent.js';
@@ -58,7 +58,7 @@ const isMine = (id) => modules[id]?.origin === 'mine';
 // with key null, the wall) outlined; turn: how the next module placed goes in.
 const state = { box: null, face: 0, brush: null, turn: 0, sel: null, dim: true, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
 const view = { root: null, parts: [], stages: [], mech: [] }; // the 3D box: its pieces, how they explode, what moves
-const mechState = { lid: 0, lock: 0 }; // the Lids and Unlock sliders (mechanisms.js)
+const mechState = { lid: 0, lock: 0, press: 0 }; // the Lids, Unlock and Press sliders (mechanisms.js)
 
 // Modules that were renamed: boxes saved (in this browser or as files) with the old id still open.
 // "grip", the hand-turned cover, became the standard cover (id "blank", named Cover) in December 2026, and the perforated
@@ -412,8 +412,10 @@ function renderSelection() {
   const { sel, brush } = state, id = sel?.key ? typeAt(sel.face, sel.key) : null;
   const placing = !id && brush !== null && !G.noModule(brush);
   const where = (f, k) => { const [r, c] = k.split(',').map(Number); return `${f}, row ${r + 1}, column ${c + 1}`; };
+  // a lever comes back up by its own weight, so it must stand upright
+  const needsUpright = (i, { face, key }) => modules[i]?.mechanism?.kind === 'press' && (face === 'top' || face === 'bottom' || !!G.slotTurnOf(state.box, face, key));
   const turned = (d) => (d ? `, turned ${d}°` : '');
-  $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${G.noModule(id) ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}`]
+  $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${G.noModule(id) ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}${needsUpright(id, sel) ? '. It works by gravity: only in a side wall, not turned' : ''}`]
     : placing ? ['Next: ', el('strong', { textContent: nameOf(brush) }), turned(state.turn)] : ['No slot selected']));
   for (const b of $('#turnGroup').children) b.disabled = !(id ? !G.noModule(id) : placing);
   const ring = id && ringAt(sel.face, sel.key), color = ring ? lightAt(sel.face, sel.key) ?? 'off' : 'off';
@@ -564,6 +566,7 @@ function build(refit) {
   view.mech = prepareMechanisms(view.root);
   const n = mechanismCounts(view.mech);
   $('#lockControl').hidden = !n.lock;
+  press.use(view.mech);
   applyMechanisms(view.mech, mechState);
   applyExplode(view.root, view.parts, view.stages, state.explode);
   applyLids();
@@ -633,6 +636,7 @@ function applyLids() {
   $('#lidControl').hidden = !view.mech.some((m) => m.mech.kind === 'lid') || state.hideLids;
 }
 const moveMechanisms = () => { if (view.root) { applyMechanisms(view.mech, mechState); view.root.updateMatrixWorld(true); } };
+const press = new PressControl($('#pressControl'), (v) => { mechState.press = v; moveMechanisms(); if (!press.playing) cams.views(); });
 $('#lidOpen').addEventListener('input', (e) => { mechState.lid = +e.target.value; moveMechanisms(); cams.views(); });
 $('#lockTurn').addEventListener('input', (e) => { mechState.lock = +e.target.value; moveMechanisms(); cams.views(); });
 

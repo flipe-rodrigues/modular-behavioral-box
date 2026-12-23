@@ -68,13 +68,14 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
   const half = [inside(size.wide), inside(size.tall), inside(size.deep)];
   const outside = half.map((h) => 2 * (h + 3 * T));
 
-  const modules = {}, components = {};
+  const modules = {}, components = {}, mechanisms = {};
   for (const [id, mod] of Object.entries(modFiles)) {
     if (!used.has(id)) continue; // a module that fits another sheet only may not build on this one
     // template pieces are named by their layer; a module's own extra pieces keep their names
     const extra = new Set((mod.extraPieces || []).map((x) => x.id));
     modules[id] = G.moduleParts(template, mod, ctx).map((p) => ({ ...p, name: (!extra.has(p.id) && NAME_BY_LAYER[p.layer]) || p.name, loops: loopsOf(p.outline, p.holes) }));
     components[id] = G.moduleComponents(mod, ctx);
+    mechanisms[id] = G.moduleMechanism(mod, ctx);
   }
 
   const layout = box.walls || {};
@@ -180,11 +181,11 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
         name: `${type} module-${counts[type]}`, slot: { face: f.name, key: s.key }, translation: [s.x, s.y, 0],
         mech: { kind: 'lock', angle: template.lock.insertAngle }, // see mechanisms.js
         ...(k ? { rotation: [0, 0, Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)] } : {}),
-        children: [
-          ...parts.map((p) => ({ name: `${type} module ${p.name}`, ...lifted(G.partPose(p), h), mesh: { key: `${meshKey}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
+        children: withMechanism(type, mechanisms[type], [
+          ...parts.map((p) => ({ name: `${type} module ${p.name}`, moves: p.moves, ...lifted(G.partPose(p), h), mesh: { key: `${meshKey}|${p.name}`, id: `${type} module ${p.name}`, name: `${type} module ${p.name}`, material: G.lookOf(p), loops: p.loops, depth: T }, children: scoreNodes(`${type} module ${p.name}`, p, T) })),
           ...componentNodes(type, components[type], h),
           ...cameraNodes(cat, catalogue, k),
-        ],
+        ], h),
       });
     }
     root.children.push(wn);
@@ -217,6 +218,16 @@ function cameraNodes(at, catalogue, k) {
 // A piece's place in its module (G.partPose), the inner side of the face disc at z = h.
 const lifted = (pose, h) => ({ ...pose, translation: [pose.translation[0], pose.translation[1], pose.translation[2] + h] });
 
+// A module's nodes, those that move with its mechanism (G.moduleMechanism) put under one node that
+// carries it as its mech (see mechanisms.js). The inner side of the face disc is at z = h.
+export function withMechanism(type, m, nodes, h = 0) {
+  if (!m || !nodes.some((n) => n.moves)) return nodes;
+  const [x, z] = m.pivot;
+  const beam = m.beam && { from: [m.beam.at[0], m.beam.from, h + m.beam.at[1]], to: [m.beam.at[0], m.beam.to, h + m.beam.at[1]], lever: m.beam.lever, blockedAt: m.beam.blockedAt };
+  const mech = { kind: m.kind, point: [x, 0, h + z], axis: [0, -1, 0], angle: m.angle, ...(beam && { beam }) };
+  return [...nodes.filter((n) => !n.moves), { name: `${type} module moving part`, mech, children: nodes.filter((n) => n.moves) }];
+}
+
 // A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
 // its face disc at z = h. A node's model is { url, name }: url is relative to docs/, the file is
 // in metres as glTF is, and its y axis goes along the module's axis (see G.moduleComponents);
@@ -227,6 +238,6 @@ export function componentNodes(type, list, h = 0) {
     // the model's y to the module's z and its z to -y (a quarter turn about x), then the angle about z
     const qx = [s, 0, 0, s], qz = [0, 0, Math.sin(a / 2), Math.cos(a / 2)];
     const rotation = [qz[3] * qx[0], qz[2] * qx[0], qz[2] * qx[3], qz[3] * qx[3]]; // qz · qx
-    return { name: `${type} module ${c.name}`, translation: [c.at[0], c.at[1], h + c.z], rotation, model: { url: c.model, name: `${type} module ${c.name}` } };
+    return { name: `${type} module ${c.name}`, moves: c.moves, translation: [c.at[0], c.at[1], h + c.z], rotation, model: { url: c.model, name: `${type} module ${c.name}`, solid: c.solid } };
   });
 }

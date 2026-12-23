@@ -168,8 +168,12 @@ export function solveJoints(inWall, half, allowed, T = THICKNESS) {
 
 /* -------------------------------------------------------------- scene + GLB */
 
-// Node extras go out as they are, but a mechanism's pivot is a position: in metres, as the nodes'.
-const scaleMech = (x, S) => (x.mech?.point ? { ...x, mech: { ...x.mech, point: x.mech.point.map((v) => v * S) } } : x);
+// Node extras go out as they are, but a mechanism's pivot and beam are positions: in metres, as the nodes'.
+const scaleMech = (x, S) => {
+  if (!x.mech?.point) return x;
+  const by = (v) => v.map((c) => c * S), { point, beam } = x.mech;
+  return { ...x, mech: { ...x.mech, point: by(point), ...(beam && { beam: { ...beam, from: by(beam.from), to: by(beam.to), lever: beam.lever * S } }) } };
+};
 
 export class Scene {
   constructor(materials) {
