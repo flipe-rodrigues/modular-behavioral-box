@@ -66,7 +66,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle|vent plug|slug",
+      "match": "middle|vent plug|slug|black cap",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -395,7 +395,7 @@
           "id": "temp-humidity",
           "label": "Temp + humidity",
           "group": "Modules",
-          "description": "The cover round an Adafruit AHT20 temperature and humidity sensor (product 4566), which reads the box's air through seven Ø3 holes in the white face, 4 mm behind them. The board lies on the spring plate, its sensor and connectors in an opening in it, under a cap cut from the middle of the clear X, held by three M2.5 nylon screws, so it can be replaced. Its cable leaves through the lower finger notch. Not cut or tested yet.",
+          "description": "The cover with an Adafruit AHT20 temperature and humidity sensor (product 4566), which reads the box's air through three Ø3 holes in the white face. The board lies flat on the back of the clear X, its sensor in a small chamber cut through the X, under a black cap. Three M2 nylon screws go through cap, board and X into nuts caged in the black spring plate, so the board can be replaced. Its cable drops into a channel open to the lower finger notch. Not cut or tested yet.",
           "filter": "/ temp-humidity module-1 /"
         },
         {
@@ -410,7 +410,7 @@
           "id": "aht20-4566",
           "label": "Temp + humidity sensor (Adafruit 4566)",
           "group": "Components",
-          "description": "The board the temperature and humidity module holds: an Adafruit AHT20 breakout (product 4566; I2C, address 0x38), 25.4 × 17.8 mm, with its cable's plug and its three screws. Outline, holes and part positions are from Adafruit's board file (CC BY-SA 3.0); the board's thickness, the connectors' height, the plug, the wires and the screws are drawn at usual sizes, not measured. Built by docs/tools/from-drawings/aht20-4566.mjs.",
+          "description": "The board the temperature and humidity module holds: an Adafruit AHT20 breakout (product 4566; I2C, address 0x38), 25.4 × 17.8 mm, with its cable's plug, its three screws and their nuts. Outline, holes and part positions are from Adafruit's board file (CC BY-SA 3.0); the board's thickness, the connectors' height, the plug, the wires, the screws and the nuts are drawn at usual sizes, not measured. Built by docs/tools/from-drawings/aht20-4566.mjs.",
           "source": "models/parts/adafruit-4566-aht20.glb",
           "look": "original"
         }

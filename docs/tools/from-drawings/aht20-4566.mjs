@@ -1,5 +1,6 @@
 // Builds docs/models/parts/adafruit-4566-aht20.glb: what the temperature and humidity module holds,
-// an Adafruit AHT20 breakout (product 4566, STEMMA QT) with its cable's plug and its three screws.
+// an Adafruit AHT20 breakout (product 4566, STEMMA QT) with its cable's plug, its three screws
+// and their nuts.
 //
 //   cd docs/tools/from-drawings && node aht20-4566.mjs
 //
@@ -8,12 +9,13 @@
 // https://github.com/adafruit/Adafruit-AHT20-PCB): 25.4 × 17.78 mm, corners R2.54, four Ø2.5 holes
 // 20.32 × 12.7 mm apart, the sensor 1.27 mm off the middle, with a slot on three of its sides.
 // Not in it, so taken from the parts' usual sizes and not measured: the board's thickness (1.6), the
-// connectors' height (2.95, JST SH side entry), the plug, the wires and the screws' heads. Newer
+// connectors' height (2.95, JST SH side entry), the plug, the wires, the screws and
+// the nuts. Newer
 // boards (from revision C) also have a jumper beside the LED.
 //
 // The frame is the components' (moduleComponents in docs/lib/geometry.js): y along the module's axis,
 // out of the box. Everything below is in the module's own frame seen from outside, [x, y, z], turned
-// into that on writing; z = 0 is the board's sensor side, against the spring plate, and the sensor is
+// into that on writing; z = 0 is the board's sensor side, against the clear X, and the sensor is
 // on the axis. Seen from outside the board shows its back, a quarter turn round: its right connector
 // points down, where the cable leaves.
 import { dirname, resolve } from 'node:path';
@@ -23,7 +25,7 @@ import { THREE, Scene, log } from './lib.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(HERE, '../../models/parts/adafruit-4566-aht20.glb');
 
-const PCB_T = 1.6, SENSOR = [12.7, 10.16], CAP_T = 5; // the cap: 5 mm acrylic behind the board
+const PCB_T = 1.6, SENSOR = [12.7, 10.16], SHEET = 5; // the cap behind the board, the X before it
 // board file [x, y] (sensor side up) -> module [x, y], seen from outside
 const B = (x, y) => [SENSOR[1] - y, SENSOR[0] - x];
 
@@ -59,7 +61,7 @@ const scene = new Scene({
   red: { name: 'wire, red (V+)', baseColorFactor: [0.7, 0.03, 0.03, 1], metallicFactor: 0, roughnessFactor: 0.6 },
   blue: { name: 'wire, blue (SDA)', baseColorFactor: [0.03, 0.12, 0.6, 1], metallicFactor: 0, roughnessFactor: 0.6 },
   yellow: { name: 'wire, yellow (SCL)', baseColorFactor: [0.85, 0.65, 0.03, 1], metallicFactor: 0, roughnessFactor: 0.6 },
-  nylon: { name: 'nylon screw M2.5', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 }, // as the box's other nylon screws
+  nylon: { name: 'nylon screws and nuts M2', baseColorFactor: [0.85, 0.51, 0.17, 1], metallicFactor: 0, roughnessFactor: 0.6 }, // as the box's other nylon screws
 });
 const root = scene.node('Adafruit 4566 AHT20 circuit board');
 const add = (name, g, mat) => scene.add(root, name, { mesh: scene.mesh(name, g, mat) });
@@ -76,14 +78,18 @@ for (const [i, a, b] of [[1, 20.63, 24.88], [2, 0.52, 4.77]]) add(`connector ${i
 const top = B(24.88, 0)[1], zc = -JST_H / 2;
 add('plug', box(5, 2.3, 2.4, cx, top - 1.15, zc - 1.2), 'plug');
 ['black', 'red', 'blue', 'yellow'].forEach((c, i) => {
-  const x = cx + (i - 1.5), y = top - 2.3, p = [[x, y + 0.3, zc], [x, y - 2, zc], [x, y - 4, zc + 0.6], [x, y - 5, zc + 3], [x, y - 5, zc + 9], [x, y - 5.5, zc + 16]];
+  const x = cx + (i - 1.5), y = top - 2.3, p = [[x, y + 0.3, zc], [x, y - 1.5, zc], [x, y - 3.5, zc + 0.6], [x, y - 4.7, zc + 3], [x, y - 5, zc + 9], [x, y - 5.5, zc + 16]];
   add(`wire ${i + 1}`, place(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((v) => new THREE.Vector3(...v))), 40, 0.45, 10)), c);
 });
-// three M2.5 × 10 pan heads, through the cap and the board into the spring plate; the fourth hole
-// stays free: the LED beside it needs the room
+// three M2 × 16 pan heads through the cap, the board and the X, into nuts caged in the spring plate,
+// against the X; the fourth hole stays free: the LED beside it needs the room
 HOLES.filter(([x, y]) => !(x < 0 && y > 0)).forEach(([x, y], i) => {
-  add(`screw ${i + 1} head`, disc(2.4, 1.7, x, y, PCB_T + CAP_T), 'nylon');
-  add(`screw ${i + 1} shank`, disc(1.2, 10, x, y, PCB_T + CAP_T - 10), 'nylon');
+  add(`screw ${i + 1} head`, disc(1.9, 1.6, x, y, PCB_T + SHEET), 'nylon');
+  add(`screw ${i + 1} shank`, disc(0.95, 16, x, y, PCB_T + SHEET - 16), 'nylon');
+  // 3.9 across flats, a little under the pocket's 4
+  const nut = new THREE.Shape(Array.from({ length: 6 }, (_, k) => new THREE.Vector2(x + 3.9 / Math.sqrt(3) * Math.sin(k * Math.PI / 3), y + 3.9 / Math.sqrt(3) * Math.cos(k * Math.PI / 3))));
+  nut.holes.push(hole(1, [x, y]));
+  add(`nut ${i + 1}`, place(new THREE.ExtrudeGeometry(nut, { depth: 1.6, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -SHEET - 1.6)), 'nylon');
 });
 scene.write(OUT, root, 'Adafruit 4566 AHT20', 'modular-behavioral-box: Adafruit AHT20 breakout (product 4566), from its board file (CC BY-SA 3.0, Adafruit Industries) (docs/tools/from-drawings/aht20-4566.mjs)');
 log(`screw holes at ${HOLES.map((h) => `[${h.map((v) => v.toFixed(2))}]`).join(' ')}; board middle [${bx.toFixed(2)}, ${by.toFixed(2)}]; cable at x ${cx.toFixed(2)}`);
