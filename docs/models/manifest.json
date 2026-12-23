@@ -71,7 +71,7 @@
       "roughness": 0.55
     },
     {
-      "match": "middle|vent plug|slug|black (cap|lever|pin)",
+      "match": "middle|vent plug|slug|black (cap|lever|pin|bearing)",
       "color": "#16171a",
       "roughness": 0.28
     },
@@ -310,7 +310,7 @@
       "id": "v3",
       "label": "v3",
       "title": "v3 · in development",
-      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker, the temperature and humidity module its sensor board, the lever the poke’s boards and its own steel parts. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
+      "description": "v2 as data, being developed: the walls, lids and modules are generated from docs/data/v3 by the same code as the box and module editors, for any sheet (5 mm for rats, or 3 mm for mice at 3/5 the size), any size of 3 to 7 slots per side, and slots left without a module (None). Modules show what they hold: the poke and the light their two circuit boards, the speaker its speaker, the temperature and humidity module its sensor board, the lever the poke’s boards. It adds peek holes, rounds every corner, hinges every lid, with 3D-printed hinges and two latches (orange), with their nylon screws, builds vents into the ceiling, and shows the walls’ joint screws and nylon hex nuts (nylon, drawn orange), four on each edge. This model is the example box on 5 mm sheet with M3 screws. The pieces’ stacking is assumed, as in v2.",
       "source": "models/v3/box.glb",
       "items": [
         {
@@ -407,11 +407,11 @@
           "id": "lever",
           "label": "Lever",
           "group": "Modules",
-          "description": "A lever pressed down, read by the poke’s sensor board; use Press to work it. It is a see-saw on a steel pin in the wall’s middle layer: three steel dowels in its tail outweigh the paddle, so gravity brings it back up, with no spring or magnet. At rest the IR beam (the red line) passes over a notch in the tail; pressed, the tail rises and blocks it, as a nose does in the poke. It opens cut away on one side, to show the inside: turn Section off to see it whole. The LED ring stays, as a cue light. Not cut or tested yet.",
+          "description": "A lever pressed down, read by the poke’s sensor board; use Press to work it. It is two black pieces glued side by side, a see-saw on steel pins just behind the face disc. Its deep tail outweighs the part in the box, so its own weight brings it back up, with no spring, magnet or added weight. At rest the IR beam (the red line) passes through a window in the tail; pressed, the tail rises and blocks it, as a nose does in the poke. It opens cut away on one side, to show the inside: turn Section off to see it whole. The LED ring stays, as a cue light. Not cut or tested yet.",
           "filter": "/ lever module-1 /",
           "view": "cutaway",
           "press": true,
-          "section": { "axis": "x", "t": 0.384, "flip": true }
+          "section": { "axis": "x", "t": 0.414, "flip": true }
         },
         {
           "id": "speaker-k36wp",
@@ -427,14 +427,6 @@
           "group": "Components",
           "description": "The board the temperature and humidity module holds: an Adafruit AHT20 breakout (product 4566; I2C, address 0x38), 25.4 × 17.8 mm, with its cable's plug, its three screws and their nuts. Outline, holes and part positions are from Adafruit's board file (CC BY-SA 3.0); the board's thickness, the connectors' height, the plug, the wires, the screws and the nuts are drawn at usual sizes, not measured. Built by docs/tools/from-drawings/aht20-4566.mjs.",
           "source": "models/parts/adafruit-4566-aht20.glb",
-          "look": "original"
-        },
-        {
-          "id": "lever-hardware",
-          "label": "Lever hardware",
-          "group": "Components",
-          "description": "The lever’s bought parts that move with it, at rest: a 40 × 17.5 × 1 mm stainless steel paddle with two M2 × 5 screws and nuts, and the three Ø8 × 20 mm steel dowels that outweigh it. The parts that stay, its Ø4 × 24 mm pin and three stacking headers, are in models/parts/lever-fixed.glb. Drawn at usual sizes, not measured. Built by docs/tools/from-drawings/lever-hardware.mjs.",
-          "source": "models/parts/lever-arm.glb",
           "look": "original"
         }
       ]
