@@ -70,7 +70,7 @@
 
       <section class="panel">
         <h3 class="panel-label">Modules</h3>
-        <p class="panel-text">With <b>Select</b> on, clicking a slot (in the grid below or on the 3D box) only selects it. Pick a module instead and each click places it; Esc goes back to Select. Right-click a slot to turn its module 90°. <b>Default</b> resets a slot to the fill. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎. Put a <b>Camera</b> where you want each camera (the ceiling, or high on a side wall): the Cameras panel opens on the right and picks the camera, the lenses and the tilts.</p>
+        <p class="panel-text">With <b>Select</b> on, clicking a slot (in the grid below or on the 3D box) only selects it. Pick a module instead and each click places it; Esc goes back to Select. Right-click a slot to turn its module 90°. <b>Empty</b> takes a slot's module out and leaves its hole open; <b>None</b> leaves the wall solid there. Modules you make in the <a href="module.html">module editor</a> appear here too, marked ✎. Put a <b>Camera</b> where you want each camera (the ceiling, or high on a side wall): the Cameras panel opens on the right and picks the camera, the lenses and the tilts.</p>
         <div class="palette" id="palette" role="radiogroup" aria-label="Module to place"></div>
         <div class="sel-box">
           <div class="turn-field">
@@ -166,7 +166,7 @@
         <p class="panel-text" id="camNote"></p>
         <ul class="problems" id="camWarn" hidden></ul>
         <table class="cam-table" id="camModels" hidden></table>
-        <label class="check"><input type="checkbox" id="camViews" checked> <span>Colour the floor by the 3D error</span></label>
+        <label class="check"><input type="checkbox" id="camViews"> <span>Colour the floor by the 3D error</span></label>
       </section>
       <section class="panel grow">
         <ol class="cam-cards" id="camList"></ol>

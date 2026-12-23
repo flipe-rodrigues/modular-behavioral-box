@@ -41,7 +41,7 @@ const NAME_BY_LAYER = { inner: 'inner layer', middle: 'middle layer', outer: 'ou
 const loopsOf = (outline, holes) => [G.toPolygon(outline, 0.02), ...holes.map((h) => G.toPolygon(h, 0.02))];
 
 // modules: { id: module json }. Returns { problems } if the box file is not valid, else
-// { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots, lids }.
+// { problems: [], ctx, size, half, outside, root, modules, wallFor, counts, plainSlots, emptySlots, lids }.
 // Walls listed in box.noLid (the floor if the box file has none) are one piece per layer, with their inner modules in the wall itself.
 // Every other wall has a lid, hinged on the edge box.hinges names for it (G.defaultHinge if none),
 // with its hinges and two latches (G.lidHardware) on the wall and the lid.
@@ -53,6 +53,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
   // every module the box uses must pass its checks on this sheet (some fit one sheet only)
   const used = new Set([box.fill ?? 'blank', ...Object.values(box.walls || {}).flatMap((w) => Object.values(w))]);
   used.delete(G.PLAIN);
+  used.delete(G.EMPTY);
   for (const id of used) {
     for (const x of G.checkModule(template, modFiles[id], ctx).filter((c) => c.level === 'error')) {
       problems.push(`${modFiles[id].name || id} on ${ctx.thickness} mm sheet: ${x.piece ? `${x.piece}${x.feature != null ? ` hole ${x.feature + 1}` : ''}: ` : ''}${x.text}`);
@@ -116,7 +117,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
   }
 
   const counts = {};
-  let plainSlots = 0, lids = 0;
+  let plainSlots = 0, emptySlots = 0, lids = 0;
   const root = { name: 'v3 box', children: [] };
   const wallNodes = FACES.map((f, fi) => ({ name: `wall-${fi + 1}`, face: f.name, basis: [f.U, f.W, f.N], children: [] }));
   let joints = 0;
@@ -162,7 +163,8 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
     }
     for (const s of w.slots) {
       const type = typeAt(f.name, s.key);
-      if (type === G.PLAIN) continue;
+      if (type === G.EMPTY) emptySlots++;
+      if (G.noModule(type)) continue;
       // turned in its slot so its cable leaves the way the wall wants (G.moduleTurn)
       // and then as much more as the box file turns that slot (G.slotTurnOf)
       const k = (G.moduleTurn(modFiles[type], f.name, s.x, s.y) + G.slotTurnOf(box, f.name, s.key) / 90) % 4;
@@ -187,7 +189,7 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
     }
     root.children.push(wn);
   });
-  return { problems: [], ctx, size, half, outside, root, modules, components, wallFor, typeAt, counts, plainSlots, lids };
+  return { problems: [], ctx, size, half, outside, root, modules, components, wallFor, typeAt, counts, plainSlots, emptySlots, lids };
 }
 
 // How a lid swings open (see mechanisms.js): about its hinge pins' axis, in the wall's frame (the
@@ -212,11 +214,11 @@ function cameraNodes(at, catalogue, k) {
   }));
 }
 
-// A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
-// its face disc at z = h. A node's model is { url, name }: url is relative to docs/, the file is
 // A piece's place in its module (G.partPose), the inner side of the face disc at z = h.
 const lifted = (pose, h) => ({ ...pose, translation: [pose.translation[0], pose.translation[1], pose.translation[2] + h] });
 
+// A module's components (G.moduleComponents) as nodes in the module's frame, the inner side of
+// its face disc at z = h. A node's model is { url, name }: url is relative to docs/, the file is
 // in metres as glTF is, and its y axis goes along the module's axis (see G.moduleComponents);
 // rotation is a quaternion [x, y, z, w].
 export function componentNodes(type, list, h = 0) {

@@ -1044,6 +1044,8 @@ export const BOX_SIZE = { min: 3, max: 7, default: 5 }; // slots per side
 // wall, no lids, vents in every wall, and pin holes (see v3/test-coupon).
 export const boxSize = (box) => ({ ...(box.coupon ? { wide: 1, deep: 1, tall: 1 } : { wide: BOX_SIZE.default, deep: BOX_SIZE.default, tall: BOX_SIZE.default }), ...(box.size || {}) });
 export const PLAIN = 'plain'; // a slot with no module: the wall is left solid there
+export const EMPTY = 'empty'; // a slot with no module, its hole cut in the wall as for any module
+export const noModule = (id) => id === PLAIN || id === EMPTY;
 
 // Slots across and down each wall, from the box size (wide × deep × tall), seen from outside.
 export function wallGrid(name, { wide, deep, tall }) {
@@ -1056,7 +1058,7 @@ export function wallGrid(name, { wide, deep, tall }) {
 }
 
 // Checks a box file; returns a list of problems (empty if fine). `moduleIds` is the set of
-// modules that exist ("plain" is always allowed); with `fasteners`, the sheet is checked too.
+// modules that exist ("plain" and "empty" are always allowed); with `fasteners`, the sheet is checked too.
 export const LIGHT_COLOR = /^(#[0-9a-f]{6}|off)$/i; // a LED ring's colour, or off
 export function checkBox(box, moduleIds, fasteners) {
   const problems = [];
@@ -1085,7 +1087,7 @@ export function checkBox(box, moduleIds, fasteners) {
       if (!LID_EDGES.includes(e)) problems.push(`hinges: ${wall} is hinged on "${e}": it must be ${LID_EDGES.join(', ')}`);
     }
   }
-  const known = (id) => id === PLAIN || moduleIds.has(id);
+  const known = (id) => noModule(id) || moduleIds.has(id);
   if (box.fill !== undefined && !known(box.fill)) problems.push(`fill "${box.fill}" is not a module`);
   for (const [wall, slots] of Object.entries(box.walls || {})) {
     let grid;
@@ -1183,6 +1185,7 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
   if (!mod || typeof mod !== 'object') return [{ level: 'error', text: 'not a module file' }];
   if (mod.schema && mod.schema !== 'mbb-module/1') err(null, null, `schema is "${mod.schema}", not mbb-module/1`);
   if (!/^[a-z][a-z0-9-]*$/.test(mod.id || '')) err(null, null, 'id must be lower case letters, digits and dashes, starting with a letter');
+  if (noModule(mod.id)) err(null, null, `the id "${mod.id}" is taken: box files use it for a slot with no module`);
   if (!(mod.name || '').trim()) err(null, null, 'the module has no name');
   const pieces = mod.pieces || {};
   for (const id of REQUIRED_PIECES) if (!pieces[id]) err(id, null, `the ${template.pieces.find((p) => p.id === id)?.name || id} is missing: every module needs it to fit and lock`);
@@ -1237,10 +1240,10 @@ export function checkModule(template, mod, ctx, minWeb = MIN_WEB) {
       if (g < minWeb) err(tp.id, null, `${what} is only ${g.toFixed(2)} mm from a cut edge (at least ${minWeb} mm needed)`);
     });
   }
+  (mod.extraPieces || []).forEach((x, i) => { if (x.stand != null ? !Number.isFinite(x.stand) : !Number.isFinite(x.stack)) err('extraPieces', null, `extra piece ${i + 1}: needs a stack (how many sheets it is from the inside) or, upright, a stand (mm)`); });
   (Array.isArray(mod.components) ? mod.components : mod.components == null ? [] : [null]).forEach((c, i) => {
     const bad = (text) => err('components', null, `component ${i + 1}: ${text}`);
     if (!c || typeof c !== 'object') return bad('a component is { name, model, z, at?, angle? }');
-  (mod.extraPieces || []).forEach((x, i) => { if (x.stand != null ? !Number.isFinite(x.stand) : !Number.isFinite(x.stack)) err('extraPieces', null, `extra piece ${i + 1}: needs a stack (how many sheets it is from the inside) or, upright, a stand (mm)`); });
     if (!(c.name || '').trim()) bad('a component needs a name');
     if (!/\.glb$/i.test(c.model || '')) bad('model must be a .glb file, from docs/');
     if (!Number.isFinite(c.z)) bad('z must be a distance in mm from the face disc’s inner side');

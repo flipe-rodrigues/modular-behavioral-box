@@ -84,7 +84,7 @@ const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x1d2329, transparent:
 const edgeGeometries = new WeakMap(); // a mesh's geometry -> its edges, shared like the geometry
 function showEdges(root, on) {
   const meshes = [];
-  root?.traverse((o) => { if (o.isMesh && !o.userData.glow) meshes.push(o); });
+  root?.traverse((o) => { if (o.isMesh && !o.userData.glow && !o.userData.pick) meshes.push(o); });
   for (const o of meshes) {
     let e = o.children.find((c) => c.userData.edges);
     if (on && !e) {

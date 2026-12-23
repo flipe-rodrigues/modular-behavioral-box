@@ -143,6 +143,6 @@ const write = (node) => {
   return idx;
 };
 const root = write(M.root);
-log('modules placed', JSON.stringify(M.counts), M.plainSlots ? `, ${M.plainSlots} plain slots` : '');
+log('modules placed', JSON.stringify(M.counts), M.plainSlots ? `, ${M.plainSlots} plain slots` : '', M.emptySlots ? `, ${M.emptySlots} empty slots` : '');
 
 scene.write(OUT, root, 'v3 box', `modular-behavioral-box v3, generated from data (${T} mm sheet, ${ctx.screw.size})`);

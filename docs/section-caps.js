@@ -14,6 +14,7 @@
 // greener tint of its colour, as the cut edge of clear acrylic looks.
 
 import * as THREE from 'three';
+import { insideOnly } from './ring-lights.js';
 
 const ORDER = 1000; // after every ordinary opaque mesh (renderOrder 0), before the transparent ones
 const noPick = () => {};
@@ -68,6 +69,7 @@ export class SectionCaps {
         stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
         stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
       });
+      if (material.userData.insideOnly) insideOnly(capMat); // the LED rings' light stays in the box on its cut too
       this.materials.push(capMat);
       const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), capMat);
       cap.renderOrder = order + 1;

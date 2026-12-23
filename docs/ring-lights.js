@@ -10,6 +10,41 @@ const REACH = 45;     // how far in front of the face disc a ring's light source
 const POWER = 900;    // its strength, and how fast it falls off with distance (as in the v1 box: mostly near the ring)
 const FALL = 1.5;
 
+// The sources cast no shadows, so by themselves they would shine through the walls, on the cameras
+// and boards behind them. A material passed to insideOnly takes their light only as far out as the
+// walls' inner layer (in the box's own frame, which is the world's), wherever the piece is.
+const limit = { value: new THREE.Vector3(1e9, 1e9, 1e9) };
+const CALL = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+export function insideOnly(material) {
+  material.userData.insideOnly = true;
+  material.onBeforeCompile = (shader) => {
+    const chunk = THREE.ShaderChunk.lights_fragment_begin;
+    if (!chunk.includes(CALL)) { console.warn('ring-lights: three.js changed its point lights, so the rings shine through the walls'); return; }
+    shader.uniforms.ringLimit = limit;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 ringLimit;')
+      .replace('#include <lights_fragment_begin>', chunk.replace(CALL, `${CALL}
+		directLight.color *= float( all( lessThan( abs( transpose( mat3( viewMatrix ) ) * ( geometryPosition - viewMatrix[ 3 ].xyz ) ), ringLimit ) ) );`));
+  };
+  material.customProgramCacheKey = () => 'insideOnly';
+  return material;
+}
+const inside = new WeakMap(); // a material -> its insideOnly copy, shared by every piece that uses it
+// Gives every piece of the box that isn't wholly in the walls' inner layer (those face the light,
+// and keep it when the box is exploded) its insideOnly material. half: half the box's inside; T: the sheet.
+function keepInside(root, half, T) {
+  limit.value.set(...half.map((h) => h + T));
+  const reach = limit.value.clone().addScalar(0.1), b = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.glow || o.userData.pick || o.material.userData.insideOnly) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    if (['x', 'y', 'z'].every((k) => Math.max(-b.min[k], b.max[k]) <= reach[k])) return;
+    if (!inside.has(o.material)) inside.set(o.material, insideOnly(o.material.clone()));
+    o.material = inside.get(o.material);
+  });
+}
+
 const textures = new Map();
 // A picture of the ring, size mm across: each LED a soft spot, whitish in the middle. hole: the
 // radius of the hole in the face disc; blur: how wide a spot is.
@@ -43,7 +78,8 @@ function glow(color, leds, size, blur, hole, z) {
 
 // Lights the rings of the box under root. colorOf(wall, slot): '#rrggbb', or null for a ring that
 // is off; ringOf(wall, slot): { count, radius, hole } of the ring of the module there, or null.
-export function lightRings(root, colorOf, ringOf) {
+// half and T: see keepInside.
+export function lightRings(root, colorOf, ringOf, half, T) {
   const lit = [];
   root.traverse((o) => {
     const s = o.userData.slot, color = s && colorOf(s.face, s.key), leds = color && ringOf(s.face, s.key);
@@ -57,6 +93,7 @@ export function lightRings(root, colorOf, ringOf) {
     // on the LEDs themselves (the board's model has its y along the module's axis)
     if (board) { const g = glow(color, leds, 2 * leds.radius + 8, 2.6, 0, 0); g.rotation.x = Math.PI / 2; g.position.set(0, leds.at, 0); board.add(g); }
   }
+  if (lit.length) keepInside(root, half, T);
   // the light they give: one source each, or, past MAX_LIGHTS, one for each run of neighbours
   const n = Math.min(MAX_LIGHTS, lit.length), per = lit.length / n;
   for (let i = 0; i < n; i++) {

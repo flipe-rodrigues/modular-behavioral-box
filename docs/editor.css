@@ -29,8 +29,8 @@
 .palette button:hover { border-color: var(--accent); }
 .palette button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
-.dot.plain { border-radius: 2px; }
-.dot.default { background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4px); }
+.dot.plain { border-radius: 2px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.dot.empty { background: none; border: 1.5px dashed var(--muted); box-shadow: none; }
 
 .wall-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .wall-tabs button { flex: 1; text-transform: capitalize; padding: 4px 6px; font-size: 12px; border: 0; background: transparent; border-radius: 6px; cursor: pointer; }
@@ -49,6 +49,7 @@
 }
 .slot:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .slot.plain { border-radius: 4px; background: var(--panel) !important; color: var(--muted); border-style: solid; }
+.slot.empty { background: none; border: 1.5px dashed var(--muted); }
 .slot-label { display: inline-block; }
 .slot.sel { outline: 3px solid #ffd23f; outline-offset: 1px; }
 .sel-box { margin-top: 10px; padding: 8px 10px; border-radius: 9px; background: var(--chip); font-size: 12px; display: grid; gap: 8px; }

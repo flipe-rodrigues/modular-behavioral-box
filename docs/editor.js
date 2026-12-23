@@ -1,5 +1,5 @@
 // Box editor for the v3 box: pick the acrylic sheet and the box size, then place modules on
-// each wall (or None: no module, the wall left solid), with a live 3D preview. Saves and opens box files
+// each wall (or Empty: no module, its hole left open; or None: the wall left solid), with a live 3D preview. Saves and opens box files
 // (docs/data/v3/boxes/*.json), the same files build-v3.mjs turns into the published model.
 //
 // The preview is built in the browser by the same code as the published model
@@ -47,14 +47,14 @@ loadMine();
 const sheetCtx = () => G.sheetContext(state.box.sheet, fasteners);
 const pitch = () => G.sizedTemplate(template, sheetCtx()).slot.pitch;
 const COLORS = ['#e9a23b', '#4d9de0', '#7bc96f', '#e15554', '#a77dc2', '#3bb9a5', '#d4b483', '#f28ab2', '#8d99ae'];
-const colorOf = (id) => (id === G.PLAIN ? 'transparent' : COLORS[Object.keys(modules).indexOf(id) % COLORS.length]);
-const nameOf = (id) => (id === G.PLAIN ? 'None' : modules[id]?.name || id); // "plain" in box files
-const shortOf = (id) => (id === G.PLAIN ? '' : nameOf(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
+const colorOf = (id) => (G.noModule(id) ? 'transparent' : COLORS[Object.keys(modules).indexOf(id) % COLORS.length]);
+const nameOf = (id) => (id === G.PLAIN ? 'None' : id === G.EMPTY ? 'Empty' : modules[id]?.name || id); // "plain" and "empty" in box files
+const shortOf = (id) => (G.noModule(id) ? '' : nameOf(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
 const isMine = (id) => modules[id]?.origin === 'mine';
 
 /* ------------------------------------------------------------------ state */
 
-// brush: the module a click places, 'default', or null: a click only selects. sel: the slot (or,
+// brush: the module a click places (or Empty or None), or null: a click only selects. sel: the slot (or,
 // with key null, the wall) outlined; turn: how the next module placed goes in.
 const state = { box: null, face: 0, brush: null, turn: 0, sel: null, dim: true, hideLids: false, model: null, explode: 0, section: { on: false, axis: 'y', t: 0.5, flip: false } };
 const view = { root: null, parts: [], stages: [], mech: [] }; // the 3D box: its pieces, how they explode, what moves
@@ -143,12 +143,12 @@ function setTurn(face, key, deg) {
 const typeAt = (face, key) => state.box.walls[face]?.[key] ?? state.box.fill;
 
 // Turns the module in a slot a quarter turn (by: 90 anticlockwise seen from outside, or -90), and
-// selects it; a slot set to None has nothing to turn. The next modules of its kind go in turned
+// selects it; a slot with no module has nothing to turn. The next modules of its kind go in turned
 // the same way while it is the one being placed.
 function turnSlot(face, key, by = 90) {
   const id = typeAt(face, key);
   state.sel = { face, key };
-  if (id === G.PLAIN) { select(face, key); return; }
+  if (G.noModule(id)) { select(face, key); return; }
   const deg = (G.slotTurnOf(state.box, face, key) + by + 360) % 360;
   setTurn(face, key, deg);
   if (state.brush === id) state.turn = deg;
@@ -199,13 +199,14 @@ function setLight(face, key, color) {
 }
 const ringSlots = () => FACES.flatMap((f) => { const { cols, rows } = G.wallGrid(f.name, state.box.size); return Array.from({ length: rows * cols }, (_, i) => [f.name, `${Math.floor(i / cols)},${i % cols}`]); }).filter(([f, k]) => ringAt(f, k));
 
-// Places the brush in a slot, turned as the last one of its kind (Default and None take no turn).
+// Places the brush in a slot, turned as the last one of its kind (Empty and None take no turn).
+// A slot given what the fill is goes back to the fill, and follows it if it changes.
 function setSlot(face, key, brush) {
   const walls = state.box.walls, was = typeAt(face, key);
-  if (brush === 'default') {
+  if (brush === state.box.fill) {
     if (walls[face]) { delete walls[face][key]; if (!Object.keys(walls[face]).length) delete walls[face]; }
   } else (walls[face] ||= {})[key] = brush;
-  setTurn(face, key, brush === 'default' || brush === G.PLAIN ? 0 : state.turn);
+  setTurn(face, key, G.noModule(brush) ? 0 : state.turn);
   if (typeAt(face, key) !== was) setLight(face, key, null); // another module: its own colour
   changed();
 }
@@ -286,10 +287,10 @@ function initSidebar() {
     for (const [f, k] of ringSlots()) setLight(f, k, color);
     changed();
   });
-  // The fill goes in every slot not set to a module: slots set to None take it too.
+  // The fill goes in every slot not set to a module: slots set to Empty or None take it too.
   $('#fillSel').addEventListener('change', (e) => {
     state.box.fill = e.target.value;
-    for (const w of Object.values(state.box.walls)) for (const [k, id] of Object.entries(w)) if (id === G.PLAIN) delete w[k];
+    for (const w of Object.values(state.box.walls)) for (const [k, id] of Object.entries(w)) if (G.noModule(id)) delete w[k];
     changed();
   });
   onMineChange(() => { // your modules changed in the module editor: show them as they are now
@@ -342,23 +343,23 @@ function initSidebar() {
 
 // The module buttons and the fill list: the library's modules, then yours (✎).
 function renderPalette() {
-  const brushes = [...Object.keys(modules), G.PLAIN, 'default'];
+  const brushes = [...Object.keys(modules), G.EMPTY, G.PLAIN];
   const none = el('button', { type: 'button', title: 'Pick no module: a click on a slot only selects it (Esc)' }, '⭦ Select');
   none.setAttribute('role', 'radio');
   none.dataset.brush = '';
   none.addEventListener('click', () => { state.brush = null; renderSidebar(); });
   $('#palette').replaceChildren(none, ...brushes.map((id) => {
-    const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : ''}${id === 'default' ? ' default' : ''}` });
-    if (id !== 'default') dot.style.background = id === G.PLAIN ? 'var(--panel)' : colorOf(id);
-    if (id === G.PLAIN) dot.style.boxShadow = 'inset 0 0 0 1.5px var(--muted)';
-    const b = el('button', { type: 'button', title: id === 'default' ? 'Reset slots to the fill' : id === G.PLAIN ? 'None: no module, the wall is left solid (no hole)' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})` }, dot, id === 'default' ? 'Default' : `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
+    const dot = el('span', { className: `dot${id === G.PLAIN ? ' plain' : id === G.EMPTY ? ' empty' : ''}` });
+    if (!G.noModule(id)) dot.style.background = colorOf(id);
+    const about = id === G.EMPTY ? 'Empty: no module; the wall keeps its hole for one, left open' : id === G.PLAIN ? 'None: no module, the wall is left solid (no hole)' : isMine(id) ? `${nameOf(id)} (yours, from the module editor; kept in this browser)` : `${nameOf(id)} (${modules[id].origin})`;
+    const b = el('button', { type: 'button', title: about }, dot, `${nameOf(id)}${isMine(id) ? ' ✎' : ''}`);
     b.setAttribute('role', 'radio');
     b.dataset.brush = id;
     b.addEventListener('click', () => pick(id));
     return b;
   }));
   const fill = $('#fillSel');
-  fill.replaceChildren(...[...Object.keys(modules), G.PLAIN].map((id) => el('option', { value: id, textContent: `${nameOf(id)}${isMine(id) ? ' ✎' : ''}` })));
+  fill.replaceChildren(...[...Object.keys(modules), G.EMPTY, G.PLAIN].map((id) => el('option', { value: id, textContent: `${nameOf(id)}${isMine(id) ? ' ✎' : ''}` })));
   if (state.box) fill.value = state.box.fill;
 }
 
@@ -409,12 +410,12 @@ function renderSidebar() {
 // The selected slot, or what the next click places; the turn arrows act on it.
 function renderSelection() {
   const { sel, brush } = state, id = sel?.key ? typeAt(sel.face, sel.key) : null;
-  const placing = !id && brush !== null && brush !== 'default' && brush !== G.PLAIN;
+  const placing = !id && brush !== null && !G.noModule(brush);
   const where = (f, k) => { const [r, c] = k.split(',').map(Number); return `${f}, row ${r + 1}, column ${c + 1}`; };
   const turned = (d) => (d ? `, turned ${d}°` : '');
-  $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${id === G.PLAIN ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}`]
+  $('#selNote').replaceChildren(...(id ? [el('strong', { textContent: nameOf(id) }), ` · ${where(sel.face, sel.key)}${G.noModule(id) ? '' : turned(G.slotTurnOf(state.box, sel.face, sel.key))}`]
     : placing ? ['Next: ', el('strong', { textContent: nameOf(brush) }), turned(state.turn)] : ['No slot selected']));
-  for (const b of $('#turnGroup').children) b.disabled = !(id ? id !== G.PLAIN : placing);
+  for (const b of $('#turnGroup').children) b.disabled = !(id ? !G.noModule(id) : placing);
   const ring = id && ringAt(sel.face, sel.key), color = ring ? lightAt(sel.face, sel.key) ?? 'off' : 'off';
   $('#ringField').hidden = !ring;
   for (const b of $('#ringSwatches').children) b.setAttribute('aria-pressed', String(b.dataset.color === color));
@@ -430,12 +431,12 @@ function renderGrid() {
   grid.style.maxWidth = `${Math.round(300 * Math.min(1, cols / Math.max(cols, rows)))}px`;
   const set = state.box.walls[face] || {};
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const key = `${r},${c}`, id = set[key] ?? state.box.fill, turn = id === G.PLAIN ? 0 : G.slotTurnOf(state.box, face, key);
+    const key = `${r},${c}`, id = set[key] ?? state.box.fill, turn = G.noModule(id) ? 0 : G.slotTurnOf(state.box, face, key);
     // the label turns with the module (anticlockwise seen from outside, as the grid is)
     const label = el('span', { className: 'slot-label', textContent: shortOf(id) });
     if (turn) label.style.transform = `rotate(${-turn}deg)`;
-    const b = el('button', { type: 'button', className: `slot${state.sel?.face === face && state.sel.key === key ? ' sel' : ''}${id === G.PLAIN ? ' plain' : ''}${key in set ? ' set' : ''}${turn ? ' turned' : ''}`, title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}${turn ? `, turned ${turn}°` : ''}` }, label);
-    if (id !== G.PLAIN) b.style.background = colorOf(id);
+    const b = el('button', { type: 'button', className: `slot${state.sel?.face === face && state.sel.key === key ? ' sel' : ''}${id === G.PLAIN ? ' plain' : id === G.EMPTY ? ' empty' : ''}${key in set ? ' set' : ''}${turn ? ' turned' : ''}`, title: `${face}, row ${r + 1}, column ${c + 1}: ${nameOf(id)}${key in set ? '' : ' (fill)'}${turn ? `, turned ${turn}°` : ''}` }, label);
+    if (!G.noModule(id)) b.style.background = colorOf(id);
     b.dataset.r = r;
     b.dataset.c = c;
     b.addEventListener('click', () => clickSlot(face, key));
@@ -474,6 +475,7 @@ function renderSummary() {
   const total = Object.values(M.counts).reduce((s, n) => s + n, 0);
   row('Modules', String(total));
   for (const [id, n] of Object.entries(M.counts).sort((a, b) => b[1] - a[1])) row(`  ${nameOf(id)}`, String(n));
+  if (M.emptySlots) row('Empty slots', String(M.emptySlots));
   row('Slots with None', String(M.plainSlots));
   row('Lids', `${M.lids} of ${FACES.length}`);
   const vents = FACES.reduce((n, f, fi) => n + M.wallFor(fi).vents.length, 0);
@@ -556,7 +558,8 @@ function build(refit) {
   view.parts = [];
   view.root = toThree(M.root, (g) => view.parts.push(g));
   world.add(view.root);
-  lightRings(view.root, lightAt, ringAt); // before anything measures or moves the pieces
+  coverEmpty(view.root, M);
+  lightRings(view.root, lightAt, ringAt, M.half, M.ctx.thickness); // before anything measures or moves the pieces
   view.stages = prepareExplode(view.root, view.parts);
   view.mech = prepareMechanisms(view.root);
   const n = mechanismCounts(view.mech);
@@ -573,12 +576,31 @@ function build(refit) {
   outlineSelection();
   if (refit) fit();
 }
+// An unseen surface over each empty slot's hole, in the wall's outer layer: a click on the hole is a
+// click on that slot, not on whatever is seen through it, and the selection's outline goes round it.
+const unseen = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+function coverEmpty(root, M) {
+  const T = M.ctx.thickness, tpl = G.sizedTemplate(template, M.ctx);
+  const hole = new THREE.ShapeGeometry(new THREE.Shape(G.soften(tpl.wall.slotHoles.outer, true, G.cornerRadius(tpl)).map(([x, y]) => new THREE.Vector2(x, y))));
+  FACES.forEach((f, fi) => {
+    const wall = root.children.find((c) => c.userData.face === f.name), w = M.wallFor(fi);
+    for (const s of w.slots) {
+      if (typeAt(f.name, s.key) !== G.EMPTY) continue;
+      const lid = s.lid && w.lid, on = lid ? wall.children.find((c) => c.name === 'lid') : wall;
+      const cover = new THREE.Mesh(hole, unseen), g = new THREE.Group();
+      cover.userData.pick = cover.userData.noCap = true;
+      g.userData.slot = { face: f.name, key: s.key };
+      g.position.set(s.x, s.y, T);
+      g.add(cover);
+      on.children.find((c) => c.name === `${lid ? 'lid' : 'wall'} outer layer`).add(g);
+    }
+  });
+}
 // The modules this box uses: its fill and every slot set.
 function usedIds() {
   const ids = new Set([state.box.fill]);
   for (const w of Object.values(state.box.walls)) for (const id of Object.values(w)) ids.add(id);
-  ids.delete(G.PLAIN);
-  return [...ids];
+  return [...ids].filter((id) => !G.noModule(id));
 }
 // The animal in the middle of the floor's inner face, nose toward +x.
 function placeAnimal() {
