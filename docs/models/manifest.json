@@ -331,7 +331,7 @@
           "label": "Test coupon box",
           "group": "Assembly",
           "source": "models/v3/coupon-box.glb",
-          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a poke, a light and a speaker, and covers on the other three. The joint screws and nylon hex nuts (orange) hold the edges. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
+          "description": "Six test coupons (v3/test-coupon) screwed together into a box: each is a wall one slot wide and one slot tall, made by the same code as the box’s walls, with no lid, a vent at each corner and four pin holes. Every wall is the same coupon; this one holds a poke, a light, a lever, a landmark, a speaker and a cover. The lever and the landmark are the two on the 5 mm cut sheets, each in its own coupon. The joint screws and nylon hex nuts (orange) hold the edges, two on each. On 5 mm sheet with M3 screws (docs/data/v3/boxes/coupon.json)."
         },
         {
           "id": "wall",

@@ -1028,7 +1028,8 @@
       "headOffset": 1.5,
       "slitLayer": "outer",
       "perEdge": 4,
-      "note": "perEdge screws along each edge where two walls meet (4; v2 had 2, v1 more), spread evenly, one in each of the edge's perEdge teeth: each wall's edge alternates teeth (reaching out one thickness, each with a cross slot) and recesses (each with a screw hole), and the wall alongside has its teeth in those recesses. Each screw goes through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
+      "perEdgeCoupon": 2,
+      "note": "perEdge screws along each edge where two walls meet (4; v2 had 2, v1 more; perEdgeCoupon, 2, in the test coupon, whose edges are one slot long), spread evenly, one in each of the edge's perEdge teeth: each wall's edge alternates teeth (reaching out one thickness, each with a cross slot) and recesses (each with a screw hole), and the wall alongside has its teeth in those recesses. Each screw goes through the outer layer of one wall into a cross slot (screw and hex nut) in the middle layer of the wall alongside; slot depth and screw line in sheet thicknesses. The outer layer has a slit over each nut pocket (slitLayer), the pocket's shape, so the nuts drop in from outside once the walls stand together"
     },
     "lid": {
       "screws": {

@@ -453,6 +453,9 @@ export function jointAlong(template) {
   const n = jointTeeth(template);
   return Array.from({ length: n }, (_, j) => -1 + (2 * j + 1.5) / n);
 }
+// The template for a test coupon's walls: one slot long, their edges take fewer joint screws, and
+// so fewer teeth, than the box's (wall.joint.perEdgeCoupon).
+export const couponTemplate = (template) => ({ ...template, wall: { ...template.wall, joint: { ...template.wall.joint, perEdge: template.wall.joint.perEdgeCoupon ?? template.wall.joint.perEdge } } });
 // Teeth on each wall edge: one per screw of the wall's own.
 export const jointTeeth = (template) => Math.max(1, Math.round((template.wall.joint.perEdge ?? 2) / 2));
 

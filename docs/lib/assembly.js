@@ -92,8 +92,9 @@ export function boxModel({ template, fasteners, modules: modFiles, box, cameras:
     const vents = !!template.wall.vents && (!!box.coupon || G.ventsOf(box).includes(f.name)); // built-in vents (box.vents, the ceiling unless it says; every wall of a coupon box)
     const key = `${cols}x${rows}${lid ? `|hinge ${hinge}` : '|no lid'}${vents ? '|vents' : ''}|${[...plain].sort().join(';')}`;
     if (!wallCache.has(key)) {
-      const w = G.wallLayers(template, ctx, cols, rows, plain, { lid, hinge, vents, pins: !!box.coupon });
-      wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [], joint: G.jointHardware(template, ctx, cols, rows) });
+      const t = box.coupon ? G.couponTemplate(template) : template;
+      const w = G.wallLayers(t, ctx, cols, rows, plain, { lid, hinge, vents, pins: !!box.coupon });
+      wallCache.set(key, { key, cols, rows, plain, lid, hinge, ...w, hardwareParts: w.hardware ? G.lidHardware(template, ctx, w.hardware) : [], joint: G.jointHardware(t, ctx, cols, rows) });
     }
     return wallCache.get(key);
   };

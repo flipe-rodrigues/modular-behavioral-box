@@ -8,6 +8,8 @@
   "walls": {
     "front": { "0,0": "poke" },
     "right": { "0,0": "light" },
-    "left": { "0,0": "speaker" }
+    "back": { "0,0": "lever" },
+    "left": { "0,0": "landmark" },
+    "top": { "0,0": "speaker" }
   }
 }
